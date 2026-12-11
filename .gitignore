@@ -1,0 +1,6 @@
+.agents/
+.vscode/
+rokit.toml
+.env
+.luaurc
+stylua.toml

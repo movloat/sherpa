@@ -1,0 +1,3 @@
+# Единые переводы строк: stylua пишет LF (line_endings = "Unix"),
+# а core.autocrlf=true на Windows иначе пересоздаёт файлы в CRLF.
+* text=auto eol=lf
