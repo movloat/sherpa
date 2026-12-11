@@ -14,7 +14,7 @@
 | P3 шаблоны и команды | ✅ | 6 шаблонов, `tools/git`, `commands/{create,sync,doctor,hooks}`, `main.luau` с роутингом |
 | P4 пайплайн | ✅ | `tools/{rojo,darklua,stylua,luau_lsp,pesde}`, `core/{pipeline,watcher}`, `commands/{build,dev,check,test,ci,pkg}` |
 | P5 сборка | ✅ | `lute compile` → `build/sherpa.exe` (8.5 МБ), e2e: `init` → `build` → `check` → `test` → `ci` → `dev` с вотчером |
-| Приёмка в Studio | ⏳ | нужен открытый Roblox Studio с плагином Rojo (сейчас MCP видит 0 инстансов) |
+| Приёмка в Studio | ✅ | Rojo 7.7.1 (Creator Store) подключился к `sherpa dev`, патч принят, дерево `ReplicatedStorage.Shared` / `ServerScriptService.Server` / `StarterPlayerScripts.Client` создано, правка `greeting.luau` прилетела live, playtest напечатал `Привет из Studio, server!` и `... client!`. Скриншоты — [docs/acceptance](acceptance) |
 | Релиз | ⏳ | Q5: публикация бинарников — отдельной задачей |
 
 Технические отклонения от ТЗ, найденные в ходе реализации, зафиксированы в

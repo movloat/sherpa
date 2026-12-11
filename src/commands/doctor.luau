@@ -49,41 +49,85 @@ local function checkBinary(rows: { ReportRow }, name: string, required: boolean)
 	addRow(rows, name, "pass", version)
 end
 
-local function studioPluginsDir(): string
+--- Каталоги локальных плагинов Studio (`.rbxm`/`.rbxmx` вручную).
+local function localPluginDirs(): { string }
 	local home = process.homedir()
+	local dirs: { string } = {}
 
 	if runner.isWindows() then
 		local localAppData = process.env.LOCALAPPDATA
 		if localAppData ~= nil then
-			return path.format(path.join(localAppData, "Roblox", "Plugins"))
+			table.insert(dirs, path.format(path.join(localAppData, "Roblox", "Plugins")))
 		end
-		return path.format(path.join(home, "AppData", "Local", "Roblox", "Plugins"))
+	else
+		table.insert(dirs, path.format(path.join(home, "Documents", "Roblox", "Plugins")))
 	end
 
-	return path.format(path.join(home, "Documents", "Roblox", "Plugins"))
+	return dirs
+end
+
+local function findLocalRojoPlugin(dirs: { string }): string?
+	for _, directory in dirs do
+		if fsExtra.isDir(directory) then
+			for _, name in fsExtra.listNames(directory) do
+				local lowered = string.lower(name)
+				local extension = string.lower(path.extname(name))
+				if string.find(lowered, "rojo", 1, true) ~= nil and (extension == ".rbxm" or extension == ".rbxmx") then
+					return path.format(path.join(directory, name))
+				end
+			end
+		end
+	end
+
+	return nil
+end
+
+--- Ассет Rojo в Creator Store: плагины оттуда лежат в
+--- `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\<assetId>\<version>\Plugin.rbxm`.
+local ROJO_ASSET_ID = "13916111004"
+
+local function findCloudRojoPlugin(): string?
+	if not runner.isWindows() then
+		return nil
+	end
+
+	local localAppData = process.env.LOCALAPPDATA
+	if localAppData == nil then
+		return nil
+	end
+
+	local robloxDir = path.format(path.join(localAppData, "Roblox"))
+	for _, userDir in fsExtra.listNames(robloxDir) do
+		local installed = path.format(path.join(robloxDir, userDir, "InstalledPlugins", ROJO_ASSET_ID))
+		if fsExtra.isDir(installed) then
+			for _, versionDir in fsExtra.listNames(installed) do
+				local candidate = path.format(path.join(installed, versionDir, "Plugin.rbxm"))
+				if fsExtra.isFile(candidate) then
+					return candidate
+				end
+			end
+		end
+	end
+
+	return nil
 end
 
 local function checkRojoPlugin(rows: { ReportRow })
-	local pluginsDir = studioPluginsDir()
-	if not fsExtra.isDir(pluginsDir) then
-		addRow(rows, "Rojo plugin", "warn", `каталог плагинов Studio не найден ({pluginsDir})`)
-		return
+	local found = findLocalRojoPlugin(localPluginDirs())
+	if found == nil then
+		found = findCloudRojoPlugin()
 	end
 
-	for _, name in fsExtra.listNames(pluginsDir) do
-		local lowered = string.lower(name)
-		local extension = string.lower(path.extname(name))
-		if string.find(lowered, "rojo", 1, true) ~= nil and (extension == ".rbxm" or extension == ".rbxmx") then
-			addRow(rows, "Rojo plugin", "pass", name)
-			return
-		end
+	if found then
+		addRow(rows, "Rojo plugin", "pass", found)
+		return
 	end
 
 	addRow(
 		rows,
 		"Rojo plugin",
 		"warn",
-		"плагин не найден; установите Rojo из Studio → Plugins"
+		"не найден; установите Rojo в Studio (Creator Store → Plugins) или как локальный .rbxm"
 	)
 end
 

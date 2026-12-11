@@ -63,3 +63,7 @@
 8. **`utils/jsonx` фильтрует служебные ключи.** `@std/json` в Lute 1.0.1 кладёт в каждую
    декодированную таблицу ключ типа `userdata`; без фильтра он попадает в сгенерированные
    `default.project.json`/`build.project.json` как `"userdata: 0x...": null`.
+
+9. **`doctor` ищет плагин Rojo в двух местах:** локальные `%LOCALAPPDATA%\Roblox\Plugins\*.rbxm*`
+   и кэш Creator Store `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\13916111004\<version>\Plugin.rbxm`.
+   Раньше проверялся только первый путь, поэтому установленный из Creator Store плагин давал ложный `[WARN]`.
