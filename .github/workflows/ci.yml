@@ -19,7 +19,7 @@ jobs:
 
       - name: Install rokit (unix)
         if: runner.os != 'Windows'
-        run: curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | sh
+        run: curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
 
       - name: Install rokit (windows)
         if: runner.os == 'Windows'
@@ -53,27 +53,19 @@ jobs:
       - name: Unit tests
         run: lute run tests/run.luau
 
-      - name: Prepare build directory (unix)
-        if: runner.os != 'Windows'
-        run: mkdir -p build
-
-      - name: Prepare build directory (windows)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: New-Item -ItemType Directory -Force build | Out-Null
-
-      - name: Compile binary
-        run: lute compile src/main.luau --output build/sherpa
-
-      - name: Smoke test binary (unix)
+      - name: Compile binary (unix)
         if: runner.os != 'Windows'
         run: |
+          mkdir -p build
+          lute compile src/main.luau --output build/sherpa
           ./build/sherpa --version
           ./build/sherpa --help > /dev/null
 
-      - name: Smoke test binary (windows)
+      - name: Compile binary (windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          lute compile src/main.luau --output build/sherpa.exe
           .\build\sherpa.exe --version
           .\build\sherpa.exe --help | Out-Null
