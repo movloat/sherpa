@@ -1,0 +1,101 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            binary: build/sherpa
+            asset: sherpa-linux-x86_64
+          - os: windows-latest
+            binary: build/sherpa.exe
+            asset: sherpa-windows-x86_64.exe
+          - os: macos-latest
+            binary: build/sherpa
+            asset: sherpa-macos-aarch64
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rokit (unix)
+        if: runner.os != 'Windows'
+        run: curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | sh
+
+      - name: Install rokit (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: irm https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | iex
+
+      - name: Add rokit to PATH (unix)
+        if: runner.os != 'Windows'
+        run: echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Add rokit to PATH (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "$env:USERPROFILE\.rokit\bin" >> $env:GITHUB_PATH
+
+      - name: Install toolchain
+        run: rokit install --no-trust-check
+
+      - name: Generate Lute typedefs
+        run: lute setup
+
+      - name: Compile
+        shell: bash
+        run: |
+          mkdir -p build
+          lute compile src/main.luau --output "${{ matrix.binary }}"
+          mkdir -p dist
+          cp "${{ matrix.binary }}" "dist/${{ matrix.asset }}"
+
+      - name: Smoke test (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          "./dist/${{ matrix.asset }}" --version
+          "./dist/${{ matrix.asset }}" --help > /dev/null
+
+      - name: Smoke test (windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          "./dist/${{ matrix.asset }}" --version
+          "./dist/${{ matrix.asset }}" --help > /dev/null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.asset }}
+          path: dist/${{ matrix.asset }}
+          if-no-files-found: error
+
+  release:
+    name: publish release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: List assets
+        run: ls -la dist
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

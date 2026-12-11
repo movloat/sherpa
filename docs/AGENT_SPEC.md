@@ -1,38 +1,57 @@
-# Техническое задание: Прототип CLI-утилиты `sherpa` (v0.1) на Lute
+# Technical specification: prototype of the `sherpa` CLI (v0.1) on Lute
 
-## 1. Цель задачи
+> Status: implemented. Deviations found during implementation are listed in
+> [DECISIONS.md](DECISIONS.md) under “v0.1 implementation”; the readiness plan is in [PLAN.md](PLAN.md).
 
-Реализовать рабочий кроссплатформенный (Windows, macOS, Linux) прототип CLI-утилиты **`sherpa`** на языке **Luau** под рантайм **Lute** (v1.0+). Утилита должна компилироваться в единый standalone-бинарник через `lute compile` и покрывать полный цикл управления Luau/Roblox-проектом: инициализация, генерация конфигов, настройка VS Code, dev-режим (`rojo` + `darklua`), prod-сборка, проверки, тесты, CI, диагностика, Git-хуки и обертка над `pesde`.
+## 1. Goal
 
----
-
-## 2. Технологический стек и строгие ограничения среды Lute
-
-1. **Язык и типизация:** Luau со строгим режимом `--!strict` в каждом `.luau` файле.
-2. **Встроенные модули Lute (использовать их, не изобретать велосипеды):**
-   * `@lute/fs` — работа с ФС и `fs.watch`.
-   * `@lute/process` — запуск внешних утилит (`process.run`, `process.system`), переменные окружения, `process.onSignal`, `process.cwd`, `process.exit`.
-   * `@lute/crypto` — хэширование `sherpa.toml` для `.sherpa/state.json`.
-   * `@std/json` — сериализация/парсинг чистого JSON.
-   * `@std/path` — кроссплатформенная сборка и нормализация путей.
-   * `@std/net` — скачивание `globalTypes.d.luau`.
-   * `@std/task` — `task.wait`, `task.spawn`, `task.defer`, `task.cancel` (для debounce и корутин).
-   * `@std/io` — чтение ввода пользователя и вывод.
-   * `@batteries/toml` — парсинг `sherpa.toml`.
-   * `@batteries/cli` — парсинг CLI-аргументов и флагов.
-   * `@batteries/richterm` — ANSI-стилизация вывода.
-   * *Примечание:* перед использованием импортов проверь точные сигнатуры `@batteries/*` и `@std/*` в установленной версии Lute в текущем окружении и при расхождении адаптируй обертки в `src/utils/` и `src/tools/runner.luau`.
-3. **Ограничения Lute (ОБЯЗАТЕЛЬНО учесть):**
-   * **Автономность `lute compile`:** запрещено читать статические шаблоны с диска относительно бинарника. Все файлы пресетов в `src/templates/` должны быть `.luau`-модулями, возвращающими `{ [string]: string }` (карта `относительный_путь -> содержимое`).
-   * **Нет raw mode терминала:** интерактивные меню в `sherpa init` реализовывать через чистые нумерованные списки (`1`, `2`, `3`) с дефолтным выбором по `Enter` — без попыток читать стрелки клавиатуры.
-   * **Нет потокового stdout и `child:kill()` у дочерних процессов:** долгоживущий `rojo serve` и форвардинг `pesde` запускать через `stdio = "inherit"` (это сохраняет цвета/TTY и позволяет `Ctrl+C` нативно завершать дочерние процессы на уровне группы процессов ОС). Короткоживущие утилиты (`rojo sourcemap`, `darklua`, `stylua`, `luau-lsp`, `git`) запускать через `process.run` с перехватом `stdout`/`stderr` и `exitcode`.
-   * **Кроссплатформенность (Windows + POSIX):** все пути собирать через `@std/path`, при генерации JSON/TOML-конфигов (`.luaurc`, `darklua`, `rojo`) нормализовать разделители в прямые слэши `/`. Поиск бинарников делать через `where` (Windows) / `which` (Unix) или прямым сканированием `PATH` с учетом `.exe`/`.cmd` на Windows.
+Implement a working cross-platform (Windows, macOS, Linux) prototype of the **`sherpa`** CLI in
+**Luau** for the **Lute** runtime (v1.0+). The tool must compile into a single standalone binary with
+`lute compile` and cover the whole lifecycle of a Luau/Roblox project: initialisation, config
+generation, VS Code setup, dev mode (`rojo` + `darklua`), prod builds, checks, tests, CI, diagnostics,
+Git hooks and a `pesde` wrapper.
 
 ---
 
-## 3. Структура проекта
+## 2. Tech stack and hard Lute constraints
 
-Создать репозиторий со следующей структурой и файлом `.luaurc` в корне для алиасов самой `sherpa`:
+1. **Language and typing:** Luau with `--!strict` in every `.luau` file.
+2. **Lute modules (use them, do not reinvent):**
+   * `@lute/fs` — file system access and `fs.watch`.
+   * `@lute/process` — external tools (`process.run`, `process.system`), environment variables,
+     `process.onSignal`, `process.cwd`, `process.exit`.
+   * `@lute/crypto` — hashing `sherpa.toml` for `.sherpa/state.json`.
+   * `@std/json` — plain JSON serialisation/parsing.
+   * `@std/path` — cross-platform path building and normalisation.
+   * `@std/net` — downloading `globalTypes.d.luau`.
+   * `@std/task` — `task.wait`, `task.spawn`, `task.defer`, `task.cancel` (for debounce and coroutines).
+   * `@std/io` — reading user input and printing.
+   * `@batteries/toml` — parsing `sherpa.toml`.
+   * `@batteries/cli` — parsing CLI arguments and flags.
+   * `@batteries/richterm` — ANSI styling of output.
+   * *Note:* verify the exact signatures of `@batteries/*` and `@std/*` in the installed Lute version
+     and adapt the wrappers in `src/utils/` and `src/tools/runner.luau` if they differ.
+3. **Lute constraints (mandatory):**
+   * **`lute compile` autonomy:** reading static templates from disk relative to the binary is
+     forbidden. Every preset file in `src/templates/` must be a `.luau` module returning
+     `{ [string]: string }` (a `relative_path -> content` map).
+   * **No raw terminal mode:** interactive menus in `sherpa init` must be plain numbered lists
+     (`1`, `2`, `3`) with a default chosen by `Enter` — no arrow-key reading.
+   * **No streamed stdout and no `child:kill()`:** long-lived `rojo serve` and `pesde` forwarding must
+     run with `stdio = "inherit"` (this keeps colours/TTY and lets `Ctrl+C` terminate the children
+     natively through the OS process group). Short-lived tools (`rojo sourcemap`, `darklua`, `stylua`,
+     `luau-lsp`, `git`) use `process.run` with captured `stdout`/`stderr` and `exitcode`.
+   * **Cross-platform (Windows + POSIX):** build every path with `@std/path`; normalise separators to
+     forward slashes when generating JSON/TOML configs (`.luaurc`, `darklua`, `rojo`). Find binaries
+     with `where` (Windows) / `which` (Unix) or by scanning `PATH` directly, honouring `.exe`/`.cmd`
+     on Windows.
+
+---
+
+## 3. Project structure
+
+Create a repository with the following structure and a root `.luaurc` with aliases for `sherpa`
+itself:
 
 ```json
 {
@@ -52,8 +71,8 @@
 sherpa/
 ├── .luaurc
 ├── src/
-│   ├── main.luau                 # Точка входа, роутинг подкоманд, перехват ошибок
-│   ├── types.luau                # Все общие типы данных
+│   ├── main.luau                 # entry point, subcommand routing, error handling
+│   ├── types.luau                # all shared data types
 │   ├── commands/
 │   │   ├── init.luau
 │   │   ├── sync.luau
@@ -66,11 +85,11 @@ sherpa/
 │   │   ├── hooks.luau
 │   │   └── pkg.luau              # add / install / upgrade -> pesde
 │   ├── core/
-│   │   ├── config.luau           # Парсинг, валидация, нормализация и дефолты sherpa.toml
-│   │   ├── state.luau            # .sherpa/state.json (хэш конфига, авто-синк)
-│   │   ├── context.luau          # Поиск корня проекта вверх по дереву, ProjectContext
-│   │   ├── pipeline.luau         # Оркестрация sourcemap -> darklua -> rojo build
-│   │   └── watcher.luau          # Обертка над fs.watch + debounce + сериализованная очередь
+│   │   ├── config.luau           # parsing, validation, normalisation and defaults for sherpa.toml
+│   │   ├── state.luau            # .sherpa/state.json (config hash, auto sync)
+│   │   ├── context.luau          # project root discovery, ProjectContext
+│   │   ├── pipeline.luau         # orchestrating sourcemap -> darklua -> rojo build
+│   │   └── watcher.luau          # fs.watch wrapper with debounce and a serialised queue
 │   ├── generators/
 │   │   ├── luaurc.luau
 │   │   ├── stylua.luau
@@ -78,10 +97,10 @@ sherpa/
 │   │   ├── darklua.luau
 │   │   └── gitignore.luau
 │   ├── editors/
-│   │   ├── init.luau             # Автодетекция и роутинг по editor.type
-│   │   └── vscode.luau           # Детект расширений, JSONC-патч, fileNesting
+│   │   ├── init.luau             # autodetection and routing by editor.type
+│   │   └── vscode.luau           # extension detection, JSONC patch, fileNesting
 │   ├── tools/
-│   │   ├── runner.luau           # Универсальная обертка над @lute/process + поиск бинарников
+│   │   ├── runner.luau           # generic @lute/process wrapper + binary lookup
 │   │   ├── rojo.luau
 │   │   ├── darklua.luau
 │   │   ├── stylua.luau
@@ -97,11 +116,11 @@ sherpa/
 │   │   ├── lune_package.luau
 │   │   └── lute_general.luau
 │   └── utils/
-│       ├── ui.luau               # Стилизованный вывод, префиксы, спиннер/тайминг, промпты
+│       ├── ui.luau               # styled output, prefixes, spinner/timing, prompts
 │       ├── fs_extra.luau         # ensureDir, cleanDir, readFileSafe, writeIfChanged
-│       ├── jsonc.luau            # Стриппер комментариев + точечный патчер JSONC
-│       ├── toml_writer.luau      # Сериализатор Luau-таблиц в валидный TOML
-│       └── errors.luau           # Типизированные ошибки CLI с кодами возврата
+│       ├── jsonc.luau            # comment stripper + surgical JSONC patcher
+│       ├── toml_writer.luau      # Luau table -> valid TOML serialiser
+│       └── errors.luau           # typed CLI errors with exit codes
 └── tests/
     ├── jsonc.test.luau
     ├── toml_writer.test.luau
@@ -111,9 +130,10 @@ sherpa/
 
 ---
 
-## 4. Контракты данных (`src/types.luau` и `src/core/config.luau`)
+## 4. Data contracts (`src/types.luau` and `src/core/config.luau`)
 
-### 4.1. Типы и валидация
+### 4.1 Types and validation
+
 ```luau
 export type Runtime = "roblox" | "lune" | "lute"
 export type Target = "game" | "plugin" | "package" | "general"
@@ -121,28 +141,37 @@ export type EditorType = "vscode" | "zed" | "neovim" | "none"
 export type TestRunner = "lune" | "lute" | "rocale"
 ```
 
-Правила валидации в `core/config.luau`:
-* Обязательные поля: `project.name` (непустая строка), `project.runtime`.
-* Валидация пар `(runtime, target)`:
-  * `roblox`: допустимы `"game" | "plugin" | "package"` (дефолт: `"game"`).
-  * `lune`: допустимы `"general" | "package"` (дефолт: `"general"`).
-  * `lute`: поле опционально, допустимо `nil | "general" | "package"` (дефолт: `"general"`).
-  * При несовместимой паре — понятная ошибка с указанием допустимых значений.
-* Дефолты:
+Validation rules in `core/config.luau`:
+
+* Required fields: `project.name` (non-empty string), `project.runtime`.
+* `(runtime, target)` validation:
+  * `roblox`: `"game" | "plugin" | "package"` (default `"game"`).
+  * `lune`: `"general" | "package"` (default `"general"`).
+  * `lute`: the field is optional, `nil | "general" | "package"` (default `"general"`).
+  * An incompatible pair produces a clear error listing the allowed values.
+* Defaults:
   * `project.src = "src"`
   * `editor.type = "none"`, `editor.nesting = true`
   * `build.dev.sourcemap = true`
   * `build.prod.minify = true`, `build.prod.inline_constants = true`, `build.prod.define = {}`
   * `check.strict = true`, `check.format = true`
   * `tools.rojo.port = 34872`
-* Нормализация `[aliases]`: если ключ начинается с `"@"` (например, `"@shared"`), удалить ведущий `"@"` при сохранении в нормализованную структуру.
+* `[aliases]` normalisation: if a key starts with `"@"` (for example `"@shared"`), strip the leading
+  `"@"` before storing it in the normalised structure.
 
-### 4.2. Контекст проекта (`src/core/context.luau`)
-* `Context.findRoot(startDir?)`: поднимается вверх от `process.cwd()` до корня ФС в поисках `sherpa.toml`. Если не найден — возвращает структурированную ошибку `"sherpa.toml not found. Run 'sherpa init' to create a project."`.
-* Содержит вычисленные абсолютные пути: `root`, `sherpaDir` (`<root>/.sherpa`), `distDir` (`<root>/.sherpa/dist`), `sourcemapPath` (`<root>/.sherpa/sourcemap.json`), `configPath`, `config: SherpaConfig`, `isWindows: boolean`.
+### 4.2 Project context (`src/core/context.luau`)
 
-### 4.3. Авто-синк (`src/core/state.luau`)
-* Хранит `.sherpa/state.json` вида:
+* `Context.findRoot(startDir?)`: walks up from `process.cwd()` to the file system root looking for
+  `sherpa.toml`. If not found, returns a structured error
+  `"sherpa.toml not found. Run 'sherpa init' to create a project."`.
+* Holds computed absolute paths: `root`, `sherpaDir` (`<root>/.sherpa`), `distDir`
+  (`<root>/.sherpa/dist`), `sourcemapPath` (`<root>/.sherpa/sourcemap.json`), `configPath`,
+  `config: SherpaConfig`, `isWindows: boolean`.
+
+### 4.3 Auto sync (`src/core/state.luau`)
+
+* Stores `.sherpa/state.json` shaped as:
+
   ```json
   {
     "configHash": "<sha256_hex>",
@@ -150,60 +179,93 @@ export type TestRunner = "lune" | "lute" | "rocale"
     "lastSync": 1700000000
   }
   ```
-* `State.ensureSynced(ctx, syncFn)`: вычисляет хэш сырого текста `sherpa.toml` (плюс факт наличия папок `roblox_packages` / `roblox_server_packages` / `luau_packages`). Если хэш отличается от сохраненного или `.sherpa/` отсутствует — вызывает `syncFn(ctx, { silent = true })`.
+
+* `State.ensureSynced(ctx, syncFn)`: computes the hash of the raw `sherpa.toml` text (plus whether the
+  `roblox_packages` / `roblox_server_packages` / `luau_packages` folders exist). If the hash differs
+  from the stored one, or `.sherpa/` is missing, calls `syncFn(ctx, { silent = true })`.
 
 ---
 
-## 5. Детали реализации критических утилит
+## 5. Implementation details of the critical utilities
 
-### 5.1. `src/utils/fs_extra.luau`
-* `writeIfChanged(filePath: string, content: string): boolean`: читает текущий файл (если есть); если содержимое байт-в-байт совпадает — НЕ пишет на диск и возвращает `false`. Иначе создает родительские папки (`ensureDir`), пишет файл и возвращает `true`. Это предотвращает лишние переиндексации `luau-lsp` и `rojo`.
-* `cleanDir(dirPath: string)`: безопасно очищает `.sherpa/dist` перед чистой сборкой, создавая папку заново.
+### 5.1 `src/utils/fs_extra.luau`
 
-### 5.2. `src/utils/jsonc.luau`
-Должен предоставлять две чистые функции (обязательно покрыть тестами!):
+* `writeIfChanged(filePath: string, content: string): boolean`: reads the current file (if any); if the
+  content matches byte for byte, does **not** write and returns `false`. Otherwise creates parent
+  directories (`ensureDir`), writes the file and returns `true`. This prevents needless `luau-lsp` and
+  `rojo` re-indexing.
+* `cleanDir(dirPath: string)`: safely empties `.sherpa/dist` before a clean build, recreating the
+  directory.
+
+### 5.2 `src/utils/jsonc.luau`
+
+Must provide two pure functions (covered by tests!):
+
 1. `jsonc.parse(text: string): any`:
-   * Посимвольный сканер с отслеживанием состояния `inString` и экранирования `\"`.
-   * Вырезает однострочные комментарии `// ...` до `\n` и блочные `/* ... */` (вне строк).
-   * Удаляет висячие запятые перед `}` и `]` (вне строк).
-   * Передает очищенную строку в `@std/json`.
+   * A character scanner tracking `inString` and `\"` escaping.
+   * Strips single-line `// ...` up to `\n` and block `/* ... */` comments (outside strings).
+   * Removes dangling commas before `}` and `]` (outside strings).
+   * Passes the cleaned string to `@std/json`.
 2. `jsonc.patchTopLevel(text: string, updates: { [string]: any }): string`:
-   * Предназначен для безопасного редактирования `.vscode/settings.json` с сохранением всех пользовательских комментариев и форматирования.
-   * Если файл пустой или не содержит `{}` — генерирует форматированный JSON с отступом 2 пробела.
-   * Для каждого ключа `k` из `updates`:
-     * Сканирует верхний уровень (глубина скобок `depth == 1`, игнорируя строки и комментарии).
-     * Если ключ найден — вычисляет точный диапазон байтов `[valStart, valEnd]` его значения (поддерживая строки, числа, булевы, массивы `[...]`, объекты `{...}` с корректным подсчетом вложенности) и заменяет только этот диапазон на сериализованное значение.
-     * Если ключ не найден — вставляет `"key": <serialized>` перед финальной закрывающей `}` верхнего уровня, аккуратно добавляя запятую после предыдущего непустого свойства (если ее не было).
+   * Designed to edit `.vscode/settings.json` safely while preserving all user comments and formatting.
+   * If the file is empty or has no `{}`, generates formatted JSON with 2-space indentation.
+   * For every key `k` in `updates`:
+     * Scans the top level (brace depth `depth == 1`, ignoring strings and comments).
+     * If the key exists, computes the exact byte range `[valStart, valEnd]` of its value (supporting
+       strings, numbers, booleans, arrays `[...]`, objects `{...}` with correct nesting) and replaces
+       only that range with the serialised value.
+     * If the key is missing, inserts `"key": <serialized>` before the final top-level `}`, carefully
+       adding a comma after the previous non-empty property when needed.
 
-### 5.3. `src/utils/toml_writer.luau`
-* Функция `tomlWriter.encode(tbl: { [string]: any }): string`:
-  * Сначала записывает скалярные ключи (`string`, `number`, `boolean`, плоские массивы примитивов), отсортированные по алфавиту для детерминированности вывода (важно для `writeIfChanged`).
-  * Затем записывает вложенные таблицы как `[section]` / `[section.subsection]`.
-  * Корректно экранирует строки (`\"`, `\\`, `\n`).
+### 5.3 `src/utils/toml_writer.luau`
+
+* `tomlWriter.encode(tbl: { [string]: any }): string`:
+  * Writes scalar keys first (`string`, `number`, `boolean`, flat arrays of primitives), sorted
+    alphabetically for deterministic output (important for `writeIfChanged`).
+  * Then writes nested tables as `[section]` / `[section.subsection]`.
+  * Escapes strings correctly (`\"`, `\\`, `\n`).
 
 ---
 
-## 6. Спецификация генераторов (`src/generators/`)
+## 6. Generators (`src/generators/`)
 
-Все генераторы должны быть чистыми функциями `(ctx: ProjectContext) -> string` (или таблицу файлов), чтобы их можно было тестировать без ФС.
+All generators must be pure functions `(ctx: ProjectContext) -> string` (or a table of files) so they
+can be tested without the file system.
 
-1. **`generators/luaurc.luau` -> `.luaurc` (в корне):**
-   * Читает `[aliases]` из `config`. Преобразует значения в относительные пути с `./` и прямыми слэшами (`"shared": "./src/shared"`).
-   * Проверяет существование папок `pesde` в корне (`roblox_packages`, `roblox_server_packages`, `luau_packages`). Если папка существует и алиас с таким именем не переопределен вручную — добавляет его в `.luaurc` (например, `"roblox_packages": "./roblox_packages"`).
-   * Добавляет `"languageMode": "strict"`, если `check.strict == true`.
+1. **`generators/luaurc.luau` -> `.luaurc` (root):**
+   * Reads `[aliases]` from `config`. Converts values into relative paths with `./` and forward
+     slashes (`"shared": "./src/shared"`).
+   * Checks whether the `pesde` folders exist in the root (`roblox_packages`,
+     `roblox_server_packages`, `luau_packages`). If a folder exists and no alias with that name was
+     overridden manually, adds it to `.luaurc` (for example
+     `"roblox_packages": "./roblox_packages"`).
+   * Adds `"languageMode": "strict"` when `check.strict == true`.
 
-2. **`generators/stylua.luau` -> `stylua.toml` (в корне):**
-   * Базовые дефолты: `column_width = 120`, `line_endings = "Unix"`, `indent_type = "Tabs"`, `indent_width = 4`, `quote_style = "AutoPreferDouble"`.
-   * Мерджит поверх все поля из `config.tools.stylua` (если заданы). Сериализует через `toml_writer`.
+2. **`generators/stylua.luau` -> `stylua.toml` (root):**
+   * Base defaults: `column_width = 120`, `line_endings = "Unix"`, `indent_type = "Tabs"`,
+     `indent_width = 4`, `quote_style = "AutoPreferDouble"`.
+   * Merges every field from `config.tools.stylua` over the defaults (when set). Serialises through
+     `toml_writer`.
 
-3. **`generators/rojo.luau` (только для `runtime == "roblox"`):**
-   * Генерирует `default.project.json` (в корне), **только если файл еще не существует** (или передан флаг `sync --force-rojo`), чтобы не перезаписать ручное дерево DataModel разработчика. Структура зависит от `target`:
-     * `game`: `DataModel` с `ReplicatedStorage.Shared -> src/shared`, `ServerScriptService.Server -> src/server`, `StarterPlayer.StarterPlayerScripts.Client -> src/client` (+ маппинг `roblox_packages` в `ReplicatedStorage.Packages`, `roblox_server_packages` в `ServerScriptService.ServerPackages`, если папки существуют).
-     * `plugin` / `package`: корневой `$path` на `src`.
-   * **Всегда** генерирует `.sherpa/build.project.json`: читает актуальный `default.project.json`, рекурсивно обходит JSON-дерево и заменяет все `$path`, начинающиеся с `config.project.src` (например, `"src/shared"`), на относительный путь от `.sherpa/` к `.sherpa/dist/...` (т.е. `"dist/shared"`), а остальные пути (например, `"roblox_packages"`) корректирует с префиксом `"../"` так, чтобы они корректно разрешались изнутри `.sherpa/`.
+3. **`generators/rojo.luau` (only for `runtime == "roblox"`):**
+   * Generates `default.project.json` (root) **only if it does not exist yet** (or if the
+     `sync --force-rojo` flag is passed), so a hand-written DataModel tree is never overwritten.
+     Structure depends on `target`:
+     * `game`: `DataModel` with `ReplicatedStorage.Shared -> src/shared`,
+       `ServerScriptService.Server -> src/server`,
+       `StarterPlayer.StarterPlayerScripts.Client -> src/client` (+ `roblox_packages` mapped to
+       `ReplicatedStorage.Packages` and `roblox_server_packages` to
+       `ServerScriptService.ServerPackages` when those folders exist).
+     * `plugin` / `package`: root `$path` pointing at `src`.
+   * **Always** generates `.sherpa/build.project.json`: reads the current `default.project.json`,
+     walks the JSON tree recursively and rewrites every `$path` starting with `config.project.src`
+     (for example `"src/shared"`) into the path relative to `.sherpa/` (that is `"dist/shared"`),
+     while other paths (for example `"roblox_packages"`) get a `"../"` prefix so they resolve
+     correctly from inside `.sherpa/`.
 
-4. **`generators/darklua.luau` -> `.sherpa/darklua.dev.json` и `.sherpa/darklua.prod.json`:**
-   * Общее правило для обоих профилей (для `runtime == "roblox"`):
+4. **`generators/darklua.luau` -> `.sherpa/darklua.dev.json` and `.sherpa/darklua.prod.json`:**
+   * Common rule for both profiles (`runtime == "roblox"`):
+
      ```json
      {
        "rule": "convert_require",
@@ -215,164 +277,229 @@ export type TestRunner = "lune" | "lute" | "rocale"
        }
      }
      ```
-   * Для **`darklua.dev.json`**: только `convert_require` (и опциональные `tools.darklua.extra_rules`).
-   * Для **`darklua.prod.json`**:
+
+   * **`darklua.dev.json`:** only `convert_require` (plus optional `tools.darklua.extra_rules`).
+   * **`darklua.prod.json`:**
      * `convert_require`
-     * Если задан `build.prod.define`: для каждой пары `(key, value)` добавить правило `{ "rule": "inject_global_value", "identifier": key, "value": value }`.
-     * Если `build.prod.inline_constants == true`: добавить `"compute_expression"`, `"remove_unused_if_branch"`, `"remove_unused_while"`, `"filter_after_early_return"`.
-     * Если `build.prod.minify == true`: добавить `"remove_comments"`, `"remove_empty_do"`, `"remove_spaces"`, `"rename_variables"`.
-     * Добавить `tools.darklua.extra_rules` в конец массива правил.
+     * If `build.prod.define` is set, add a `{ "rule": "inject_global_value", "identifier": key,
+       "value": value }` rule per pair.
+     * If `build.prod.inline_constants == true`, add `"compute_expression"`,
+       `"remove_unused_if_branch"`, `"remove_unused_while"`, `"filter_after_early_return"`.
+     * If `build.prod.minify == true`, add `"remove_comments"`, `"remove_empty_do"`,
+       `"remove_spaces"`, `"rename_variables"`.
+     * Append `tools.darklua.extra_rules` at the end of the rule array.
 
 5. **`generators/gitignore.luau` -> `.gitignore`:**
-   * Не перезаписывает существующий файл, а дописывает недостающие строки под блоком `# sherpa`: `.sherpa/`, `build/`, `*.rbxl.lock`, `*.rbxlx.lock`.
+   * Never overwrites an existing file; appends the missing lines under the `# sherpa` block:
+     `.sherpa/`, `build/`, `*.rbxl.lock`, `*.rbxlx.lock`.
 
 ---
 
-## 7. Спецификация настройки VS Code (`src/editors/vscode.luau`)
+## 7. VS Code setup (`src/editors/vscode.luau`)
 
-1. **Автодетекция редактора (`editors/init.luau`):**
-   * Проверяет наличие `.vscode/` в проекте, бинарника `code` в `PATH` или переменной окружения `VSCODE_PID` / `TERM_PROGRAM == "vscode"`.
-2. **Детекция расширений VS Code:**
-   * Пробует выполнить `code --list-extensions` (с кэшированием результата на время запуска). Если `code` недоступен — проверяет директорию `~/.vscode/extensions/` на наличие папок с префиксами `johnnymorganz.luau-lsp-` и `johnnymorganz.stylua-`.
-3. **Патч `.vscode/settings.json` через `utils/jsonc.luau`:**
-   * Формирует таблицу `updates`:
-     * Если найден `luau-lsp`:
-       * `["luau-lsp.sourcemap.enabled"] = true` (для `roblox`)
-       * `["luau-lsp.sourcemap.rojoProjectFile"] = "default.project.json"` (для `roblox`)
+1. **Editor autodetection (`editors/init.luau`):**
+   * Checks for a `.vscode/` directory in the project, a `code` binary in `PATH`, or the
+     `VSCODE_PID` / `TERM_PROGRAM == "vscode"` environment variables.
+2. **VS Code extension detection:**
+   * Tries `code --list-extensions` (cached for the run). If `code` is unavailable, inspects
+     `~/.vscode/extensions/` for folders prefixed with `johnnymorganz.luau-lsp-` and
+     `johnnymorganz.stylua-`.
+3. **Patching `.vscode/settings.json` through `utils/jsonc.luau`:**
+   * Builds the `updates` table:
+     * If `luau-lsp` is found:
+       * `["luau-lsp.sourcemap.enabled"] = true` (for `roblox`)
+       * `["luau-lsp.sourcemap.rojoProjectFile"] = "default.project.json"` (for `roblox`)
        * `["luau-lsp.require.mode"] = "relativeToFile"`
-       * `["luau-lsp.types.definitionFiles"] = { ".sherpa/globalTypes.d.luau" }` (для `roblox`, если файл существует или будет скачан)
-     * Если найден `stylua`:
+       * `["luau-lsp.types.definitionFiles"] = { ".sherpa/globalTypes.d.luau" }` (for `roblox`, when
+         the file exists or will be downloaded)
+     * If `stylua` is found:
        * `["[luau]"] = { ["editor.defaultFormatter"] = "JohnnyMorganz.stylua" }`
-     * Если `config.editor.nesting == true`:
+     * If `config.editor.nesting == true`:
        * `["explorer.fileNesting.enabled"] = true`
-       * `["explorer.fileNesting.patterns"]` — **мерджить** с существующими паттернами пользователя (не затирать чужие!), добавив/обновив ключ:
+       * `["explorer.fileNesting.patterns"]` — **merge** with the user's existing patterns (never wipe
+         foreign ones), adding/updating the key:
          `"sherpa.toml": "pesde.toml, pesde.lock, .luaurc, stylua.toml, default.project.json"`
 
 ---
 
-## 8. Детальная логика команд (`src/commands/`)
+## 8. Detailed command logic (`src/commands/`)
 
-### 8.1. `sherpa init`
-1. Проверить, нет ли уже `sherpa.toml` (если есть — спросить подтверждение или выйти с ошибкой).
-2. Интерактивный ввод через `ui.select`:
-   * Имя проекта (дефолт — имя текущей папки).
-   * Рантайм: `1) roblox`, `2) lune`, `3) lute`.
-   * Таргет (зависит от рантайма): для `roblox` (`game` / `plugin` / `package`), для `lune` (`general` / `package`), для `lute` — пропустить (ставить `general`).
-   * Редактор: показать найденные редакторы + пункт `skip (none)`.
-3. Создать файлы из `templates/<runtime>_<target>.luau`, записать `sherpa.toml`, минимальный `pesde.toml` (если отсутствует), обновить `.gitignore`.
-4. Вызвать `commands/sync.run(ctx)`.
-5. Если отсутствует `.git`: выполнить `git init`. Проверить `git config user.name` и `git config user.email`. Если оба непустые — выполнить `git add -A` и `git commit -m "chore: init project with sherpa"`. Иначе вывести warning: `"Git identity not configured; skipping initial commit."`.
+### 8.1 `sherpa init`
 
-### 8.2. `sherpa sync`
-1. Загрузить `ctx`. Создать `.sherpa/`.
-2. Запустить генераторы (`.luaurc`, `stylua.toml`, `rojo`, `darklua`, `.gitignore`) через `writeIfChanged`.
-3. Для `runtime == "roblox"`: если `.sherpa/globalTypes.d.luau` отсутствует — скачать с `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau` через `@std/net` (при ошибке сети — мягкое предупреждение, не падать).
-4. Применить настройки редактора (`editors.sync(ctx)`).
-5. Сохранить новый хэш в `.sherpa/state.json`.
-6. Вывести краткий отчет (какие файлы обновлены, какие без изменений).
+1. Check whether `sherpa.toml` already exists (if so, ask for confirmation or exit with an error).
+2. Interactive input through `ui.select`:
+   * Project name (default: the current folder name).
+   * Runtime: `1) roblox`, `2) lune`, `3) lute`.
+   * Target (depends on the runtime): for `roblox` (`game` / `plugin` / `package`), for `lune`
+     (`general` / `package`), for `lute` — skip (use `general`).
+   * Editor: show the detected editors + a `skip (none)` entry.
+3. Create the files from `templates/<runtime>_<target>.luau`, write `sherpa.toml`, a minimal
+   `pesde.toml` (if missing), and update `.gitignore`.
+4. Call `commands/sync.run(ctx)`.
+5. If `.git` is missing, run `git init`. Check `git config user.name` and `git config user.email`. If
+   both are non-empty, run `git add -A` and `git commit -m "chore: init project with sherpa"`.
+   Otherwise print a warning: `"Git identity not configured; skipping initial commit."`.
 
-### 8.3. `sherpa add / install / upgrade` (`commands/pkg.luau`)
-1. Проверить наличие `pesde` в `PATH`.
-2. Пробросить все аргументы в `pesde <subcmd> <args...>` с `stdio = "inherit"`.
-3. Если exit code ~= 0 — выйти с тем же кодом.
-4. Post-hook: вызвать `sync` (чтобы подхватить новые `*_packages` в `.luaurc` и `build.project.json`) и, если `runtime == "roblox"`, выполнить `rojo sourcemap default.project.json -o .sherpa/sourcemap.json`.
+### 8.2 `sherpa sync`
 
-### 8.4. `sherpa dev` + `core/watcher.luau` + `core/pipeline.luau`
-Архитектура без race conditions:
+1. Load `ctx`. Create `.sherpa/`.
+2. Run the generators (`.luaurc`, `stylua.toml`, `rojo`, `darklua`, `.gitignore`) through
+   `writeIfChanged`.
+3. For `runtime == "roblox"`: if `.sherpa/globalTypes.d.luau` is missing, download it from
+   `https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau` via
+   `@std/net` (on a network error print a soft warning, never fail).
+4. Apply editor settings (`editors.sync(ctx)`).
+5. Store the new hash in `.sherpa/state.json`.
+6. Print a short report (which files were updated, which were left untouched).
+
+### 8.3 `sherpa add / install / upgrade` (`commands/pkg.luau`)
+
+1. Verify that `pesde` is in `PATH`.
+2. Forward all arguments to `pesde <subcmd> <args...>` with `stdio = "inherit"`.
+3. If the exit code is non-zero, exit with the same code.
+4. Post-hook: call `sync` (to pick up new `*_packages` in `.luaurc` and `build.project.json`) and, if
+   `runtime == "roblox"`, run
+   `rojo sourcemap default.project.json -o .sherpa/sourcemap.json`.
+
+### 8.4 `sherpa dev` + `core/watcher.luau` + `core/pipeline.luau`
+
+Race-free architecture:
+
 1. `State.ensureSynced(ctx)`.
-2. **Cold start (строго последовательно):**
+2. **Cold start (strictly sequential):**
    * `cleanDir(ctx.distDir)`
-   * Если `runtime == "roblox"`: `rojo sourcemap default.project.json -o .sherpa/sourcemap.json`
+   * If `runtime == "roblox"`: `rojo sourcemap default.project.json -o .sherpa/sourcemap.json`
    * `darklua process <src> .sherpa/dist -c .sherpa/darklua.dev.json`
 3. **Watcher (`core/watcher.luau`):**
-   * Подписаться через `fs.watch` на `ctx.config.project.src` (и рекурсивно на его подпапки, если `fs.watch` на текущей ОС не рекурсивен — обязательно проверить поведение и реализовать fallback-подписку на поддиректории при создании новых папок) + на `default.project.json` и `sherpa.toml`.
-   * **Debounce + Serialized Queue:** события аккумулируются в течение `80ms` с флагами `needsResync` (если тронут `sherpa.toml`), `needsSourcemap` (если событие `rename`, добавлен/удален файл или изменен `default.project.json`), `needsDarklua` (любое изменение в `src/`).
-   * Если в момент прихода нового события сборка уже идет (`isBuilding == true`), установить флаг `pendingBuild = true` и пересчитать сразу после завершения текущей, не запуская два `darklua` одновременно.
-   * Печатать понятный лог с префиксом `[sherpa]` и временем пересборки в мс (например: `[sherpa] Rebuilt in 42ms`).
-4. **Долгоживущий `rojo serve` (для `runtime == "roblox"`):**
-   * Запускается в корутине (`task.spawn`) после успешного Cold Start: `rojo serve .sherpa/build.project.json --port <port>` с `stdio = "inherit"`.
-   * Обработчик `process.onSignal("SIGINT", ...)`: закрывает все `WatchHandle:close()`, печатает `[sherpa] Shutting down...` и завершает работу.
+   * Subscribe through `fs.watch` to `ctx.config.project.src` (and recursively to its subfolders when
+     `fs.watch` is not recursive on the current OS — verify this and implement a fallback subscription
+     to subdirectories as new folders are created) plus `default.project.json` and `sherpa.toml`.
+   * **Debounce + serialised queue:** events accumulate for `80ms` with the flags `needsResync` (when
+     `sherpa.toml` is touched), `needsSourcemap` (when the event is `rename`, a file was added/removed,
+     or `default.project.json` changed) and `needsDarklua` (any change under `src/`).
+   * If a new event arrives while a build is running (`isBuilding == true`), set `pendingBuild = true`
+     and recompute right after the current build finishes, never starting two `darklua` runs at once.
+   * Print a clear log with the `[sherpa]` prefix and rebuild time in ms (for example
+     `[sherpa] Rebuilt in 42ms`).
+4. **Long-lived `rojo serve` (for `runtime == "roblox"`):**
+   * Started in a coroutine (`task.spawn`) after a successful cold start:
+     `rojo serve .sherpa/build.project.json --port <port>` with `stdio = "inherit"`.
+   * `process.onSignal("SIGINT", ...)` handler: closes all `WatchHandle`s, prints
+     `[sherpa] Shutting down...` and exits.
 
-### 8.5. `sherpa build [--dev]`
+### 8.5 `sherpa build [--dev]`
+
 1. `State.ensureSynced(ctx)`.
 2. `cleanDir(ctx.distDir)`.
-3. Если `runtime == "roblox"`: сгенерировать `.sherpa/sourcemap.json`.
-4. Выбрать конфиг: `.sherpa/darklua.dev.json` (при `--dev`) или `.sherpa/darklua.prod.json`.
-5. Запустить `darklua process <src> .sherpa/dist -c <darkluaConfig>`.
-6. Если `runtime == "roblox"` и в `build.prod.output` задан путь: убедиться, что родительская папка существует, и запустить `rojo build .sherpa/build.project.json -o <output>`.
-7. Вывести итоговый путь, статус и время сборки.
+3. If `runtime == "roblox"`: generate `.sherpa/sourcemap.json`.
+4. Pick the config: `.sherpa/darklua.dev.json` (with `--dev`) or `.sherpa/darklua.prod.json`.
+5. Run `darklua process <src> .sherpa/dist -c <darkluaConfig>`.
+6. If `runtime == "roblox"` and `build.prod.output` is set: make sure the parent folder exists and run
+   `rojo build .sherpa/build.project.json -o <output>`.
+7. Print the resulting path, status and build time.
 
-### 8.6. `sherpa check`
-1. `State.ensureSynced(ctx)`.
-2. Для `runtime == "roblox"`: если нет `.sherpa/sourcemap.json`, сгенерировать его.
-3. Шаг 1 (если `check.format == true`): запустить `stylua --check <src>`.
-4. Шаг 2: запустить `luau-lsp analyze` со следующими аргументами:
-   * Для `roblox`: `--sourcemap=.sherpa/sourcemap.json` и (если файл скачан) `--defs=.sherpa/globalTypes.d.luau`.
-   * Общие: `--ignore="*_packages/**"`, `--ignore=".sherpa/**"`, `<src>`.
-5. Запустить оба шага (не обрывать на `stylua`, чтобы пользователь увидел сразу все проблемы), вывести сводную таблицу статусов `[PASS]` / `[FAIL]` и вернуть exit code `1`, если упал хотя бы один шаг.
+### 8.6 `sherpa check`
 
-### 8.7. `sherpa test [-- extra args]`
 1. `State.ensureSynced(ctx)`.
-2. Проверить наличие секции `[test]` (`runner` и `entrypoint`). Если не задана — понятная ошибка с примером конфигурации.
-3. Сформировать команду:
+2. For `runtime == "roblox"`: if `.sherpa/sourcemap.json` is missing, generate it.
+3. Step 1 (when `check.format == true`): run `stylua --check <src>`.
+4. Step 2: run `luau-lsp analyze` with these arguments:
+   * For `roblox`: `--sourcemap=.sherpa/sourcemap.json` and (when downloaded)
+     `--defs=.sherpa/globalTypes.d.luau`.
+   * Common: `--ignore="*_packages/**"`, `--ignore=".sherpa/**"`, `<src>`.
+5. Run both steps (never abort on `stylua`, so the user sees all problems at once), print a summary
+   table of `[PASS]` / `[FAIL]` statuses and return exit code `1` if any step failed.
+
+### 8.7 `sherpa test [-- extra args]`
+
+1. `State.ensureSynced(ctx)`.
+2. Verify that the `[test]` section exists (`runner` and `entrypoint`). If not, fail with a clear error
+   that includes a config example.
+3. Build the command:
    * `lune`: `lune run <entrypoint> <extra...>`
    * `lute`: `lute <entrypoint> <extra...>`
    * `rocale`: `rocale-cli <entrypoint> <extra...>`
-4. Запустить с `stdio = "inherit"` и вернуть exit code раннера.
+4. Run with `stdio = "inherit"` and return the runner's exit code.
 
-### 8.8. `sherpa ci`
-Выполнять строго последовательно (fail-fast на первом ненулевом коде):
-1. Если существует `pesde.toml` -> `pesde install --locked`.
+### 8.8 `sherpa ci`
+
+Run strictly sequentially (fail-fast on the first non-zero code):
+
+1. If `pesde.toml` exists -> `pesde install --locked`.
 2. `sherpa sync`.
 3. `sherpa check`.
-4. Если настроена секция `[test]` -> `sherpa test`.
+4. If the `[test]` section is configured -> `sherpa test`.
 5. `sherpa build`.
 
-### 8.9. `sherpa doctor`
-Ничего не изменяет на диске. Проверяет и печатает статусы (`[OK]`, `[WARN]`, `[FAIL]`):
-1. Наличие и версии (`--version`) бинарников в `PATH`: `git`, `pesde`, `stylua`, `luau-lsp`, `darklua`, `rojo` (если `roblox`), и выбранного test runner.
-2. Наличие и валидность `sherpa.toml`, актуальность хэша в `.sherpa/state.json`.
-3. Наличие `.luaurc` и `.sherpa/globalTypes.d.luau` (для `roblox`).
-4. Проверка плагина Rojo в Studio (только `roblox`):
+### 8.9 `sherpa doctor`
+
+Changes nothing on disk. Checks and prints statuses (`[OK]`, `[WARN]`, `[FAIL]`):
+
+1. Availability and versions (`--version`) of the binaries in `PATH`: `git`, `pesde`, `stylua`,
+   `luau-lsp`, `darklua`, `rojo` (when `roblox`) and the chosen test runner.
+2. Presence and validity of `sherpa.toml`, freshness of the hash in `.sherpa/state.json`.
+3. Presence of `.luaurc` and `.sherpa/globalTypes.d.luau` (for `roblox`).
+4. Rojo plugin check in Studio (only `roblox`):
    * Windows: `%LOCALAPPDATA%\Roblox\Plugins`
    * macOS: `~/Documents/Roblox/Plugins`
-   * Искать файл, содержащий `rojo` (case-insensitive) с расширением `.rbxm` / `.rbxmx`. При отсутствии выдать `[WARN]` с подсказкой.
-5. Проверка `.vscode/settings.json` на синтаксическую валидность (через `jsonc.parse`) и наличие конфликтующих ключей.
+   * Look for a file containing `rojo` (case-insensitive) with the `.rbxm` / `.rbxmx` extension. If
+     absent, emit `[WARN]` with a hint.
+5. Validate `.vscode/settings.json` syntax (through `jsonc.parse`) and look for conflicting keys.
 
-### 8.10. `sherpa hooks <install|uninstall>`
-1. Определить путь к хукам через `git rev-parse --git-path hooks`. Если не git-репозиторий — ошибка.
-2. Работать с файлом `<hooksDir>/pre-commit`.
-3. Использовать блок с маркерами:
+### 8.10 `sherpa hooks <install|uninstall>`
+
+1. Resolve the hooks path through `git rev-parse --git-path hooks`. If this is not a Git repository,
+   fail with an error.
+2. Work with the `<hooksDir>/pre-commit` file.
+3. Use a block with markers:
+
    ```sh
    # >>> sherpa hook >>>
    sherpa check || exit 1
    # <<< sherpa hook <<<
    ```
-4. `install`: если файл не существует — создать с `#!/bin/sh` и блоком; если существует — заменить существующий блок маркеров либо дописать в конец. На Unix выполнить `chmod +x <hookPath>`.
-5. `uninstall`: удалить блок между маркерами (и сам файл, если кроме `#!/bin/sh` и пустых строк ничего не осталось).
+
+4. `install`: if the file does not exist, create it with `#!/bin/sh` and the block; if it exists,
+   replace the existing marker block or append one. On Unix run `chmod +x <hookPath>`.
+5. `uninstall`: remove the block between the markers (and the file itself if nothing remains besides
+   `#!/bin/sh` and blank lines).
 
 ---
 
-## 9. Порядок реализации для ИИ-агента
+## 9. Implementation order for an AI agent
 
-Выполняй реализацию поэтапно, проверяя работоспособность каждого этапа перед переходом к следующему:
+Implement in stages, verifying each stage before moving to the next:
 
-1. **Этап 1 (Инфраструктура и утилиты):** `src/types.luau`, `src/utils/{errors,ui,fs_extra,toml_writer,jsonc}.luau`, `src/tools/runner.luau`. Написать и прогнать `tests/jsonc.test.luau` и `tests/toml_writer.test.luau`.
-2. **Этап 2 (Конфиг, состояние и генераторы):** `src/core/{config,context,state}.luau`, `src/generators/*`, `src/editors/{init,vscode}.luau`. Написать и прогнать `tests/config.test.luau` и `tests/generators.test.luau`.
-3. **Этап 3 (Базовые команды и шаблоны):** `src/templates/*`, `src/tools/git.luau`, `src/commands/{sync,init,doctor,hooks}.luau`, `src/main.luau`. Проверить `sherpa init` и `sherpa sync` на тестовой временной папке.
-4. **Этап 4 (Пайплайн и dev/build):** `src/tools/{rojo,darklua,stylua,luau_lsp,pesde}.luau`, `src/core/{pipeline,watcher}.luau`, `src/commands/{build,dev,check,test,ci,pkg}.luau`.
-5. **Этап 5 (Сборка и верификация):** собрать standalone-бинарник через `lute compile src/main.luau` и прогнать end-to-end сценарий на сгенерированном Roblox-проекте.
+1. **Stage 1 (infrastructure and utilities):** `src/types.luau`,
+   `src/utils/{errors,ui,fs_extra,toml_writer,jsonc}.luau`, `src/tools/runner.luau`. Write and run
+   `tests/jsonc.test.luau` and `tests/toml_writer.test.luau`.
+2. **Stage 2 (config, state and generators):** `src/core/{config,context,state}.luau`,
+   `src/generators/*`, `src/editors/{init,vscode}.luau`. Write and run `tests/config.test.luau` and
+   `tests/generators.test.luau`.
+3. **Stage 3 (basic commands and templates):** `src/templates/*`, `src/tools/git.luau`,
+   `src/commands/{sync,init,doctor,hooks}.luau`, `src/main.luau`. Verify `sherpa init` and
+   `sherpa sync` on a temporary folder.
+4. **Stage 4 (pipeline, dev/build):** `src/tools/{rojo,darklua,stylua,luau_lsp,pesde}.luau`,
+   `src/core/{pipeline,watcher}.luau`, `src/commands/{build,dev,check,test,ci,pkg}.luau`.
+5. **Stage 5 (build and verification):** build the standalone binary with
+   `lute compile src/main.luau` and run the end-to-end scenario on a generated Roblox project.
 
 ---
 
-## 10. Критерии приемки (Acceptance Criteria)
+## 10. Acceptance criteria
 
-- [ ] Весь код в `src/` проходит строгую проверку типов без ошибок (`--!strict`).
-- [ ] Все юнит-тесты в `tests/` проходят успешно:
-  * `jsonc.patchTopLevel` сохраняет однострочные (`//`) и блочные (`/* */`) комментарии, корректно обновляет существующий ключ и добавляет новый без поломки JSON.
-  * Генератор `rojo` корректно переписывает `$path` из `default.project.json` в `.sherpa/build.project.json`.
-  * Генератор `luaurc` убирает ведущий `@` у алиасов и подхватывает `roblox_packages`.
-- [ ] `sherpa init` создает готовый проект, корректно обрабатывает отсутствие `git user.name` и настраивает `fileNesting` в `.vscode/settings.json`.
-- [ ] Повторный запуск `sherpa sync` без изменений в `sherpa.toml` не перезаписывает файлы на диске (`writeIfChanged` возвращает `false`).
-- [ ] `sherpa dev` пересобирает `.sherpa/dist` при сохранении файла в `src/`, запускает `rojo sourcemap` только при структурных изменениях и не допускает параллельных гонок `darklua`.
-- [ ] `lute compile` успешно собирает проект в автономный исполняемый файл без внешних зависимостей от папки `src/templates/`.
+- [ ] All code in `src/` passes strict type checking without errors (`--!strict`).
+- [ ] All unit tests in `tests/` pass:
+  * `jsonc.patchTopLevel` preserves single-line (`//`) and block (`/* */`) comments, updates an
+    existing key correctly and adds a new one without breaking JSON.
+  * The `rojo` generator correctly rewrites `$path` from `default.project.json` into
+    `.sherpa/build.project.json`.
+  * The `luaurc` generator strips the leading `@` from aliases and picks up `roblox_packages`.
+- [ ] `sherpa init` creates a ready project, handles a missing `git user.name` and configures
+  `fileNesting` in `.vscode/settings.json`.
+- [ ] Re-running `sherpa sync` with an unchanged `sherpa.toml` does not rewrite files on disk
+  (`writeIfChanged` returns `false`).
+- [ ] `sherpa dev` rebuilds `.sherpa/dist` when a file under `src/` is saved, runs `rojo sourcemap`
+  only on structural changes and never allows parallel `darklua` runs.
+- [ ] `lute compile` builds the project into a standalone executable with no external dependency on
+  the `src/templates/` folder.

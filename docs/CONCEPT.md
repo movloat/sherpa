@@ -1,53 +1,67 @@
-# Sherpa — Концепт CLI-оркестратора для экосистемы Luau и Roblox
+# Sherpa — concept for a CLI orchestrator for the Luau and Roblox ecosystem
 
-## 1. Миссия и решаемая проблема
+## 1. Mission and the problem it solves
 
-В современной Luau/Roblox-разработке проект требует ручной настройки и постоянной синхронизации целого зоопарка инструментов и конфигов: `default.project.json`, `.darklua.json`, `stylua.toml`, `.luaurc`, `pesde.toml`, настроек `luau-lsp` и редактора, а также сложного dev-пайплайна из нескольких параллельных вотчеров.
+Modern Luau/Roblox development requires manual setup and constant synchronisation of a whole zoo of
+tools and configs: `default.project.json`, `.darklua.json`, `stylua.toml`, `.luaurc`, `pesde.toml`,
+`luau-lsp` and editor settings, plus a complex dev pipeline built from several parallel watchers.
 
-**Sherpa** — это единая точка правды (Single Source of Truth) и оркестратор пайплайна для проектов на Luau. Разработчик описывает проект в одном минималистичном файле `sherpa.toml`, а `sherpa` берет на себя генерацию конфигов, настройку IDE, резолв путей в Roblox DataModel, запуск dev/build-цикла, статические проверки и CI.
-
----
-
-## 2. Ключевые принципы архитектуры
-
-1. **Single Source of Truth (`sherpa.toml`):** один человекочитаемый файл конфига с умными дефолтами (Convention over Configuration) и секциями `[tools.*]` (Escape Hatches) для переопределения параметров нижележащих утилит.
-2. **Гибридная чистота репозитория:**
-   * В папке `.sherpa/` (в `.gitignore`) хранятся все генерируемые и временные артефакты (`sourcemap.json`, `build.project.json`, `darklua.*.json`, `dist/`, `state.json`, кэш `globalTypes.d.luau`).
-   * В корне проекта остаются только обязательные файлы экосистемы (`pesde.toml`, `pesde.lock`, `.luaurc`, `stylua.toml`, `default.project.json`), которые в VS Code автоматически сворачиваются под `sherpa.toml` через `explorer.fileNesting`.
-3. **Управляемый пайплайн без гонок:** `sherpa dev` не запускает вотчеры вслепую параллельно, а контролирует порядок шагов (`fs.watch` -> debounce -> `rojo sourcemap` при изменении структуры -> `darklua process` -> `rojo serve`).
-4. **Пакетный менеджер без изобретения велосипеда (v0.1):** работа с зависимостями делегируется `pesde` с автоматическими post-hook'ами (обновление `.luaurc` и `sourcemap.json`).
-5. **Нативный стек (Lute):** утилита пишется на Luau под рантайм **Lute** и компилируется в единый автономный бинарник через `lute compile`. Это позволяет переиспользовать знания экосистемы и в будущем подключить `@std/syntax` для анализа кода и починки типов пакетов.
+**Sherpa** is a single source of truth and a pipeline orchestrator for Luau projects. The developer
+describes the project in one minimal `sherpa.toml`, and `sherpa` takes over config generation, IDE
+setup, path resolution into the Roblox DataModel, the dev/build cycle, static checks and CI.
 
 ---
 
-## 3. Поддерживаемые рантаймы и таргеты
+## 2. Key architectural principles
 
-| Рантайм (`runtime`) | Допустимые таргеты (`target`) | Особенности пайплайна |
+1. **Single source of truth (`sherpa.toml`):** one human-readable config file with smart defaults
+   (convention over configuration) and `[tools.*]` escape hatches for overriding the underlying
+   utilities.
+2. **Hybrid repository cleanliness:**
+   * `.sherpa/` (git-ignored) holds every generated and temporary artifact (`sourcemap.json`,
+     `build.project.json`, `darklua.*.json`, `dist/`, `state.json`, the `globalTypes.d.luau` cache).
+   * The project root keeps only the mandatory ecosystem files (`pesde.toml`, `pesde.lock`,
+     `.luaurc`, `stylua.toml`, `default.project.json`), which VS Code collapses under
+     `sherpa.toml` via `explorer.fileNesting`.
+3. **Race-free pipeline:** `sherpa dev` does not start watchers blindly in parallel; it controls the
+   order of steps (`fs.watch` → debounce → `rojo sourcemap` on structural changes → `darklua process`
+   → `rojo serve`).
+4. **No reinventing the package manager (v0.1):** dependency management is delegated to `pesde` with
+   automatic post-hooks (updating `.luaurc` and `sourcemap.json`).
+5. **Native stack (Lute):** the tool is written in Luau for the **Lute** runtime and compiled into a
+   single self-contained binary with `lute compile`. This reuses ecosystem knowledge and, later,
+   allows `@std/syntax` to analyse code and repair package types.
+
+---
+
+## 3. Supported runtimes and targets
+
+| Runtime (`runtime`) | Allowed targets (`target`) | Pipeline specifics |
 | :--- | :--- | :--- |
-| `roblox` | `game`, `plugin`, `package` | Rojo (`sourcemap`, `serve`, `build`), Darklua (`convert_require` в DataModel), `globalTypes.d.luau` |
-| `lune` | `general`, `package` | Прямой запуск через `lune`, `.luaurc`-алиасы, опциональный `darklua` для сборки |
-| `lute` | опционально (`general`, в будущем `package`) | Нативный запуск через `lute`, `.luaurc`-алиасы |
+| `roblox` | `game`, `plugin`, `package` | Rojo (`sourcemap`, `serve`, `build`), Darklua (`convert_require` into the DataModel), `globalTypes.d.luau` |
+| `lune` | `general`, `package` | direct execution via `lune`, `.luaurc` aliases, optional `darklua` for builds |
+| `lute` | optional (`general`, later `package`) | native execution via `lute`, `.luaurc` aliases |
 
 ---
 
-## 4. Интерфейс CLI
+## 4. CLI interface
 
-| Команда | Назначение |
+| Command | Purpose |
 | :--- | :--- |
-| `sherpa init` | Интерактивный мастер создания проекта: выбор рантайма -> автодетекция редактора (с пропуском) -> таргет -> скаффолдинг -> `sync` -> `git init` и первый коммит. |
-| `sherpa sync` | Генерация/обновление всех конфигов (`.luaurc`, `stylua.toml`, `rojo`, `darklua`) и безопасный патч настроек IDE. Запускается автоматически при изменении `sherpa.toml`. |
-| `sherpa dev` | Dev-режим: первичный билд + `rojo serve` + умный вотчер `src/` с пересборкой путей через `darklua`. |
-| `sherpa build [--dev]` | Разовая сборка. По умолчанию `prod`-профиль (минификация, инлайн констант, сборка `.rbxl`/`.rbxm`). |
-| `sherpa check` | Статический контроль качества: `stylua --check` + `luau-lsp analyze` (с `sourcemap.json` и `globalTypes.d.luau`). |
-| `sherpa test [-- args]` | Запуск тестов через настроенный раннер (`lune`, `lute`, `rocale`). |
-| `sherpa ci` | Строгий fail-fast пайплайн для CI: `pesde install --locked` -> `sync` -> `check` -> `test` -> `build`. |
-| `sherpa doctor` | Диагностика окружения: наличие и версии бинарников, валидность конфигов, проверка плагина Rojo в Studio, конфликты в настройках IDE. |
-| `sherpa hooks install` | Безопасная установка Git `pre-commit` хука (вызывает `sherpa check`) с поддержкой существующих хуков и `uninstall`. |
-| `sherpa add / install / upgrade` | Проброс команд в `pesde` с сохранением TTY + post-hook обновления `.luaurc` и `sourcemap.json`. |
+| `sherpa init` | interactive project wizard: runtime → editor autodetection (with skip) → target → scaffolding → `sync` → `git init` and the first commit. |
+| `sherpa sync` | generate/update all configs (`.luaurc`, `stylua.toml`, `rojo`, `darklua`) and safely patch IDE settings. Also runs automatically when `sherpa.toml` changes. |
+| `sherpa dev` | dev mode: initial build + `rojo serve` + a smart `src/` watcher that rebuilds paths through `darklua`. |
+| `sherpa build [--dev]` | one-shot build. Defaults to the `prod` profile (minification, constant inlining, `.rbxl`/`.rbxm` output). |
+| `sherpa check` | static quality gate: `stylua --check` + `luau-lsp analyze` (with `sourcemap.json` and `globalTypes.d.luau`). |
+| `sherpa test [-- args]` | run tests through the configured runner (`lune`, `lute`, `rocale`). |
+| `sherpa ci` | strict fail-fast pipeline for CI: `pesde install --locked` → `sync` → `check` → `test` → `build`. |
+| `sherpa doctor` | environment diagnostics: binaries and versions, config validity, the Rojo plugin in Studio, IDE settings conflicts. |
+| `sherpa hooks install` | safe installation of a Git `pre-commit` hook (runs `sherpa check`) with support for existing hooks and `uninstall`. |
+| `sherpa add / install / upgrade` | pass-through to `pesde` keeping the TTY, with a post-hook that refreshes `.luaurc` and `sourcemap.json`. |
 
 ---
 
-## 5. Схема `sherpa.toml`
+## 5. `sherpa.toml` schema
 
 ```toml
 [project]
@@ -82,7 +96,7 @@ entrypoint = "tests/init.luau"
 strict = true
 format = true
 
-# Опциональные Escape Hatches (мерджатся поверх дефолтов)
+# Optional escape hatches (merged over the defaults)
 [tools.stylua]
 column_width = 100
 indent_type = "Spaces"
@@ -97,8 +111,11 @@ port = 34872
 
 ---
 
-## 6. Дорожная карта (Roadmap)
+## 6. Roadmap
 
-* **v0.1 (MVP Prototype):** `sherpa.toml`, `init`, `sync` (вкл. VS Code JSONC-патчер и fileNesting), `dev`, `build`, `check`, `test`, `ci`, `doctor`, `hooks`, форвардинг `pesde`.
-* **v0.2 (QoL & DX):** расширенная поддержка редакторов (Zed, Neovim), команда `sherpa logs` (чтение и форматирование логов Roblox Studio), управление версиями тулчейна (интеграция с `rokit` / `foreman`).
-* **v0.3 (Unified Package Layer):** адаптер реестров (`wally` + `pesde` + `git`), автоматическое лечение экспортируемых типов (`.d.luau`) на базе `@std/syntax` из Lute.
+* **v0.1 (MVP prototype):** `sherpa.toml`, `init`, `sync` (including the VS Code JSONC patcher and
+  fileNesting), `dev`, `build`, `check`, `test`, `ci`, `doctor`, `hooks`, `pesde` forwarding.
+* **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
+  formatting Roblox Studio logs), toolchain version management (integration with `rokit`/`foreman`).
+* **v0.3 (unified package layer):** a registry adapter (`wally` + `pesde` + `git`) and automatic
+  repair of exported types (`.d.luau`) on top of Lute's `@std/syntax`.

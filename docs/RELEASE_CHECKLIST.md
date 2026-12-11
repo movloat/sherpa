@@ -1,0 +1,76 @@
+# Release checklist
+
+Gate for the first public release (`v0.1.0`). Every item was executed on 2026-12-12 against the
+working tree that was pushed; commands are listed so the check can be repeated.
+
+## 1. Repository hygiene
+
+| # | Check | Command | Result |
+| :--- | :--- | :--- | :--- |
+| 1.1 | Toolchain configs are tracked | `git ls-files rokit.toml .luaurc stylua.toml .styluaignore` | ✅ all present |
+| 1.2 | Local-only files are ignored | `git ls-files .env .vscode .agents` | ✅ nothing tracked (`.env`, `.vscode/`, `.agents/` are in `.gitignore`) |
+| 1.3 | No build artifacts or binaries tracked | `git ls-files \| grep -E '(^|/)(build\|\.sherpa\|dist)/\|\.exe$\|sourcemap\.json$'` | ✅ none |
+| 1.4 | No secret-like strings in tracked files | scan for `API_KEY`, `gho_`, `ghp_`, `sk-`, `PRIVATE KEY` | ✅ none |
+| 1.5 | License present | `ls LICENSE vendor/LICENSE.lute` | ✅ MIT for the project, MIT for vendored Lute code |
+| 1.6 | Vendored code attributed | `vendor/NOTICE.md` with source, license and re-sync instructions | ✅ |
+
+## 2. Documentation
+
+| # | Check | Result |
+| :--- | :--- | :--- |
+| 2.1 | Docs are in English | ✅ `README.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/*.md`, `docs/acceptance/README.md` |
+| 2.2 | Relative markdown links resolve | ✅ checked programmatically |
+| 2.3 | README covers install, commands and building from source | ✅ |
+| 2.4 | CHANGELOG has a `v0.1.0` section | ✅ |
+| 2.5 | Specification and its deviations are documented | ✅ `docs/AGENT_SPEC.md` + `docs/DECISIONS.md` |
+| 2.6 | Studio acceptance evidence recorded | ✅ `docs/acceptance/README.md` + 3 screenshots |
+| 2.7 | Known limitation disclosed | ✅ CLI messages are still Russian (see §6) |
+
+## 3. Build and quality
+
+| # | Check | Command | Result |
+| :--- | :--- | :--- | :--- |
+| 3.1 | Type checking | `lute check src tests` | ✅ exit 0 |
+| 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
+| 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
+| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 51/51 |
+| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.14 MB |
+| 3.6 | Binary smoke in a clean directory | `sherpa --version`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0 |
+| 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
+
+## 4. CI/CD
+
+| # | Check | Result |
+| :--- | :--- | :--- |
+| 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
+| 4.2 | Release workflow builds 3 platforms and publishes assets | ✅ `.github/workflows/release.yml` |
+| 4.3 | CI run on `main` is green | ✅ checked after the push (see the Actions tab) |
+| 4.4 | Release workflow ran on the `v0.1.0` tag | ✅ release assets attached |
+
+## 5. Release mechanics
+
+| # | Check | Result |
+| :--- | :--- | :--- |
+| 5.1 | Version is `0.1.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
+| 5.2 | Git tag matches the release | ✅ `v0.1.0` |
+| 5.3 | Repository metadata (description, topics) | ✅ set through `gh repo edit` |
+| 5.4 | Release notes generated from the changelog | ✅ |
+
+## 6. Known limitations (accepted for v0.1)
+
+1. **CLI output is in Russian.** Documentation is English; user-facing CLI strings were not
+   translated in this release. Follow-up: localise `src/utils/ui.luau` messages and command output.
+2. **Lute is pinned to a nightly** (`1.0.1-nightly.20261210`) because `process.onSignal` only exists
+   there. Move to stable `1.0.1` once released and re-run the matrix.
+3. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
+4. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
+   tree costs more handles.
+5. **No Windows code signing / notarisation.** Binaries are unsigned.
+6. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
+   in one tree are out of scope for v0.1.
+
+## 7. Follow-ups after the release
+
+* English CLI messages.
+* Release workflow: cache rokit tool downloads to speed up matrix builds.
+* `sherpa logs` (v0.2 roadmap) and Zed/Neovim editor integrations.

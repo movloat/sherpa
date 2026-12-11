@@ -1,69 +1,73 @@
-# Принятые решения
+# Decisions
 
-Фиксирует договорённости по инфраструктуре и технические отклонения от `docs/AGENT_SPEC.md`.
-Отклонения помечены ссылкой на пункт плана (`PLAN.md §3.x`).
+Records the infrastructure agreements and the technical deviations from `docs/AGENT_SPEC.md`.
+Deviations reference the plan (`PLAN.md` §3.x).
 
-## Организация репозитория
+## Repository layout
 
-| # | Вопрос | Решение |
+| # | Question | Decision |
 | :--- | :--- | :--- |
-| Q1 | Какие файлы тулчейна трекать | `rokit.toml`, `.luaurc`, `stylua.toml`, `.styluaignore`, `vendor/` — **трекаются**. Локально остаются `.vscode/`, `.agents/`, `.env` |
-| Q3 | `sherpa.toml` в самом репозитории `sherpa` | **Нет.** Инструмент не управляется сам собой; проверка сценариев — через `tests/fixtures/*` |
-| Q5 | Публикация бинарников в Releases | Позже, отдельной задачей после стабилизации v0.1 |
-| Q6 | Версия Lute | Пиним **nightly** `luau-lang/lute@1.0.1-nightly.20261210`: только в ней есть `process.onSignal` и `fs.move`. Переход на стабильный `1.0.1`, когда выйдет, с прогоном матрицы |
+| Q1 | Which toolchain files to track | `rokit.toml`, `.luaurc`, `stylua.toml`, `.styluaignore`, `vendor/` are **tracked**. `.vscode/`, `.agents/`, `.env` stay local |
+| Q3 | `sherpa.toml` inside the sherpa repository | **No.** The tool does not manage itself; scenarios are covered by `tests/` and temporary projects |
+| Q5 | Publishing binaries in Releases | Done for v0.1.0 via the release checklist |
+| Q6 | Lute version | Pinned to **nightly** `luau-lang/lute@1.0.1-nightly.20261210`: only this line has `process.onSignal` and `fs.move`. Switch to stable `1.0.1` when published and re-run the matrix |
 
-## Технические решения
+## Technical decisions
 
-1. **`@batteries/*` — vendor, не зависимость (PLAN §3.1).** Lute 1.0.1-nightly не отдаёт
-   batteries в рантайме (`@batteries is not a valid alias`), хотя они лежат в его репозитории.
-   Копируем `toml`, `richterm`, `cli`, `collections/deque` в `vendor/batteries/` и заводим в
-   `.luaurc` алиас `batteries` → `./vendor/batteries`. `collections/deque` нужен не нам,
-   а самим `@std/fs` и `@std/test/runner` — без него они не грузятся.
-2. **TOML на запись — свой, на чтение — vendored (PLAN §3.1).** `@batteries/toml.deserialize`
-   подходит для `sherpa.toml`, но его `serialize` теряет вложенность (проверено), поэтому
-   генерация `stylua.toml`/`sherpa.toml` идёт через `src/utils/toml_writer.luau`.
-3. **Sourcemap в корне проекта (PLAN §3.5).** `darklua` резолвит `filePaths` sourcemap
-   относительно директории самого sourcemap: из `.sherpa/` конвертация `require` молча
-   ломается. Пишем `sourcemap.json` в корень и передаём `"rojo_sourcemap": "sourcemap.json"`.
-4. **Формат — только `stylua` (PLAN §3.9).** Экспериментальный `lute format` не нормализует
-   отступы и не используется ни в CI, ни в `sherpa check`. Линт — `lute lint`.
-5. **Тесты — `@std/test` + `lute run tests/run.luau` (PLAN §3.8).** Команды `lute test` нет.
-6. **`process.onSignal` вместо эвристик (PLAN §3.3).** `sherpa dev` штатно закрывает вотчеры
-   по `SIGINT`/`SIGTERM`/`SIGBREAK`; всех детей запускаем с `stdio = "inherit"`.
-7. **`luau-lsp` для lute/lune — с `--platform=standard` (PLAN §3.6).** По умолчанию анализ
-   идёт в режиме `roblox`; для `roblox`-рантайма передаём `--sourcemap` и `--definitions`.
-8. **Файлы проекта — только через `writeIfChanged`.** Повторный `sync` не должен трогать
-   диск, иначе переиндексируются `luau-lsp` и `rojo`.
+1. **`@batteries/*` are vendored, not a dependency (PLAN §3.1).** Lute 1.0.1-nightly does not expose
+   batteries at runtime (`@batteries is not a valid alias`) even though they live in its repository.
+   `toml`, `richterm`, `cli` and `collections/deque` are copied into `vendor/batteries/` and exposed
+   through the `batteries` alias in `.luaurc`. `collections/deque` is required by `@std/fs` and
+   `@std/test/runner` themselves — without it they fail to load.
+2. **TOML writing is our own, TOML reading is vendored (PLAN §3.1).** `@batteries/toml.deserialize`
+   is fine for `sherpa.toml`, but its `serialize` loses nesting (verified), so `stylua.toml` and
+   `sherpa.toml` are written by `src/utils/toml_writer.luau`.
+3. **Sourcemap lives in the project root (PLAN §3.5).** `darklua` resolves sourcemap `filePaths`
+   relative to the sourcemap file, so a sourcemap inside `.sherpa/` silently breaks require
+   conversion. We write `sourcemap.json` to the root and pass `"rojo_sourcemap": "../sourcemap.json"`
+   from configs in `.sherpa/`.
+4. **Formatting is stylua only (PLAN §3.9).** The experimental `lute format` does not normalise
+   indentation and is used neither in CI nor in `sherpa check`. Linting is `lute lint`.
+5. **Tests use `@std/test` + `lute run tests/run.luau` (PLAN §3.8).** There is no `lute test` command.
+6. **`process.onSignal` instead of heuristics (PLAN §3.3).** `sherpa dev` closes watchers on
+   `SIGINT`/`SIGTERM`/`SIGBREAK`; children run with `stdio = "inherit"`.
+7. **`luau-lsp` for lute/lune runs with `--platform=standard` (PLAN §3.6).** Analysing with the
+   default `roblox` platform produces false errors; for Roblox we pass `--sourcemap` and
+   `--definitions`.
+8. **Project files are written only through `writeIfChanged`.** A repeated `sync` must not touch the
+   disk, otherwise `luau-lsp` and `rojo` re-index for nothing.
 
----
+## v0.1 implementation deviations
 
-## Реализация v0.1: отклонения от структуры ТЗ
-
-1. **Переименованы `init.luau`-модули:** `src/commands/init.luau` → `src/commands/create.luau`,
-   `src/editors/init.luau` → `src/editors/editors.luau`, `src/templates/init.luau` → `src/templates/templates.luau`.
-   Причина: в Lute 1.0.1 модуль `init.luau` внутри директории становится «листовым» — его нельзя
-   потребовать по алиасу (`could not resolve child component "init"`), а относительные
-   `require("./child")` из него не резолвятся. Проверено на 1.0.0 и 1.0.1-nightly.
-2. **Шаблоны используют alias-require** (`require("@shared/greeting")`), а не `../shared/greeting`:
-   в Roblox-режиме `luau-lsp` трактует относительный путь как путь инстанса и падает с
-   `Unknown require: game/...`. Алиасы из `.luaurc` понимают и `luau-lsp`, и `darklua`.
-3. **`init`/`sync` создают `rokit.toml` и `pesde.toml`, если их нет:**
-   без `rokit.toml` rokit-шимы `stylua`/`darklua`/`rojo`/`luau-lsp` падают с
-   `Failed to find tool 'x' in any project manifest file`; pesde требует `scope/name` и
-   `[target] environment`, поэтому генерируется `<name>/<name>` и среда по рантайму.
-4. **`init` работает без интерактива:** `--yes`, `--name=`, `--runtime=`, `--target=`, `--editor=`.
-   Это же используется в e2e-прогонах.
-5. **`ci` включает `--locked` только при наличии `pesde.lock`**, иначе `pesde install`:
-   на свежем проекте `--locked` падает с `lockfile is out of sync`.
-6. **`check` сам генерирует `sourcemap.json`**, если его нет. Для `roblox` анализ идёт с
-   `--platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=.sherpa/globalTypes.d.luau`,
-   для `lune`/`lute` — с `--platform=standard`.
-7. **`rojo_sourcemap` в darklua-конфиге — `../sourcemap.json`**: конфиг лежит в `.sherpa/`,
-   путь резолвится от конфига, а `filePaths` внутри sourcemap — от самого sourcemap в корне.
-8. **`utils/jsonx` фильтрует служебные ключи.** `@std/json` в Lute 1.0.1 кладёт в каждую
-   декодированную таблицу ключ типа `userdata`; без фильтра он попадает в сгенерированные
-   `default.project.json`/`build.project.json` как `"userdata: 0x...": null`.
-
-9. **`doctor` ищет плагин Rojo в двух местах:** локальные `%LOCALAPPDATA%\Roblox\Plugins\*.rbxm*`
-   и кэш Creator Store `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\13916111004\<version>\Plugin.rbxm`.
-   Раньше проверялся только первый путь, поэтому установленный из Creator Store плагин давал ложный `[WARN]`.
+1. **`init.luau` modules were renamed:** `src/commands/init.luau` → `src/commands/create.luau`,
+   `src/editors/init.luau` → `src/editors/editors.luau`,
+   `src/templates/init.luau` → `src/templates/templates.luau`.
+   Reason: in Lute 1.0.1 a module named `init.luau` inside a directory becomes a leaf module — it
+   cannot be required through an alias (`could not resolve child component "init"`), and relative
+   `require("./child")` calls from inside it do not resolve. Verified on 1.0.0 and 1.0.1-nightly.
+2. **Templates use alias requires** (`require("@shared/greeting")`) instead of
+   `../shared/greeting`: in Roblox mode `luau-lsp` treats a relative path as an instance path and
+   fails with `Unknown require: game/...`. Aliases from `.luaurc` are understood by both `luau-lsp`
+   and `darklua`.
+3. **`init`/`sync` create `rokit.toml` and `pesde.toml` when missing:** without `rokit.toml` the
+   rokit shims for `stylua`/`darklua`/`rojo`/`luau-lsp` fail with
+   `Failed to find tool 'x' in any project manifest file`; pesde requires `scope/name` and
+   `[target] environment`, so we generate `<name>/<name>` and the environment matching the runtime.
+4. **`init` supports non-interactive mode:** `--yes`, `--name=`, `--runtime=`, `--target=`,
+   `--editor=`. The same flags drive the e2e runs.
+5. **`ci` passes `--locked` only when `pesde.lock` exists**, otherwise plain `pesde install`: on a
+   fresh project `--locked` fails with `lockfile is out of sync`.
+6. **`check` generates `sourcemap.json` itself** when missing. For `roblox` the analysis runs with
+   `--platform=roblox --sourcemap=sourcemap.json --definitions=@roblox=.sherpa/globalTypes.d.luau`;
+   for `lune`/`lute` with `--platform=standard`.
+7. **`rojo_sourcemap` in darklua configs is `../sourcemap.json`:** the config lives in `.sherpa/`,
+   the path resolves relative to the config, while `filePaths` inside the sourcemap resolve relative
+   to the sourcemap in the root.
+8. **`utils/jsonx` filters service keys.** Lute 1.0.1 `@std/json` adds a key of type `userdata` to
+   every decoded table; without filtering it leaks into generated
+   `default.project.json`/`build.project.json` as `"userdata: 0x...": null`.
+9. **`doctor` checks two Rojo plugin locations:** local
+   `%LOCALAPPDATA%\Roblox\Plugins\*.rbxm*` files and the Creator Store cache at
+   `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\13916111004\<version>\Plugin.rbxm`. Previously
+   only the first path was checked, so a plugin installed from the Creator Store produced a false
+   `[WARN]`.

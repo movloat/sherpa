@@ -1,28 +1,29 @@
 # Changelog
 
-## v0.1.0 — первый рабочий прототип
+## v0.1.0 — first working prototype
 
-Реализован по `docs/AGENT_SPEC.md` на Lute `1.0.1-nightly.20261210`.
+Built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
 
-### Команды
+### Commands
 
-* `sherpa init` — мастер создания проекта (интерактивный и `--yes`-режим), скаффолдинг шаблонов,
-  `pesde.toml`, `rokit.toml`, первый коммит при настроенной git identity.
-* `sherpa sync` — генерация `.luaurc`, `stylua.toml`, `.sherpa/darklua.*.json`,
-  `default.project.json` (только если его нет), `.sherpa/build.project.json`, `.gitignore`,
-  блока `.vscode/settings.json`; скачивание `globalTypes.d.luau` для Roblox.
-* `sherpa dev` — cold start, вотчер `src/` (с переподпиской на новые подпапки), `rojo serve`,
-  корректное завершение по `SIGINT`/`SIGTERM`/`SIGBREAK`.
-* `sherpa build [--dev]` — `darklua` в `.sherpa/dist`, для `prod` + `build.prod.output` — `rojo build`.
-* `sherpa check` — `stylua --check` + `luau-lsp analyze` со сводной таблицей статусов.
-* `sherpa test [-- args]` — запуск через `lune`/`lute`/`rocale`.
+* `sherpa init` — project wizard (interactive and `--yes` mode), template scaffolding,
+  `pesde.toml`, `rokit.toml`, and the initial commit when a git identity is configured.
+* `sherpa sync` — generates `.luaurc`, `stylua.toml`, `.sherpa/darklua.*.json`,
+  `default.project.json` (only when missing), `.sherpa/build.project.json`, `.gitignore` block
+  and `.vscode/settings.json` patch; downloads `globalTypes.d.luau` for Roblox.
+* `sherpa dev` — cold start, `src/` watcher (re-subscribes to new subdirectories), `rojo serve`,
+  clean shutdown on `SIGINT`/`SIGTERM`/`SIGBREAK`.
+* `sherpa build [--dev]` — `darklua` into `.sherpa/dist`; for `prod` with `build.prod.output` also
+  `rojo build`.
+* `sherpa check` — `stylua --check` + `luau-lsp analyze` with a status table.
+* `sherpa test [-- args]` — runs through `lune`/`lute`/`rocale`.
 * `sherpa ci` — `pesde install` → `sync` → `check` → `test` → `build` (fail-fast).
-* `sherpa doctor` — версии инструментов, конфиги, состояние, плагин Rojo, настройки VS Code.
-* `sherpa hooks install|uninstall` — Git `pre-commit` с маркерами.
-* `sherpa add|install|upgrade` — проброс в `pesde` + `sync` и `rojo sourcemap`.
+* `sherpa doctor` — tool versions, configs, state, Rojo plugin, VS Code settings.
+* `sherpa hooks install|uninstall` — Git `pre-commit` with markers.
+* `sherpa add|install|upgrade` — pass-through to `pesde` plus `sync` and `rojo sourcemap`.
 
-### Инфраструктура
+### Infrastructure
 
-* Vendored `batteries` (toml, richterm, cli, collections/deque) — в Lute 1.0.1 они не доступны
-  в рантайме; подключены через алиас `batteries` в `.luaurc`.
-* Тесты `@std/test` (51 кейс), CI (Windows + Ubuntu), standalone-бинарник через `lute compile`.
+* Vendored `batteries` (toml, richterm, cli, collections/deque) — Lute 1.0.1 does not expose them
+  at runtime; wired through the `batteries` alias in `.luaurc`.
+* `@std/test` suite (51 cases), CI for Windows and Ubuntu, standalone binary via `lute compile`.

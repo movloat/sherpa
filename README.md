@@ -1,68 +1,78 @@
 # sherpa
 
-CLI-оркестратор для проектов на Luau и Roblox: один `sherpa.toml` вместо зоопарка
-`default.project.json`, `.darklua.json`, `stylua.toml`, `.luaurc`, настроек `luau-lsp`
-и ручного dev-пайплайна из нескольких вотчеров.
+A CLI orchestrator for Luau and Roblox projects: one `sherpa.toml` instead of a zoo of
+`default.project.json`, `.darklua.json`, `stylua.toml`, `.luaurc`, `luau-lsp` settings and a
+hand-rolled dev pipeline with several parallel watchers.
 
-Написан на Luau под рантайм [Lute](https://github.com/luau-lang/lute) и собирается
-в единый standalone-бинарник через `lute compile`.
+Written in Luau for the [Lute](https://github.com/luau-lang/lute) runtime and shipped as a single
+standalone binary built with `lute compile`.
 
-Документы:
+## Documentation
 
-* [docs/CONCEPT.md](docs/CONCEPT.md) — концепт и дорожная карта
-* [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — техническое задание v0.1
-* [docs/PLAN.md](docs/PLAN.md) — план подготовки и расхождения ТЗ с движком
-* [docs/DECISIONS.md](docs/DECISIONS.md) — принятые решения по инфраструктуре
+* [docs/CONCEPT.md](docs/CONCEPT.md) — concept and roadmap
+* [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — v0.1 technical specification
+* [docs/PLAN.md](docs/PLAN.md) — readiness plan and engine deviations
+* [docs/DECISIONS.md](docs/DECISIONS.md) — infrastructure decisions
+* [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) — release gate
+* [docs/acceptance/README.md](docs/acceptance/README.md) — Roblox Studio acceptance evidence
 
-## Быстрый старт
+## Quick start
 
 ```powershell
-# новый проект (интерактивно)
+# new project (interactive)
 sherpa init
 
-# новый проект в скрипте/CI (без вопросов)
+# new project in a script or CI (no prompts)
 sherpa init . --yes --name=demo --runtime=roblox --target=game --editor=none
 
 cd demo
-sherpa dev            # cold start + rojo serve + вотчер src/
-sherpa build          # prod-сборка в .sherpa/dist (+ .rbxl, если задан build.prod.output)
+sherpa dev            # cold start + rojo serve + src/ watcher
+sherpa build          # prod build into .sherpa/dist (+ .rbxl when build.prod.output is set)
 sherpa check          # stylua --check + luau-lsp analyze
-sherpa test           # раннер из секции [test]
+sherpa test           # runner from the [test] section
 sherpa ci             # pesde install → sync → check → test → build
-sherpa doctor         # диагностика окружения
+sherpa doctor         # environment diagnostics
 ```
 
-## Команды (v0.1)
+## Commands (v0.1)
 
-| Команда | Назначение |
+| Command | Purpose |
 | :--- | :--- |
-| `sherpa init` | интерактивный мастер создания проекта |
-| `sherpa sync` | генерация/обновление конфигов и настроек IDE |
-| `sherpa dev` | cold start + `rojo serve` + вотчер `src/` |
-| `sherpa build [--dev]` | разовая сборка (`darklua`, при `roblox` — ещё `rojo build`) |
+| `sherpa init` | guided project creation |
+| `sherpa sync` | generate/update configs and IDE settings |
+| `sherpa dev` | cold start + `rojo serve` + `src/` watcher |
+| `sherpa build [--dev]` | one-shot build (`darklua`, plus `rojo build` for `roblox`) |
 | `sherpa check` | `stylua --check` + `luau-lsp analyze` |
-| `sherpa test [-- args]` | запуск тестов через настроенный раннер |
-| `sherpa ci` | fail-fast пайплайн для CI |
-| `sherpa doctor` | диагностика окружения |
-| `sherpa hooks install\|uninstall` | Git `pre-commit` хук |
-| `sherpa add\|install\|upgrade` | проброс в `pesde` с post-hook `sync` |
+| `sherpa test [-- args]` | run tests through the configured runner |
+| `sherpa ci` | fail-fast pipeline for CI |
+| `sherpa doctor` | environment diagnostics |
+| `sherpa hooks install\|uninstall` | Git `pre-commit` hook |
+| `sherpa add\|install\|upgrade` | pass-through to `pesde` with a `sync` post-hook |
 
-## Разработка
+## Installation
 
-Требуется [rokit](https://github.com/rojo-rbx/rokit) — вся версия тулчейна закреплена в
-[rokit.toml](rokit.toml).
+Download the binary for your platform from the
+[releases page](https://github.com/movloat/sherpa/releases) and put it on your `PATH`.
+
+Building from source requires [rokit](https://github.com/rojo-rbx/rokit); the whole toolchain is
+pinned in [rokit.toml](rokit.toml):
 
 ```powershell
 rokit install          # lute, stylua, darklua, luau-lsp, rojo
-lute setup             # typedefs @std/* и @lute/* для luau-lsp
-lute check src tests   # типы (--!strict)
-lute lint src tests    # линтер
+lute setup             # @std/* and @lute/* typedefs for luau-lsp
+lute check src tests   # strict type checking
+lute lint src tests    # linter
 stylua --check src tests
 lute run tests/run.luau
-lute compile src/main.luau --output build/sherpa.exe
+lute compile src/main.luau --output build/sherpa
 ```
 
-### Vendored-код
+## Vendored code
 
-`vendor/batteries/` — снимок библиотеки `batteries` из репозитория Lute (MIT).
-Подробности и инструкция по пересинхронизации: [vendor/NOTICE.md](vendor/NOTICE.md).
+`vendor/batteries/` is a snapshot of the `batteries` library from the Lute repository (MIT).
+Details and re-sync instructions: [vendor/NOTICE.md](vendor/NOTICE.md).
+
+## License
+
+[MIT](LICENSE). Vendored Lute code is covered by its own MIT license —
+see [vendor/LICENSE.lute](vendor/LICENSE.lute).
