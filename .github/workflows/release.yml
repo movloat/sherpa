@@ -16,13 +16,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS is a follow-up: GitHub's macos-latest (arm64) queue is capacity-limited.\n          - os: ubuntu-latest
+          # macOS is a follow-up: GitHub's macos-latest (arm64) queue is capacity-limited.
+          - os: ubuntu-latest
             binary: build/sherpa
             asset: sherpa-linux-x86_64
           - os: windows-latest
             binary: build/sherpa.exe
             asset: sherpa-windows-x86_64.exe
-
 
     steps:
       - uses: actions/checkout@v4
