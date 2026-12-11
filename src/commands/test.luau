@@ -1,5 +1,5 @@
 --!strict
--- `sherpa test [-- args]`: запуск тестов через настроенный раннер.
+-- `sherpa test [-- args]`: run tests through the configured runner.
 
 local errors = require("@utils/errors")
 local runner = require("@tools/runner")
@@ -10,7 +10,7 @@ local ui = require("@utils/ui")
 
 local Test = {}
 
---- Собрать argv раннера тестов.
+--- Build the test runner argv.
 function Test.command(typesConfig: types.TestConfig, entrypoint: string, extra: { string }): { string }
 	local argv: { string }
 
@@ -29,7 +29,7 @@ function Test.command(typesConfig: types.TestConfig, entrypoint: string, extra: 
 	return argv
 end
 
---- Запустить тесты. Возвращает код возврата раннера.
+--- Run the tests. Returns the runner's exit code.
 function Test.run(ctx: types.ProjectContext, extra: { string }): number
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
@@ -38,7 +38,7 @@ function Test.run(ctx: types.ProjectContext, extra: { string }): number
 	local config = ctx.config.test
 	if config == nil then
 		errors.config(
-			'секция [test] не настроена. Пример:\n\n[test]\nrunner = "lute"\nentrypoint = "tests/run.luau"'
+			'[test] section is not configured. Example:\n\n[test]\nrunner = "lute"\nentrypoint = "tests/run.luau"'
 		)
 	end
 
@@ -49,7 +49,7 @@ function Test.run(ctx: types.ProjectContext, extra: { string }): number
 
 	local binary = runner.which(argv[1])
 	if binary == nil then
-		errors.tool(argv[1], "не найден в PATH")
+		errors.tool(argv[1], "not found in PATH")
 	end
 
 	argv[1] = binary :: string

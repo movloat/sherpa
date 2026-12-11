@@ -1,5 +1,5 @@
 --!strict
--- Версия и имя утилиты в одном месте.
+-- Tool name and version in one place.
 
 local Version = {
 	name = "sherpa",

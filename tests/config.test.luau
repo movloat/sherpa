@@ -20,7 +20,7 @@ local function expectConfigError(text: string): string
 end
 
 test.suite("config.parse", function(suite)
-	suite:case("подставляет дефолты", function(assert)
+	suite:case("fills in defaults", function(assert)
 		local parsed = parseOrFail(helpers.minimalConfig("lute", nil))
 
 		assert.eq(parsed.project.name, "demo")
@@ -38,12 +38,12 @@ test.suite("config.parse", function(suite)
 		assert.eq(parsed.test, nil)
 	end)
 
-	suite:case("дефолтный таргет для roblox — game", function(assert)
+	suite:case("default target for roblox is game", function(assert)
 		local parsed = parseOrFail(helpers.minimalConfig("roblox", nil))
 		assert.eq(parsed.project.target, "game")
 	end)
 
-	suite:case("убирает ведущий @ у алиасов", function(assert)
+	suite:case("strips the leading @ from aliases", function(assert)
 		local parsed = parseOrFail(helpers.minimalConfig("roblox", nil) .. [[
 [aliases]
 "@shared" = "src/shared"
@@ -54,7 +54,7 @@ shared2 = "src/shared2"
 		assert.eq(parsed.aliases.shared2, "src/shared2")
 	end)
 
-	suite:case("читает tools.stylua и tools.rojo", function(assert)
+	suite:case("reads tools.stylua and tools.rojo", function(assert)
 		local parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
 [tools.stylua]
 column_width = 100
@@ -69,7 +69,7 @@ port = 40000
 		assert.eq(config.rojoPort(parsed), 40000)
 	end)
 
-	suite:case("читает секцию test", function(assert)
+	suite:case("reads the test section", function(assert)
 		local parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
 [test]
 runner = "lute"
@@ -80,7 +80,7 @@ entrypoint = "tests/init.luau"
 		assert.eq(testConfig.entrypoint, "tests/init.luau")
 	end)
 
-	suite:case("ошибка на неизвестном runtime", function(assert)
+	suite:case("errors on an unknown runtime", function(assert)
 		local message = expectConfigError([[
 [project]
 name = "x"
@@ -89,7 +89,7 @@ runtime = "fancy"
 		assert.strContains(message, "runtime")
 	end)
 
-	suite:case("ошибка на несовместимой паре runtime/target", function(assert)
+	suite:case("errors on an incompatible runtime/target pair", function(assert)
 		local message = expectConfigError([[
 [project]
 name = "x"
@@ -99,7 +99,7 @@ target = "game"
 		assert.strContains(message, "game")
 	end)
 
-	suite:case("ошибка на пустом project.name", function(assert)
+	suite:case("errors on an empty project.name", function(assert)
 		local message = expectConfigError([[
 [project]
 name = ""
@@ -108,7 +108,7 @@ runtime = "lute"
 		assert.strContains(message, "project.name")
 	end)
 
-	suite:case("ошибка без секции project", function(assert)
+	suite:case("errors without a project section", function(assert)
 		local message = expectConfigError('[aliases]\nfoo = "bar"\n')
 		assert.strContains(message, "project")
 	end)

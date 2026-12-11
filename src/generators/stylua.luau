@@ -1,12 +1,12 @@
 --!strict
--- Генератор `stylua.toml`: дефолты + `[tools.stylua]`.
+-- Generator for `stylua.toml`: defaults + `[tools.stylua]`.
 
 local tomlWriter = require("@utils/toml_writer")
 local types = require("@src/types")
 
 local Stylua = {}
 
---- Базовые настройки форматирования.
+--- Default formatting settings.
 Stylua.defaults = {
 	syntax = "Luau",
 	column_width = 120,
@@ -28,7 +28,7 @@ local OVERRIDE_KEYS = {
 	"collapse_simple_statement",
 }
 
---- Сгенерировать содержимое `stylua.toml`.
+--- Generate the contents of `stylua.toml`.
 function Stylua.generate(ctx: types.ProjectContext): string
 	local values: { [string]: types.TomlValue } = {}
 

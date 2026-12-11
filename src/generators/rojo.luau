@@ -1,5 +1,5 @@
 --!strict
--- Генераторы `default.project.json` и `.sherpa/build.project.json`.
+-- Generators for `default.project.json` and `.sherpa/build.project.json`.
 
 local fs = require("@std/fs")
 local path = require("@std/path")
@@ -13,7 +13,7 @@ local function dirExists(ctx: types.ProjectContext, relative: string): boolean
 	return fs.exists(path.join(ctx.root, relative))
 end
 
---- Собрать дерево DataModel для таргета `game`.
+--- Build the DataModel tree for the `game` target.
 local function gameTree(ctx: types.ProjectContext): { [string]: any }
 	local src = ctx.config.project.src
 	local tree: { [string]: any } = { ["$className"] = "DataModel" }
@@ -49,7 +49,7 @@ local function gameTree(ctx: types.ProjectContext): { [string]: any }
 	return tree
 end
 
---- Сгенерировать `default.project.json` для текущего таргета.
+--- Generate `default.project.json` for the current target.
 function Rojo.generateProject(ctx: types.ProjectContext): string
 	local target = ctx.config.project.target
 	local project: { [string]: any } = {
@@ -65,7 +65,7 @@ function Rojo.generateProject(ctx: types.ProjectContext): string
 	return jsonx.encodePretty(project) .. "\n"
 end
 
---- Переписать один `$path` так, чтобы он был валиден из `.sherpa/`.
+--- Rewrite a single `$path` so it stays valid from `.sherpa/`.
 function Rojo.rewritePath(value: string, src: string): string
 	local normalized = string.gsub(value, "\\", "/")
 	local srcNormalized = string.gsub(src, "\\", "/")
@@ -82,7 +82,7 @@ function Rojo.rewritePath(value: string, src: string): string
 	return `../{normalized}`
 end
 
---- Рекурсивно переписать все `$path` в дереве.
+--- Recursively rewrite every `$path` in the tree.
 function Rojo.rewriteTree(node: any, src: string): any
 	if typeof(node) ~= "table" then
 		return node
@@ -104,11 +104,11 @@ function Rojo.rewriteTree(node: any, src: string): any
 	return result
 end
 
---- Сгенерировать `.sherpa/build.project.json` из актуального `default.project.json`.
+--- Generate `.sherpa/build.project.json` from the current `default.project.json`.
 function Rojo.generateBuildProject(ctx: types.ProjectContext, defaultProjectText: string): string
 	local ok, decoded = pcall(jsonx.decode, defaultProjectText)
 	if not ok or typeof(decoded) ~= "table" then
-		error(`не удалось разобрать default.project.json: {tostring(decoded)}`, 0)
+		error(`failed to parse default.project.json: {tostring(decoded)}`, 0)
 	end
 
 	local rewritten = Rojo.rewriteTree(decoded, ctx.config.project.src)

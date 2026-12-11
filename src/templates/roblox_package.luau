@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `roblox` + `package`.
+-- Project template `roblox` + `package`.
 
 local files: { [string]: string } = {
 	["src/init.luau"] = [[

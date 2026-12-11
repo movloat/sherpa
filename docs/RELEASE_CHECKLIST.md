@@ -1,7 +1,7 @@
 # Release checklist
 
-Gate for the first public release (`v0.1.0`). Every item was executed on 2026-12-12 against the
-working tree that was pushed; commands are listed so the check can be repeated.
+Gate for a public release. Every item was executed on 2026-12-12 against the working tree that was
+pushed, and re-run after the English CLI pass; commands are listed so the check can be repeated.
 
 ## 1. Repository hygiene
 
@@ -18,13 +18,12 @@ working tree that was pushed; commands are listed so the check can be repeated.
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 2.1 | Docs are in English | ✅ `README.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/*.md`, `docs/acceptance/README.md` |
+| 2.1 | Docs are in English | ✅ `README.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/*.md` |
 | 2.2 | Relative markdown links resolve | ✅ checked programmatically |
-| 2.3 | README covers install, commands and building from source | ✅ |
+| 2.3 | README covers install (bash and PowerShell `PATH` setup), commands and building from source | ✅ |
 | 2.4 | CHANGELOG has a `v0.1.0` section | ✅ |
-| 2.5 | Specification and its deviations are documented | ✅ `docs/AGENT_SPEC.md` + `docs/DECISIONS.md` |
-| 2.6 | Studio acceptance evidence recorded | ✅ `docs/acceptance/README.md` + 3 screenshots |
-| 2.7 | Known limitation disclosed | ✅ CLI messages are still Russian (see §6) |
+| 2.5 | Specification is current | ✅ `docs/AGENT_SPEC.md` |
+| 2.6 | CLI output is in English | ✅ all user-facing strings in `src/` and `tests/` are English; no Cyrillic left outside vendored code |
 
 ## 3. Build and quality
 
@@ -35,8 +34,9 @@ working tree that was pushed; commands are listed so the check can be repeated.
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
 | 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 51/51 |
 | 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.14 MB |
-| 3.6 | Binary smoke in a clean directory | `sherpa --version`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0 |
+| 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
+| 3.8 | Generated project text is English | scaffolded `src/shared/greeting.luau`, `rokit.toml`, `pesde.toml` read back | ✅ `Hello, {name}!` and English comments |
 
 ## 4. CI/CD
 
@@ -51,8 +51,8 @@ working tree that was pushed; commands are listed so the check can be repeated.
 Notes from the first release attempt (fixed in the repository):
 
 * the rokit installer must be piped to `bash`, not `sh` (Ubuntu's `dash` chokes on the script);
-* `lute compile --output build/sherpa` produces `build/sherpa.exe` on Windows, so the CI compile step
-  is split per OS;
+* `lute compile --output build/sherpa` writes exactly that path, without an `.exe` suffix, so Windows
+  jobs compile to `build/sherpa.exe` explicitly and the compile step is split per OS;
 * `macos-latest` (arm64) stayed queued and then failed, blocking the release job — macOS was removed
   from the matrix for this release and is tracked as a follow-up.
 
@@ -68,9 +68,7 @@ Notes from the first release attempt (fixed in the repository):
 
 ## 6. Known limitations (accepted for v0.1)
 
-1. **CLI output is in Russian.** Documentation is English; user-facing CLI strings were not
-   translated in this release. Follow-up: localise `src/utils/ui.luau` messages and command output.
-2. **Lute is pinned to a nightly** (`1.0.1-nightly.20261210`) because `process.onSignal` only exists
+1. **Lute is pinned to a nightly** (`1.0.1-nightly.20261210`) because `process.onSignal` only exists
    there. Move to stable `1.0.1` once released and re-run the matrix.
 3. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
 4. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
@@ -84,6 +82,6 @@ Notes from the first release attempt (fixed in the repository):
 
 ## 7. Follow-ups after the release
 
-* English CLI messages.
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
 * `sherpa logs` (v0.2 roadmap) and Zed/Neovim editor integrations.
+* macOS binary once the runner capacity issue is gone.

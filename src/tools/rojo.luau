@@ -1,5 +1,5 @@
 --!strict
--- Вызовы Rojo: sourcemap, build, serve.
+-- Rojo calls: sourcemap, build, serve.
 
 local errors = require("@utils/errors")
 local runner = require("@tools/runner")
@@ -10,17 +10,17 @@ local Rojo = {}
 local function binary(): string
 	local found = runner.which("rojo")
 	if found == nil then
-		errors.tool("rojo", "не найден в PATH")
+		errors.tool("rojo", "not found in PATH")
 	end
 	return found :: string
 end
 
---- Доступен ли rojo.
+--- Whether rojo is available.
 function Rojo.available(): boolean
 	return runner.which("rojo") ~= nil
 end
 
---- Сгенерировать `sourcemap.json` в корне проекта.
+--- Generate `sourcemap.json` in the project root.
 function Rojo.sourcemap(ctx: types.ProjectContext)
 	runner.mustRun(
 		{ binary(), "sourcemap", "default.project.json", "-o", "sourcemap.json" },
@@ -29,12 +29,12 @@ function Rojo.sourcemap(ctx: types.ProjectContext)
 	)
 end
 
---- Собрать `.rbxl`/`.rbxm` из `build.project.json`.
+--- Build `.rbxl`/`.rbxm` from `build.project.json`.
 function Rojo.build(ctx: types.ProjectContext, output: string)
 	runner.mustRun({ binary(), "build", ".sherpa/build.project.json", "-o", output }, { cwd = ctx.root }, "rojo build")
 end
 
---- Запустить dev-сервер (inherit, блокирует вызванную нить).
+--- Start the dev server (inherit, blocks the calling thread).
 function Rojo.serve(ctx: types.ProjectContext, port: number): number
 	return runner.runInherit(
 		{ binary(), "serve", ".sherpa/build.project.json", "--port", tostring(port) },

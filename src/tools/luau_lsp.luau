@@ -1,5 +1,5 @@
 --!strict
--- Вызовы luau-lsp: статический анализ.
+-- luau-lsp calls: static analysis.
 
 local errors = require("@utils/errors")
 local fsExtra = require("@utils/fs_extra")
@@ -11,17 +11,17 @@ local LuauLsp = {}
 local function binary(): string
 	local found = runner.which("luau-lsp")
 	if found == nil then
-		errors.tool("luau-lsp", "не найден в PATH")
+		errors.tool("luau-lsp", "not found in PATH")
 	end
 	return found :: string
 end
 
---- Доступен ли luau-lsp.
+--- Whether luau-lsp is available.
 function LuauLsp.available(): boolean
 	return runner.which("luau-lsp") ~= nil
 end
 
---- Собрать аргументы `analyze` под текущий рантайм.
+--- Build the `analyze` flags for the current runtime.
 function LuauLsp.analyzeArgs(ctx: types.ProjectContext, paths: { string }): { string }
 	local argv: { string } = { binary(), "analyze" }
 
@@ -45,7 +45,7 @@ function LuauLsp.analyzeArgs(ctx: types.ProjectContext, paths: { string }): { st
 	return argv
 end
 
---- Прогнать анализ. Возвращает результат процесса.
+--- Run the analysis. Returns the process result.
 function LuauLsp.analyze(ctx: types.ProjectContext, paths: { string }): types.RunResult
 	return runner.run(LuauLsp.analyzeArgs(ctx, paths), { cwd = ctx.root })
 end

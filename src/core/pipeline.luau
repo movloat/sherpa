@@ -1,5 +1,5 @@
 --!strict
--- Оркестрация сборки: sourcemap → darklua → (rojo build).
+-- Build orchestration: sourcemap → darklua → (rojo build).
 
 local path = require("@std/path")
 
@@ -21,7 +21,7 @@ local function elapsedMs(startedAt: number): number
 	return (os.clock() - startedAt) * 1000
 end
 
---- Перегенерировать `.sherpa/build.project.json` из `default.project.json`.
+--- Regenerate `.sherpa/build.project.json` from `default.project.json`.
 function Pipeline.refreshBuildProject(ctx: types.ProjectContext)
 	if ctx.config.project.runtime ~= "roblox" then
 		return
@@ -36,7 +36,7 @@ function Pipeline.refreshBuildProject(ctx: types.ProjectContext)
 	fsExtra.writeIfChanged(ctx.buildProjectPath, buildProject)
 end
 
---- Cold start dev-режима: чистая пересборка `dist` и sourcemap.
+--- Cold start of dev mode: clean rebuild of `dist` and the sourcemap.
 function Pipeline.coldStart(ctx: types.ProjectContext, profile: types.BuildProfile): BuildResult
 	local startedAt = os.clock()
 
@@ -51,7 +51,7 @@ function Pipeline.coldStart(ctx: types.ProjectContext, profile: types.BuildProfi
 	return { durationMs = elapsedMs(startedAt), output = nil }
 end
 
---- Разовая сборка. При `prod` и заданном `build.prod.output` дополнительно собирает `.rbxl`.
+--- One-shot build. With `prod` and a configured `build.prod.output`, also builds an `.rbxl`.
 function Pipeline.build(ctx: types.ProjectContext, profile: types.BuildProfile): BuildResult
 	local startedAt = os.clock()
 

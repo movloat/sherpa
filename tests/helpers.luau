@@ -1,5 +1,5 @@
 --!strict
--- Общие помощники тестов: временные проекты и контексты.
+-- Shared test helpers: temporary projects and contexts.
 
 local path = require("@std/path")
 
@@ -9,7 +9,7 @@ local types = require("@src/types")
 
 local Helpers = {}
 
---- Создать пустую песочницу в `.tmp/tests/<name>`.
+--- Create an empty sandbox at `.tmp/tests/<name>`.
 function Helpers.sandbox(name: string): string
 	local directory = path.format(path.join(".tmp", "tests", name))
 	fsExtra.remove(directory)
@@ -17,7 +17,7 @@ function Helpers.sandbox(name: string): string
 	return directory
 end
 
---- Создать проект: `sherpa.toml` + папка `src`, вернуть контекст.
+--- Create a project: `sherpa.toml` + `src` folder, return the context.
 function Helpers.project(name: string, configText: string): types.ProjectContext
 	local root = Helpers.sandbox(name)
 	fsExtra.writeFile(path.format(path.join(root, "sherpa.toml")), configText)
@@ -25,12 +25,12 @@ function Helpers.project(name: string, configText: string): types.ProjectContext
 	return context.create(root)
 end
 
---- Удалить песочницу.
+--- Remove the sandbox.
 function Helpers.cleanup(root: string)
 	fsExtra.remove(root)
 end
 
---- Минимальный конфиг для тестов.
+--- Minimal config for tests.
 function Helpers.minimalConfig(runtime: string?, target: string?): string
 	local lines: { string } = { "[project]", 'name = "demo"' }
 	table.insert(lines, `runtime = "{runtime or "lute"}"`)

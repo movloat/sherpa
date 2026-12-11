@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `lune` + `general`.
+-- Project template `lune` + `general`.
 
 local files: { [string]: string } = {
 	["src/main.luau"] = [[
@@ -7,7 +7,7 @@ local files: { [string]: string } = {
 
 local process = require("@lune/process")
 
-print(`Привет из {process.os}!`)
+print(`Hello from {process.os}!`)
 ]],
 }
 

@@ -1,5 +1,5 @@
 --!strict
--- Реестр шаблонов: `runtime_target` → карта `путь -> содержимое`.
+-- Template registry: `runtime_target` → map of `path -> contents`.
 
 local luneGeneral = require("./lune_general")
 local lunePackage = require("./lune_package")
@@ -23,7 +23,7 @@ local REGISTRY: { [string]: FileSet } = {
 	lute_package = luteGeneral.files,
 }
 
---- Шаблон для пары runtime/target.
+--- Template for a runtime/target pair.
 function Templates.get(runtime: types.Runtime, target: types.Target): FileSet
 	local key = `{runtime}_{target}`
 	local files = REGISTRY[key]
@@ -35,12 +35,12 @@ function Templates.get(runtime: types.Runtime, target: types.Target): FileSet
 	return files
 end
 
---- Существует ли шаблон для пары.
+--- Whether a template exists for the pair.
 function Templates.has(runtime: types.Runtime, target: types.Target): boolean
 	return REGISTRY[`{runtime}_{target}`] ~= nil
 end
 
---- Все известные ключи (для тестов и диагностики).
+--- All known keys (for tests and diagnostics).
 function Templates.keys(): { string }
 	local result: { string } = {}
 	for key in REGISTRY do

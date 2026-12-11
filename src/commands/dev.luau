@@ -1,5 +1,5 @@
 --!strict
--- `sherpa dev`: cold start, вотчер `src/` и `rojo serve`.
+-- `sherpa dev`: cold start, watcher for `src/`, and `rojo serve`.
 
 local process = require("@lute/process")
 local task = require("@lute/task")
@@ -19,7 +19,7 @@ local Dev = {}
 
 local SIGNALS: { string } = { "SIGINT", "SIGTERM", "SIGBREAK" }
 
---- Запустить dev-режим. Блокирует поток до сигнала или падения `rojo serve`.
+--- Start dev mode. Blocks until a signal or a `rojo serve` crash.
 function Dev.run(ctx: types.ProjectContext)
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
@@ -28,7 +28,7 @@ function Dev.run(ctx: types.ProjectContext)
 	local startedAt = os.clock()
 	pipeline.coldStart(ctx, "dev")
 	local coldMs = string.format("%.0fms", (os.clock() - startedAt) * 1000)
-	ui.ok(`cold start готов ({coldMs})`)
+	ui.ok(`cold start done ({coldMs})`)
 
 	local stopped = false
 	local activeWatcher: watcherModule.Instance? = nil
@@ -41,7 +41,7 @@ function Dev.run(ctx: types.ProjectContext)
 		if activeWatcher then
 			activeWatcher:stop()
 		end
-		ui.info("Shutting down...")
+		ui.info("shutting down")
 		process.exit(code)
 	end
 
@@ -75,9 +75,9 @@ function Dev.run(ctx: types.ProjectContext)
 		end)
 
 		if ok then
-			ui.ms("Rebuilt", rebuildStarted)
+			ui.ms("rebuilt", rebuildStarted)
 		else
-			ui.error(`сборка упала: {tostring(err)}`)
+			ui.error(`build failed: {tostring(err)}`)
 		end
 	end
 
@@ -85,15 +85,15 @@ function Dev.run(ctx: types.ProjectContext)
 
 	if isRoblox then
 		local port = config.rojoPort(ctx.config)
-		ui.info(`rojo serve на порту {port}`)
+		ui.info(`rojo serve on port {port}`)
 
 		task.spawn(function()
 			local code = rojo.serve(ctx, port)
-			ui.warn(`rojo serve завершился с кодом {code}`)
+			ui.warn(`rojo serve exited with code {code}`)
 			shutdown(if code == 0 then 0 else 1)
 		end)
 	else
-		ui.info("rojo не нужен: рантайм без Roblox")
+		ui.info("rojo is not needed: runtime without Roblox")
 	end
 
 	while not stopped do

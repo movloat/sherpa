@@ -1,13 +1,13 @@
 --!strict
--- Разбор JSONC: комментарии, висячие запятые и точечный патч верхнего уровня.
--- Нужен для безопасного редактирования `.vscode/settings.json` без потери комментариев.
+-- JSONC parsing: comments, trailing commas and surgical top-level patching.
+-- Needed to edit `.vscode/settings.json` safely without losing comments.
 
 local json = require("@std/json")
 local jsonx = require("@utils/jsonx")
 
 local Jsonc = {}
 
---- Заменить комментарии пробелами, сохранив длину текста (байтовые смещения не сдвигаются).
+--- Replace comments with spaces while keeping the text length (byte offsets do not shift).
 local function maskComments(text: string): string
 	local out: { string } = {}
 	local index = 1
@@ -61,7 +61,7 @@ local function maskComments(text: string): string
 	return table.concat(out)
 end
 
---- Удалить запятые перед `}` и `]` вне строк.
+--- Remove commas before `}` and `]` outside strings.
 local function stripTrailingCommas(text: string): string
 	local out: { string } = {}
 	local index = 1
@@ -110,7 +110,7 @@ local function stripTrailingCommas(text: string): string
 	return table.concat(out)
 end
 
---- Разобрать JSONC-текст.
+--- Parse JSONC text.
 function Jsonc.parse(text: string): any
 	local cleaned = stripTrailingCommas(maskComments(text))
 	if string.match(cleaned, "^%s*$") then
@@ -132,7 +132,7 @@ local function skipWhitespace(text: string, index: number): number
 	return index
 end
 
---- Вернуть индекс сразу после закрывающей кавычки строки, начинающейся в `index`.
+--- Return the index just past the closing quote of the string that starts at `index`.
 local function scanString(text: string, index: number): number
 	local length = #text
 	local cursor = index + 1
@@ -153,7 +153,7 @@ local function scanString(text: string, index: number): number
 	return length + 1
 end
 
---- Вернуть индекс сразу после значения, начинающегося в `index`.
+--- Return the index just past the value that starts at `index`.
 local function scanValue(text: string, index: number): number
 	local length = #text
 	local char = string.sub(text, index, index)
@@ -208,7 +208,7 @@ type Span = {
 	valueEnd: number,
 }
 
---- Найти диапазоны значений верхнего уровня (текст должен быть без комментариев).
+--- Find the spans of top-level values (the text must be comment-free).
 local function findTopLevelSpans(masked: string): { [string]: Span }
 	local spans: { [string]: Span } = {}
 	local length = #masked
@@ -248,7 +248,7 @@ local function findTopLevelSpans(masked: string): { [string]: Span }
 	return spans
 end
 
---- Аккуратно обновить ключи верхнего уровня, сохранив комментарии и форматирование.
+--- Update top-level keys carefully, keeping comments and formatting.
 function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 	local masked = maskComments(text)
 	local spans = findTopLevelSpans(masked)
@@ -258,7 +258,7 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 		return jsonx.encodePretty(updates) .. "\n"
 	end
 
-	-- Сначала замены, потом вставки: замены идут справа налево, чтобы смещения не поехали.
+	-- Replacements first, then insertions: replacements run right to left so offsets do not shift.
 	type Replacement = { from: number, to: number, with: string }
 	local replacements: { Replacement } = {}
 	local insertions: { string } = {}
@@ -298,7 +298,7 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 
 		table.sort(insertions)
 
-		-- Если перед закрывающей скобкой уже стоит запятая (JSONC-стиль), новую не добавляем.
+		-- If a comma already precedes the closing brace (JSONC style), do not add another.
 		local probe = closing - 1
 		while probe > 1 do
 			local char = string.sub(masked, probe, probe)

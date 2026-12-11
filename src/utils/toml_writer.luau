@@ -1,12 +1,12 @@
 --!strict
--- Сериализатор Luau-таблиц в TOML. Детерминированный порядок ключей —
--- чтобы `writeIfChanged` не перезаписывал файлы без изменений.
+-- Luau table serializer for TOML. Deterministic key order so that
+-- `writeIfChanged` does not rewrite files without changes.
 
 export type TomlValue = string | number | boolean | { TomlValue } | { [string]: TomlValue }
 
 local TomlWriter = {}
 
---- Экранировать строку для TOML.
+--- Escape a string for TOML.
 local function encodeString(value: string): string
 	local escaped = string.gsub(value, "\\", "\\\\")
 	escaped = string.gsub(escaped, '"', '\\"')
@@ -16,7 +16,7 @@ local function encodeString(value: string): string
 	return '"' .. escaped .. '"'
 end
 
---- Экранировать часть составного ключа (`a.b` → `"a.b"`).
+--- Escape a part of a dotted key (`a.b` → `"a.b"`).
 local function encodeKey(key: string): string
 	if string.match(key, "^[%w_%-]+$") then
 		return key
@@ -40,7 +40,7 @@ local function encodeNumber(value: number): string
 	return tostring(value)
 end
 
---- Проверить, что таблица — массив (последовательность 1..n).
+--- Check that a table is an array (a 1..n sequence).
 local function isArray(value: { [any]: any }): boolean
 	local count = 0
 	for _ in value do
@@ -120,7 +120,7 @@ local function encodeTable(value: { [string]: TomlValue }, prefix: string, lines
 	end
 end
 
---- Сериализовать таблицу в TOML-текст (с завершающим переводом строки).
+--- Serialize a table into TOML text (with a trailing newline).
 function TomlWriter.encode(value: { [string]: TomlValue }): string
 	local lines: { string } = {}
 	encodeTable(value, "", lines, true)

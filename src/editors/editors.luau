@@ -1,5 +1,5 @@
 --!strict
--- Автодетекция редактора и роутинг по `editor.type`.
+-- Editor auto-detection and routing by `editor.type`.
 
 local path = require("@std/path")
 
@@ -11,7 +11,7 @@ local types = require("@src/types")
 
 local Editors = {}
 
---- Определить редактор проекта. Явная настройка в `sherpa.toml` имеет приоритет.
+--- Detect the project editor. An explicit setting in `sherpa.toml` takes priority.
 function Editors.detect(ctx: types.ProjectContext): types.EditorType
 	if ctx.config.editor.type ~= "none" then
 		return ctx.config.editor.type
@@ -32,7 +32,7 @@ function Editors.detect(ctx: types.ProjectContext): types.EditorType
 	return "none"
 end
 
---- Применить настройки редактора. Возвращает `true`, если что-то изменилось.
+--- Apply the editor settings. Returns `true` if anything changed.
 function Editors.sync(ctx: types.ProjectContext): boolean
 	local editorType = Editors.detect(ctx)
 
@@ -41,13 +41,13 @@ function Editors.sync(ctx: types.ProjectContext): boolean
 	end
 
 	if editorType == "zed" or editorType == "neovim" then
-		ui.warn(`настройка редактора "{editorType}" появится в v0.2, пропускаю`)
+		ui.warn(`editor setup for "{editorType}" arrives in v0.2, skipping`)
 	end
 
 	return false
 end
 
---- Проверить настройки редактора (для `doctor`).
+--- Validate the editor settings (for `doctor`).
 function Editors.validate(ctx: types.ProjectContext): (boolean, string?)
 	local editorType = Editors.detect(ctx)
 	if editorType == "vscode" then
@@ -56,7 +56,7 @@ function Editors.validate(ctx: types.ProjectContext): (boolean, string?)
 	return true, nil
 end
 
---- Путь к файлу настроек редактора, если он известен.
+--- Path to the editor settings file, when it is known.
 function Editors.settingsPath(ctx: types.ProjectContext): string?
 	if Editors.detect(ctx) == "vscode" then
 		return path.format(path.join(context.vscodeDir(ctx), "settings.json"))

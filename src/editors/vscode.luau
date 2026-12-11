@@ -1,5 +1,5 @@
 --!strict
--- Настройка VS Code: детект расширений и безопасный патч `.vscode/settings.json`.
+-- VS Code setup: extension detection and a safe patch of `.vscode/settings.json`.
 
 local fs = require("@std/fs")
 local path = require("@std/path")
@@ -16,7 +16,7 @@ local Vscode = {}
 local NESTING_PATTERN = "pesde.toml, pesde.lock, .luaurc, stylua.toml, default.project.json"
 local extensionCache: { [string]: boolean }? = nil
 
---- Похоже ли, что проект открыт в VS Code.
+--- Whether the project looks like it is open in VS Code.
 function Vscode.detect(ctx: types.ProjectContext): boolean
 	if fsExtra.isDir(context.vscodeDir(ctx)) then
 		return true
@@ -52,7 +52,7 @@ local function listExtensions(): { [string]: boolean }
 	end
 
 	if next(found) == nil then
-		-- Фолбэк: сканируем каталог расширений вручную.
+		-- Fallback: scan the extensions directory manually.
 		local extensionsDir = path.format(path.join(process.homedir(), ".vscode", "extensions"))
 		for _, name in fsExtra.listNames(extensionsDir) do
 			found[normalize(name)] = true
@@ -63,7 +63,7 @@ local function listExtensions(): { [string]: boolean }
 	return found
 end
 
---- Установлено ли расширение по префиксу (`johnnymorganz.luau-lsp`).
+--- Whether an extension is installed, matched by prefix (`johnnymorganz.luau-lsp`).
 function Vscode.hasExtension(prefix: string): boolean
 	local target = normalize(prefix)
 	for name in listExtensions() do
@@ -74,7 +74,7 @@ function Vscode.hasExtension(prefix: string): boolean
 	return false
 end
 
---- Сбросить кэш списка расширений (для тестов и `doctor`).
+--- Reset the extension list cache (for tests and `doctor`).
 function Vscode.resetCache()
 	extensionCache = nil
 end
@@ -98,7 +98,7 @@ local function existingPatterns(existingText: string): { [string]: any }
 	return copy
 end
 
---- Патч `.vscode/settings.json`. Возвращает `true`, если файл изменён.
+--- Patch `.vscode/settings.json`. Returns `true` if the file changed.
 function Vscode.sync(ctx: types.ProjectContext): boolean
 	local settingsPath = path.format(path.join(context.vscodeDir(ctx), "settings.json"))
 	local existing = fsExtra.readFile(settingsPath) or ""
@@ -142,7 +142,7 @@ function Vscode.sync(ctx: types.ProjectContext): boolean
 	return fsExtra.writeIfChanged(settingsPath, patched)
 end
 
---- Проверить, что `settings.json` синтаксически валиден.
+--- Check that `settings.json` is syntactically valid.
 function Vscode.validate(ctx: types.ProjectContext): (boolean, string?)
 	local settingsPath = path.format(path.join(context.vscodeDir(ctx), "settings.json"))
 	local existing = fsExtra.readFile(settingsPath)
@@ -158,7 +158,7 @@ function Vscode.validate(ctx: types.ProjectContext): (boolean, string?)
 	return true, nil
 end
 
---- Есть ли в проекте `.vscode/`.
+--- Whether the project has a `.vscode/` directory.
 function Vscode.isConfigured(ctx: types.ProjectContext): boolean
 	return fs.exists(path.join(context.vscodeDir(ctx), "settings.json"))
 end

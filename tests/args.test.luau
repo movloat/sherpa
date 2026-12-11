@@ -3,7 +3,7 @@ local test = require("@std/test")
 local args = require("@utils/args")
 
 test.suite("args.parse", function(suite)
-	suite:case("разбирает команду, позиционные и флаги", function(assert)
+	suite:case("parses command, positionals and flags", function(assert)
 		local parsed = args.parse({ "build", "extra", "--dev", "--port=34872" })
 
 		assert.eq(parsed.command, "build")
@@ -12,7 +12,7 @@ test.suite("args.parse", function(suite)
 		assert.eq(args.number(parsed, "port"), 34872)
 	end)
 
-	suite:case("всё после -- уходит в passthrough", function(assert)
+	suite:case("passes everything after -- to passthrough", function(assert)
 		local parsed = args.parse({ "test", "--", "--watch", "tests/init.luau" })
 
 		assert.eq(parsed.command, "test")
@@ -21,7 +21,7 @@ test.suite("args.parse", function(suite)
 		assert.eq(parsed.passthrough[2], "tests/init.luau")
 	end)
 
-	suite:case("флаги без значения считаются переключателями", function(assert)
+	suite:case("flags without a value are switches", function(assert)
 		local parsed = args.parse({ "sync", "--force-rojo" })
 
 		assert.eq(args.has(parsed, "force-rojo"), true)
@@ -29,7 +29,7 @@ test.suite("args.parse", function(suite)
 		assert.eq(args.value(parsed, "force-rojo"), nil)
 	end)
 
-	suite:case("--name=false выключает флаг", function(assert)
+	suite:case("--name=false disables the flag", function(assert)
 		local parsed = args.parse({ "build", "--dev=false" })
 
 		assert.eq(args.has(parsed, "dev"), true)

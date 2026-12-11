@@ -1,5 +1,5 @@
 --!strict
--- Вызовы darklua: сборка `src/` в `.sherpa/dist`.
+-- darklua calls: build `src/` into `.sherpa/dist`.
 
 local errors = require("@utils/errors")
 local runner = require("@tools/runner")
@@ -10,22 +10,22 @@ local Darklua = {}
 local function binary(): string
 	local found = runner.which("darklua")
 	if found == nil then
-		errors.tool("darklua", "не найден в PATH")
+		errors.tool("darklua", "not found in PATH")
 	end
 	return found :: string
 end
 
---- Доступен ли darklua.
+--- Whether darklua is available.
 function Darklua.available(): boolean
 	return runner.which("darklua") ~= nil
 end
 
---- Путь к конфигу профиля относительно корня проекта.
+--- Path to the profile config relative to the project root.
 function Darklua.configPath(profile: types.BuildProfile): string
 	return `.sherpa/darklua.{profile}.json`
 end
 
---- Обработать `src/` в `.sherpa/dist` выбранным профилем.
+--- Process `src/` into `.sherpa/dist` with the selected profile.
 function Darklua.process(ctx: types.ProjectContext, profile: types.BuildProfile)
 	runner.mustRun({
 		binary(),

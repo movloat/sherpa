@@ -1,5 +1,5 @@
 --!strict
--- Точка входа тестов: подключаем наборы и отдаём управление @std/test.
+-- Test entry point: loads the suites and hands control over to @std/test.
 
 local runner = require("@std/test/runner")
 

@@ -1,5 +1,5 @@
 --!strict
--- Разбор аргументов командной строки: подкоманда, позиционные аргументы и флаги.
+-- Command-line argument parsing: subcommand, positional arguments and flags.
 
 export type ParsedArgs = {
 	command: string?,
@@ -10,9 +10,9 @@ export type ParsedArgs = {
 
 local Args = {}
 
---- Разобрать `process.args`.
+--- Parse `process.args`.
 ---
---- Поддерживается: `--name`, `--name=value`, `--` (дальше — дословно в `passthrough`).
+--- Supported: `--name`, `--name=value`, `--` (everything after it goes verbatim into `passthrough`).
 function Args.parse(argv: { string }): ParsedArgs
 	local parsed: ParsedArgs = {
 		command = nil,
@@ -54,12 +54,12 @@ function Args.parse(argv: { string }): ParsedArgs
 	return parsed
 end
 
---- Флаг присутствует (в том числе со значением `false`).
+--- The flag is present (including with the value `false`).
 function Args.has(parsed: ParsedArgs, name: string): boolean
 	return parsed.flags[name] ~= nil
 end
 
---- Флаг включён (`--name` или `--name=true`).
+--- The flag is on (`--name` or `--name=true`).
 function Args.isTrue(parsed: ParsedArgs, name: string): boolean
 	local value = parsed.flags[name]
 	if value == nil then
@@ -69,7 +69,7 @@ function Args.isTrue(parsed: ParsedArgs, name: string): boolean
 	return lowered == "true" or lowered == "1" or lowered == "yes"
 end
 
---- Строковое значение флага, если оно не является переключателем.
+--- The flag's string value, if it is not a switch.
 function Args.value(parsed: ParsedArgs, name: string): string?
 	local value = parsed.flags[name]
 	if value == nil or value == "true" then
@@ -78,7 +78,7 @@ function Args.value(parsed: ParsedArgs, name: string): string?
 	return value
 end
 
---- Числовое значение флага.
+--- The flag's numeric value.
 function Args.number(parsed: ParsedArgs, name: string): number?
 	local value = Args.value(parsed, name)
 	if value == nil then

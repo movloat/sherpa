@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `roblox` + `plugin`.
+-- Project template `roblox` + `plugin`.
 
 local files: { [string]: string } = {
 	["src/init.server.luau"] = [[

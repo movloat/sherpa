@@ -27,13 +27,13 @@ local function detailOf(result: types.RunResult): string?
 	local source = if result.stderr ~= "" then result.stderr else result.stdout
 	local trimmed = string.match(source, "^%s*(.-)%s*$") or ""
 	if trimmed == "" then
-		return `код {result.exitcode}`
+		return `exit code {result.exitcode}`
 	end
 
 	return runner.tail(trimmed, 6)
 end
 
---- Прогнать проверки качества. Возвращает код возврата (1, если что-то упало).
+--- Run quality checks. Returns the exit code (1 if something failed).
 function Check.run(ctx: types.ProjectContext): number
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
@@ -45,7 +45,7 @@ function Check.run(ctx: types.ProjectContext): number
 	if ctx.config.project.runtime == "roblox" and not fsExtra.isFile(ctx.sourcemapPath) then
 		local ok, err = pcall(rojo.sourcemap, ctx)
 		if not ok then
-			ui.warn(`не удалось собрать sourcemap.json: {tostring(err)}`)
+			ui.warn(`could not build sourcemap.json: {tostring(err)}`)
 		end
 	end
 
@@ -79,11 +79,11 @@ function Check.run(ctx: types.ProjectContext): number
 	ui.newline()
 
 	if failed > 0 then
-		ui.error(`проверки не прошли: {failed}`)
+		ui.error(`checks failed: {failed}`)
 		return 1
 	end
 
-	ui.ok("проверки прошли")
+	ui.ok("checks passed")
 	return 0
 end
 

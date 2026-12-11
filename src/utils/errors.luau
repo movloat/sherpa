@@ -1,5 +1,5 @@
 --!strict
--- Типизированные ошибки CLI с кодом возврата.
+-- Typed CLI errors with a return code.
 
 export type ErrorKind = "config" | "usage" | "tool" | "io" | "internal"
 
@@ -12,7 +12,7 @@ export type CliError = {
 
 local Errors = {}
 
---- Создать объект ошибки.
+--- Create an error object.
 function Errors.new(kind: ErrorKind, message: string, code: number?): CliError
 	return {
 		__sherpa = "error",
@@ -22,7 +22,7 @@ function Errors.new(kind: ErrorKind, message: string, code: number?): CliError
 	}
 end
 
---- Проверить, что значение — наша ошибка.
+--- Check that a value is one of our errors.
 function Errors.is(value: unknown): boolean
 	if typeof(value) ~= "table" then
 		return false
@@ -32,12 +32,12 @@ function Errors.is(value: unknown): boolean
 	return candidate.__sherpa == "error" and type(candidate.message) == "string"
 end
 
---- Бросить типизированную ошибку.
+--- Raise a typed error.
 function Errors.raise(kind: ErrorKind, message: string, code: number?)
 	error(Errors.new(kind, message, code), 0)
 end
 
---- Преобразовать что угодно в пару (сообщение, код возврата).
+--- Turn anything into a (message, return code) pair.
 function Errors.describe(value: unknown): (string, number)
 	if Errors.is(value) then
 		local cliError = value :: CliError
@@ -54,22 +54,22 @@ function Errors.describe(value: unknown): (string, number)
 	return tostring(value), 1
 end
 
---- Ошибка чтения/валидации конфига.
+--- Config read or validation error.
 function Errors.config(message: string)
 	Errors.raise("config", message, 1)
 end
 
---- Ошибка использования CLI (неверные флаги, нет аргумента).
+--- CLI usage error (bad flags, missing argument).
 function Errors.usage(message: string)
 	Errors.raise("usage", message, 2)
 end
 
---- Внешний инструмент завершился с ошибкой.
+--- An external tool exited with an error.
 function Errors.tool(name: string, detail: string)
 	Errors.raise("tool", `{name}: {detail}`, 1)
 end
 
---- Ошибка файловой системы.
+--- Filesystem error.
 function Errors.io(message: string)
 	Errors.raise("io", message, 1)
 end

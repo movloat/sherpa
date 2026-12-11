@@ -11,14 +11,52 @@ standalone binary built with `lute compile`.
 
 * [docs/CONCEPT.md](docs/CONCEPT.md) — concept and roadmap
 * [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — v0.1 technical specification
-* [docs/PLAN.md](docs/PLAN.md) — readiness plan and engine deviations
-* [docs/DECISIONS.md](docs/DECISIONS.md) — infrastructure decisions
 * [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) — release gate
-* [docs/acceptance/README.md](docs/acceptance/README.md) — Roblox Studio acceptance evidence
+
+## Installation
+
+Download the binary for your platform from the
+[releases page](https://github.com/movloat/sherpa/releases) and put it on your `PATH`.
+
+### bash / zsh
+
+```bash
+mkdir -p ~/.local/bin
+cp sherpa-linux-x86_64 ~/.local/bin/sherpa
+chmod +x ~/.local/bin/sherpa
+
+# current shell only
+export PATH="$HOME/.local/bin:$PATH"
+# persist it
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # or ~/.zshrc
+```
+
+### PowerShell
+
+```powershell
+New-Item -ItemType Directory -Force "$HOME\bin" | Out-Null
+Copy-Item .\sherpa-windows-x86_64.exe "$HOME\bin\sherpa.exe"
+
+# current session only
+$env:PATH = "$HOME\bin;$env:PATH"
+# persist for the current user
+[Environment]::SetEnvironmentVariable(
+  "Path",
+  [Environment]::GetEnvironmentVariable("Path", "User") + ";$HOME\bin",
+  "User"
+)
+```
+
+Verify the install:
+
+```bash
+sherpa --version
+sherpa help
+```
 
 ## Quick start
 
-```powershell
+```bash
 # new project (interactive)
 sherpa init
 
@@ -48,23 +86,21 @@ sherpa doctor         # environment diagnostics
 | `sherpa doctor` | environment diagnostics |
 | `sherpa hooks install\|uninstall` | Git `pre-commit` hook |
 | `sherpa add\|install\|upgrade` | pass-through to `pesde` with a `sync` post-hook |
+| `sherpa help [command]` | help for all commands, or for one of them |
 
-## Installation
+## Building from source
 
-Download the binary for your platform from the
-[releases page](https://github.com/movloat/sherpa/releases) and put it on your `PATH`.
+Requires [rokit](https://github.com/rojo-rbx/rokit); the whole toolchain is pinned in
+[rokit.toml](rokit.toml):
 
-Building from source requires [rokit](https://github.com/rojo-rbx/rokit); the whole toolchain is
-pinned in [rokit.toml](rokit.toml):
-
-```powershell
+```bash
 rokit install          # lute, stylua, darklua, luau-lsp, rojo
 lute setup             # @std/* and @lute/* typedefs for luau-lsp
 lute check src tests   # strict type checking
 lute lint src tests    # linter
 stylua --check src tests
 lute run tests/run.luau
-lute compile src/main.luau --output build/sherpa
+mkdir -p build && lute compile src/main.luau --output build/sherpa
 ```
 
 ## Vendored code

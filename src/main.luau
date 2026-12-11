@@ -1,5 +1,5 @@
 --!strict
--- Точка входа sherpa: разбор `process.args`, роутинг подкоманд, единый перехват ошибок.
+-- sherpa entry point: parses `process.args`, routes subcommands, funnels errors through one handler.
 
 local process = require("@lute/process")
 
@@ -21,39 +21,196 @@ local version = require("@src/version")
 
 local Main = {}
 
-local HELP = table.concat({
-	`{version.name} {version.version} — оркестратор Luau/Roblox-проектов`,
-	"",
-	"Использование: sherpa <команда> [аргументы]",
-	"",
-	"Команды:",
-	"  init                 создать проект (интерактивный мастер)",
-	"  sync                 сгенерировать конфиги и настройки IDE",
-	"  dev                  dev-режим: cold start + rojo serve + вотчер src/",
-	"  build [--dev]        разовая сборка (prod по умолчанию)",
-	"  check                stylua --check + luau-lsp analyze",
-	"  test [-- args...]    запустить тесты через раннер из sherpa.toml",
-	"  ci                   fail-fast пайплайн: pesde install → sync → check → test → build",
-	"  doctor               диагностика окружения",
-	"  hooks install        установить pre-commit хук",
-	"  hooks uninstall      удалить pre-commit хук",
-	"  add <pkg>            проброс в pesde add + sync",
-	"  install              проброс в pesde install + sync",
-	"  upgrade              проброс в pesde upgrade + sync",
-	"",
-	"Флаги:",
-	"  --version            показать версию",
-	"  --help               эта справка",
-	"  --no-color           без ANSI-цветов (или переменная NO_COLOR)",
-	"  --force              для init: перезаписать sherpa.toml",
-	"  --yes                для init: без вопросов, значения по умолчанию",
-	"  --name= <runtime=> <target=> <editor=>   для init без интерактива",
-	"  --force-rojo         для sync: перегенерировать default.project.json",
-}, "\n")
+export type CommandDoc = {
+	--- Short syntax shown in the command list, without the `sherpa` prefix.
+	usage: string,
+	--- One-line description shown in the command list.
+	summary: string,
+	--- Longer description shown by `sherpa help <command>`; falls back to `summary`.
+	details: string?,
+}
 
---- Напечатать справку.
-function Main.help()
-	print(HELP)
+local COMMANDS: { [string]: CommandDoc } = {
+	init = {
+		usage = "init [dir]",
+		summary = "create a project (interactive wizard)",
+		details = "Runs the wizard and writes `sherpa.toml`, the `src/` tree, configs and IDE settings. Pass `--yes` to skip every prompt and use defaults.",
+	},
+	sync = {
+		usage = "sync",
+		summary = "generate configs and IDE settings",
+		details = "Regenerates `.luaurc`, `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries and editor settings from `sherpa.toml`.",
+	},
+	dev = {
+		usage = "dev",
+		summary = "dev mode: cold start + rojo serve + src/ watcher",
+		details = "Does a clean rebuild, starts `rojo serve` and watches `src/`, re-running the pipeline on every change. Stops on Ctrl+C.",
+	},
+	build = {
+		usage = "build [--dev]",
+		summary = "one-shot build (prod profile by default)",
+		details = "Runs darklua over `src/` into `.sherpa/dist`. With `--dev` it uses the dev profile; the prod profile also runs `rojo build` when `build.prod.output` is set.",
+	},
+	check = {
+		usage = "check",
+		summary = "stylua --check + luau-lsp analyze",
+		details = "Refreshes generated configs when needed, then runs the formatting and type-checking gates.",
+	},
+	["test"] = {
+		usage = "test [-- args...]",
+		summary = "run tests through the runner from sherpa.toml",
+		details = "Executes the `[test]` section entrypoint with the configured runner; everything after `--` is forwarded to it.",
+	},
+	ci = {
+		usage = "ci",
+		summary = "fail-fast pipeline: pesde install → sync → check → test → build",
+		details = "Runs every stage in order and stops at the first failure; meant for CI jobs.",
+	},
+	doctor = {
+		usage = "doctor",
+		summary = "environment diagnostics",
+		details = "Checks the toolchain, the Rojo Studio plugin, generated configs and the project state hash, then prints a status table.",
+	},
+	hooks = {
+		usage = "hooks install|uninstall",
+		summary = "install or remove the pre-commit hook",
+		details = "Manages the `sherpa` block inside `.git/hooks/pre-commit` without touching the rest of the hook.",
+	},
+	add = {
+		usage = "add <pkg>",
+		summary = "pass-through to pesde add, then sync",
+		details = "Runs `pesde add <pkg>` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+	},
+	install = {
+		usage = "install",
+		summary = "pass-through to pesde install, then sync",
+		details = "Runs `pesde install` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+	},
+	upgrade = {
+		usage = "upgrade",
+		summary = "pass-through to pesde upgrade, then sync",
+		details = "Runs `pesde upgrade` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+	},
+	help = {
+		usage = "help [command]",
+		summary = "print help, or help for a single command",
+		details = "Same as `--help`; with a command name it prints that command's syntax and description.",
+	},
+}
+
+--- Commands in the order they are listed by `sherpa help`.
+local COMMAND_ORDER = {
+	"init",
+	"sync",
+	"dev",
+	"build",
+	"check",
+	"test",
+	"ci",
+	"doctor",
+	"hooks",
+	"add",
+	"install",
+	"upgrade",
+	"help",
+}
+
+type FlagDoc = {
+	flag: string,
+	text: string,
+}
+
+local FLAGS: { FlagDoc } = {
+	{ flag = "--version", text = "print the version" },
+	{ flag = "--help", text = "print this help" },
+	{ flag = "--no-color", text = "disable ANSI colors (or set NO_COLOR)" },
+	{ flag = "--force", text = "for init: overwrite sherpa.toml" },
+	{ flag = "--yes", text = "for init: no prompts, use defaults" },
+	{ flag = "--name=<name>", text = "for init: project name" },
+	{ flag = "--runtime=<runtime>", text = "for init: roblox, lune or lute" },
+	{ flag = "--target=<target>", text = "for init: runtime-specific target" },
+	{ flag = "--editor=<editor>", text = "for init: vscode or none" },
+	{ flag = "--force-rojo", text = "for sync: regenerate default.project.json" },
+}
+
+local function pad(text: string, width: number): string
+	return text .. string.rep(" ", math.max(width - #text, 0))
+end
+
+local function renderCommands(): { string }
+	local lines = { "Commands:" }
+	local width = 0
+	for _, command in COMMANDS do
+		width = math.max(width, #command.usage)
+	end
+
+	for _, name in COMMAND_ORDER do
+		local command = COMMANDS[name]
+		table.insert(lines, `  {pad(command.usage, width)}  {command.summary}`)
+	end
+
+	return lines
+end
+
+local function renderFlags(): { string }
+	local lines = { "Flags:" }
+	local width = 0
+	for _, flag in FLAGS do
+		width = math.max(width, #flag.flag)
+	end
+
+	for _, flag in FLAGS do
+		table.insert(lines, `  {pad(flag.flag, width)}  {flag.text}`)
+	end
+
+	return lines
+end
+
+local function renderHelp(): string
+	local lines = {
+		`{version.name} {version.version} — a Luau/Roblox project orchestrator`,
+		"",
+		"Usage: sherpa <command> [arguments]",
+		"",
+	}
+	for _, line in renderCommands() do
+		table.insert(lines, line)
+	end
+	table.insert(lines, "")
+	for _, line in renderFlags() do
+		table.insert(lines, line)
+	end
+	table.insert(lines, "")
+	table.insert(lines, "Run 'sherpa help <command>' for details on a single command.")
+
+	return table.concat(lines, "\n")
+end
+
+local function renderTopic(name: string): string
+	local command = COMMANDS[name]
+	local lines = {
+		`sherpa {command.usage}`,
+		"",
+		command.details or command.summary,
+	}
+
+	return table.concat(lines, "\n")
+end
+
+--- Print the general help, or help for a single command. Returns the exit code.
+function Main.help(topic: string?): number
+	if topic == nil or topic == "" then
+		print(renderHelp())
+		return 0
+	end
+
+	if COMMANDS[topic] == nil then
+		ui.error(`help: unknown command "{topic}". Run 'sherpa help' to list commands.`)
+		return 2
+	end
+
+	print(renderTopic(topic))
+	return 0
 end
 
 local function runHooks(parsed: args.ParsedArgs): number
@@ -70,13 +227,11 @@ local function runHooks(parsed: args.ParsedArgs): number
 		return 0
 	end
 
-	errors.usage(
-		`hooks: неизвестное действие "{action}" (ожидается install или uninstall)`
-	)
+	errors.usage(`hooks: unknown action "{action}" (expected install or uninstall)`)
 	return 2
 end
 
---- Выполнить подкоманду и вернуть код возврата.
+--- Run a subcommand and return its exit code.
 function Main.dispatch(parsed: args.ParsedArgs): number
 	local command = parsed.command
 
@@ -132,13 +287,13 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 		return pkg.run(context.discover(), command, parsed.positionals)
 	end
 
-	errors.usage(`неизвестная команда "{tostring(command)}". Запустите 'sherpa --help'.`)
+	errors.usage(`unknown command "{tostring(command)}". Run 'sherpa help' to list commands.`)
 	return 2
 end
 
---- Точка входа: возвращает код возврата, никогда не бросает.
+--- Entry point: returns the exit code, never throws.
 ---
---- `argv` — аргументы без имени исполняемого файла.
+--- `argv` holds the arguments without the executable name.
 function Main.run(argv: { string }): number
 	local parsed = args.parse(argv)
 
@@ -151,9 +306,13 @@ function Main.run(argv: { string }): number
 		return 0
 	end
 
-	if parsed.command == nil or parsed.command == "help" or args.isTrue(parsed, "help") then
-		Main.help()
-		return 0
+	if parsed.command == nil then
+		return Main.help(nil)
+	end
+
+	if parsed.command == "help" or args.isTrue(parsed, "help") then
+		local topic = if parsed.command ~= "help" then parsed.command else parsed.positionals[1]
+		return Main.help(topic)
 	end
 
 	local ok, result = xpcall(function()
@@ -173,7 +332,7 @@ end
 
 process.exit(Main.run((function()
 	local argv = table.clone(process.args)
-	-- Lute кладёт путь к скрипту/бинарнику первым элементом.
+	-- Lute puts the script/binary path first.
 	table.remove(argv, 1)
 	return argv
 end)()))

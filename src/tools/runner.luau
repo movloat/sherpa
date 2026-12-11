@@ -1,5 +1,5 @@
 --!strict
--- Универсальная обёртка над @lute/process: запуск внешних утилит и поиск бинарников в PATH.
+-- Generic wrapper over @lute/process: running external tools and finding binaries in PATH.
 
 local fs = require("@std/fs")
 local process = require("@lute/process")
@@ -19,7 +19,7 @@ function Runner.isWindows(): boolean
 	return value ~= nil and string.lower(value) == "windows_nt"
 end
 
---- Разделитель списка PATH для текущей ОС.
+--- PATH list separator for the current OS.
 local function pathSeparator(): string
 	if Runner.isWindows() then
 		return ";"
@@ -27,7 +27,7 @@ local function pathSeparator(): string
 	return ":"
 end
 
---- Расширения, которые пробуем на Windows.
+--- Extensions we try on Windows.
 local function binaryExtensions(): { string }
 	if Runner.isWindows() then
 		return { "", ".exe", ".cmd", ".bat", ".com" }
@@ -35,7 +35,7 @@ local function binaryExtensions(): { string }
 	return { "" }
 end
 
---- Найти бинарник в PATH. Возвращает полный путь или `nil`.
+--- Find a binary in PATH. Returns the full path or `nil`.
 function Runner.which(name: string): string?
 	if string.find(name, "/", 1, true) or string.find(name, "\\", 1, true) then
 		if fs.exists(name) and fs.type(name) == "file" then
@@ -86,10 +86,10 @@ local function buildOptions(options: RunOptions?): process.ProcessRunOptions
 	return result
 end
 
---- Запустить процесс и вернуть результат.
+--- Run a process and return the result.
 function Runner.run(argv: { string }, options: RunOptions?): types.RunResult
 	if #argv == 0 then
-		error("Runner.run: пустой список аргументов", 0)
+		error("Runner.run: empty argument list", 0)
 	end
 
 	local result = process.run(argv, buildOptions(options))
@@ -102,10 +102,10 @@ function Runner.run(argv: { string }, options: RunOptions?): types.RunResult
 	}
 end
 
---- Запустить процесс, унаследовав stdio (для интерактивных утилит и `rojo serve`).
+--- Run a process with inherited stdio (for interactive tools and `rojo serve`).
 function Runner.runInherit(argv: { string }, options: RunOptions?): number
 	if #argv == 0 then
-		error("Runner.runInherit: пустой список аргументов", 0)
+		error("Runner.runInherit: empty argument list", 0)
 	end
 
 	local merged: RunOptions = {
@@ -117,8 +117,8 @@ function Runner.runInherit(argv: { string }, options: RunOptions?): number
 	return result.exitcode
 end
 
---- Первая непустая строка вывода — как правило версия инструмента.
---- `nil`, если инструмент не отвечает (например, rokit-шим без манифеста проекта).
+--- First non-empty output line — usually the tool version.
+--- `nil` if the tool does not respond (for example a rokit shim without a project manifest).
 function Runner.versionOf(name: string): string?
 	local binary = Runner.which(name)
 	if binary == nil then
@@ -142,11 +142,11 @@ function Runner.versionOf(name: string): string?
 	return nil
 end
 
---- Диагностика инструмента: путь, версия и хвост stderr.
+--- Tool diagnostics: path, version and the tail of stderr.
 function Runner.probe(name: string): (string?, string?, string?)
 	local binary = Runner.which(name)
 	if binary == nil then
-		return nil, nil, "не найден в PATH"
+		return nil, nil, "not found in PATH"
 	end
 
 	local result = Runner.run({ binary, "--version" })
@@ -163,10 +163,10 @@ function Runner.probe(name: string): (string?, string?, string?)
 		end
 	end
 
-	return binary, nil, "пустой ответ на --version"
+	return binary, nil, "empty response to --version"
 end
 
---- Последние `maxLines` строк вывода — для сообщений об ошибках.
+--- Last `maxLines` output lines — for error messages.
 function Runner.tail(output: string, maxLines: number?): string
 	local limit = maxLines or 8
 	local lines: { string } = {}
@@ -186,7 +186,7 @@ function Runner.tail(output: string, maxLines: number?): string
 	return table.concat(sliced, "\n")
 end
 
---- Запустить и упасть с типизированной ошибкой, если код возврата ненулевой.
+--- Run and fail with a typed error if the exit code is non-zero.
 function Runner.mustRun(argv: { string }, options: RunOptions?, label: string?): types.RunResult
 	local result = Runner.run(argv, options)
 	if result.ok then
@@ -195,10 +195,7 @@ function Runner.mustRun(argv: { string }, options: RunOptions?, label: string?):
 
 	local name = label or argv[1]
 	local detail = Runner.tail(if result.stderr ~= "" then result.stderr else result.stdout)
-	error(
-		`{name} завершился с кодом {result.exitcode}` .. if detail ~= "" then `:\n{detail}` else "",
-		0
-	)
+	error(`{name} exited with code {result.exitcode}` .. if detail ~= "" then `:\n{detail}` else "", 0)
 end
 
 return table.freeze(Runner)

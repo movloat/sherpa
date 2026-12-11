@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `lute` + `general`.
+-- Project template `lute` + `general`.
 
 local files: { [string]: string } = {
 	["src/main.luau"] = [[
@@ -7,7 +7,7 @@ local files: { [string]: string } = {
 
 local process = require("@lute/process")
 
-print(`Привет из {process.cwd()}!`)
+print(`Hello from {process.cwd()}!`)
 ]],
 }
 

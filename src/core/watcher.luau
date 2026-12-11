@@ -1,8 +1,8 @@
 --!strict
--- Вотчер `src/` с debounce и переподпиской на новые подпапки.
+-- Watcher for `src/` with debounce and resubscription to new subdirectories.
 --
--- `fs.watch` в Lute не рекурсивен (проверено на Windows), поэтому подписываемся на
--- каждую поддиректорию отдельно и сканируем дерево заново при событиях `rename`.
+-- `fs.watch` in Lute is not recursive (verified on Windows), so we subscribe to
+-- each subdirectory separately and rescan the tree on `rename` events.
 
 local fs = require("@lute/fs")
 local path = require("@std/path")
@@ -28,8 +28,8 @@ export type Instance = {
 	stop: (self: Instance) -> (),
 }
 
---- Запустить вотчер за набором путей (директории и файлы).
---- `onFlush` вызывается не чаще, чем раз в `debounceMs`.
+--- Start a watcher over a set of paths (directories and files).
+--- `onFlush` is called at most once per `debounceMs`.
 function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: number?): Instance
 	local handles: { fs.WatchHandle } = {}
 	local watched: { [string]: boolean } = {}
@@ -104,7 +104,7 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 		end
 
 		if current.renamed then
-			-- могли появиться новые директории — до-подписываемся
+			-- new directories may have appeared, so subscribe to them
 			for _, root in roots do
 				subscribeTree(root)
 			end

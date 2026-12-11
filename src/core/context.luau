@@ -1,5 +1,5 @@
 --!strict
--- Поиск корня проекта и вычисление путей контекста.
+-- Project root discovery and context path resolution.
 
 local fs = require("@std/fs")
 local path = require("@std/path")
@@ -11,10 +11,10 @@ local types = require("@src/types")
 
 local Context = {}
 
---- Имя файла конфига проекта.
+--- Project config file name.
 Context.configFileName = "sherpa.toml"
 
---- Подняться вверх от `startDir` в поисках `sherpa.toml`.
+--- Walk up from `startDir` looking for `sherpa.toml`.
 function Context.findRoot(startDir: string?): string?
 	local current = startDir or path.format(path.resolve("."))
 
@@ -32,7 +32,7 @@ function Context.findRoot(startDir: string?): string?
 	end
 end
 
---- Построить контекст проекта по известному корню.
+--- Build a project context from a known root.
 function Context.create(root: string): types.ProjectContext
 	local configPath = path.format(path.join(root, Context.configFileName))
 	local sherpaDir = path.format(path.join(root, ".sherpa"))
@@ -51,29 +51,27 @@ function Context.create(root: string): types.ProjectContext
 	}
 end
 
---- Найти проект от `startDir` (по умолчанию — текущая директория) и построить контекст.
+--- Find the project from `startDir` (the current directory by default) and build the context.
 function Context.discover(startDir: string?): types.ProjectContext
 	local root = Context.findRoot(startDir)
 	if root == nil then
-		errors.config(
-			"sherpa.toml не найден. Запустите 'sherpa init', чтобы создать проект."
-		)
+		errors.config("sherpa.toml not found. Run 'sherpa init' to create a project.")
 	end
 
 	return Context.create(root :: string)
 end
 
---- Путь внутри корня проекта.
+--- Path inside the project root.
 function Context.pathOf(ctx: types.ProjectContext, ...: string): string
 	return path.format(path.join(ctx.root, ...))
 end
 
---- Абсолютный путь к исходникам проекта.
+--- Absolute path to the project sources.
 function Context.srcPath(ctx: types.ProjectContext): string
 	return Context.pathOf(ctx, ctx.config.project.src)
 end
 
---- Абсолютный путь к директории `.vscode`.
+--- Absolute path to the `.vscode` directory.
 function Context.vscodeDir(ctx: types.ProjectContext): string
 	return Context.pathOf(ctx, ".vscode")
 end

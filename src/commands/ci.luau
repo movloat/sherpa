@@ -1,5 +1,5 @@
 --!strict
--- `sherpa ci`: строгий fail-fast пайплайн.
+-- `sherpa ci`: strict fail-fast pipeline.
 
 local build = require("@commands/build")
 local check = require("@commands/check")
@@ -17,15 +17,15 @@ local function step(name: string, action: () -> number): number
 	ui.header(`CI: {name}`)
 	local code = action()
 	if code ~= 0 then
-		ui.error(`шаг "{name}" упал с кодом {code}`)
+		ui.error(`step "{name}" failed with code {code}`)
 	end
 	return code
 end
 
---- Последовательно выполнить пайплайн CI. Возвращает код возврата.
+--- Run the CI pipeline sequentially. Returns the exit code.
 function Ci.run(ctx: types.ProjectContext): number
 	if fsExtra.isFile(context.pathOf(ctx, "pesde.toml")) and pesde.available() then
-		-- `--locked` имеет смысл только когда lockfile уже есть (иначе pesde ругается).
+		-- `--locked` only makes sense when a lockfile already exists (otherwise pesde complains).
 		local locked = fsExtra.isFile(context.pathOf(ctx, "pesde.lock"))
 		local args: { string } = if locked then { "install", "--locked" } else { "install" }
 		local label = if locked then "pesde install --locked" else "pesde install"

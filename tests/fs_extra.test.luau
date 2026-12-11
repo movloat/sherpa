@@ -15,7 +15,7 @@ test.suite("fs_extra", function(suite)
 		fsExtra.remove(sandbox)
 	end)
 
-	suite:case("writeIfChanged пишет только при изменении", function(assert)
+	suite:case("writeIfChanged writes only on change", function(assert)
 		local target = path.format(path.join(sandbox, "nested", "file.txt"))
 
 		assert.eq(fsExtra.writeIfChanged(target, "one"), true)
@@ -24,20 +24,20 @@ test.suite("fs_extra", function(suite)
 		assert.eq(fsExtra.readFile(target), "two")
 	end)
 
-	suite:case("readFile возвращает nil для отсутствующего файла", function(assert)
+	suite:case("readFile returns nil for a missing file", function(assert)
 		assert.eq(fsExtra.readFile(path.format(path.join(sandbox, "absent.txt"))), nil)
 	end)
 
-	suite:case("listFilesRecursive находит вложенные файлы", function(assert)
+	suite:case("listFilesRecursive finds nested files", function(assert)
 		fsExtra.writeFile(path.format(path.join(sandbox, "a", "b", "deep.luau")), "return nil")
 		fsExtra.writeFile(path.format(path.join(sandbox, "top.luau")), "return nil")
 
-		-- nested/file.txt из предыдущего кейса + deep.luau + top.luau
+		-- nested/file.txt from the previous case + deep.luau + top.luau
 		local files = fsExtra.listFilesRecursive(sandbox)
 		assert.eq(#files, 3)
 	end)
 
-	suite:case("cleanDir очищает и создаёт директорию заново", function(assert)
+	suite:case("cleanDir wipes and recreates the directory", function(assert)
 		fsExtra.writeFile(path.format(path.join(sandbox, "junk.txt")), "x")
 		fsExtra.cleanDir(sandbox)
 
@@ -45,7 +45,7 @@ test.suite("fs_extra", function(suite)
 		assert.eq(#fsExtra.listNames(sandbox), 0)
 	end)
 
-	suite:case("toPosixPath заменяет обратные слэши", function(assert)
+	suite:case("toPosixPath replaces backslashes", function(assert)
 		assert.eq(fsExtra.toPosixPath("a\\b\\c"), "a/b/c")
 	end)
 end)

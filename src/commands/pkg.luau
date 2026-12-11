@@ -1,5 +1,5 @@
 --!strict
--- `sherpa add|install|upgrade`: проброс в pesde + post-hook sync/sourcemap.
+-- `sherpa add|install|upgrade`: passthrough to pesde + post-hook sync/sourcemap.
 
 local errors = require("@utils/errors")
 local pesde = require("@tools/pesde")
@@ -11,10 +11,10 @@ local ui = require("@utils/ui")
 
 local Pkg = {}
 
---- Выполнить команду pesde и обновить производные конфиги.
+--- Run a pesde command and update the derived configs.
 function Pkg.run(ctx: types.ProjectContext, subcommand: string, args: { string }): number
 	if not pesde.available() then
-		errors.tool("pesde", "не найден в PATH")
+		errors.tool("pesde", "not found in PATH")
 	end
 
 	local argv: { string } = { subcommand }
@@ -34,11 +34,11 @@ function Pkg.run(ctx: types.ProjectContext, subcommand: string, args: { string }
 	if ctx.config.project.runtime == "roblox" then
 		local ok = pcall(rojo.sourcemap, ctx)
 		if not ok then
-			ui.warn("не удалось обновить sourcemap.json")
+			ui.warn("could not update sourcemap.json")
 		end
 	end
 
-	ui.ok(`pesde {subcommand} завершён`)
+	ui.ok(`pesde {subcommand} finished`)
 	return 0
 end
 

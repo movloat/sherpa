@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+* `sherpa help [command]` — the full command list, plus per-command syntax and a description.
+  `sherpa --help` still works and now prints the same overview.
+* README: `PATH` setup snippets for bash/zsh and PowerShell.
+
+### Changed
+
+* Every user-facing CLI string is English: help text, wizard prompts and labels, status lines,
+  errors, and the comments written into generated files. Templates now greet with `Hello, <name>!`.
+* `ui.confirm` accepts `y/yes/n/no` only.
+* `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/acceptance/` were removed; the specification and the
+  release checklist are the surviving documents.
+
 ## v0.1.0 — first working prototype
 
 Built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

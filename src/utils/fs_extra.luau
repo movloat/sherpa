@@ -1,17 +1,17 @@
 --!strict
--- Файловые операции поверх @std/fs: идемпотентная запись, рекурсивная очистка и обход.
+-- Filesystem operations on top of @std/fs: idempotent writes, recursive cleanup and traversal.
 
 local fs = require("@std/fs")
 local path = require("@std/path")
 
 local FsExtra = {}
 
---- Существует ли путь.
+--- Whether a path exists.
 function FsExtra.exists(target: string): boolean
 	return fs.exists(target)
 end
 
---- Тип пути или `nil`, если путь не существует.
+--- The path type, or `nil` if the path does not exist.
 function FsExtra.typeOf(target: string): string?
 	if not fs.exists(target) then
 		return nil
@@ -33,7 +33,7 @@ function FsExtra.isDir(target: string): boolean
 	return FsExtra.typeOf(target) == "dir"
 end
 
---- Прочитать файл. Возвращает `nil`, если файла нет.
+--- Read a file. Returns `nil` if the file does not exist.
 function FsExtra.readFile(target: string): string?
 	if not FsExtra.isFile(target) then
 		return nil
@@ -47,22 +47,22 @@ function FsExtra.readFile(target: string): string?
 	return contents
 end
 
---- Прочитать файл, ошибка если его нет.
+--- Read a file, raising an error if it does not exist.
 function FsExtra.readFileOrFail(target: string): string
 	local contents = FsExtra.readFile(target)
 	if contents == nil then
-		error(`файл не найден: {target}`, 0)
+		error(`file not found: {target}`, 0)
 	end
 	return contents
 end
 
---- Записать файл, создав все родительские директории.
+--- Write a file, creating all parent directories.
 function FsExtra.writeFile(target: string, contents: string)
 	FsExtra.ensureParent(target)
 	fs.writeStringToFile(target, contents)
 end
 
---- Записать только если содержимое изменилось. `true` — файл перезаписан.
+--- Write only if the contents changed. `true` — the file was rewritten.
 function FsExtra.writeIfChanged(target: string, contents: string): boolean
 	local current = FsExtra.readFile(target)
 	if current == contents then
@@ -73,7 +73,7 @@ function FsExtra.writeIfChanged(target: string, contents: string): boolean
 	return true
 end
 
---- Рекурсивно создать директорию.
+--- Create a directory recursively.
 function FsExtra.ensureDir(target: string)
 	if FsExtra.isDir(target) then
 		return
@@ -81,7 +81,7 @@ function FsExtra.ensureDir(target: string)
 	fs.createDirectory(target, { makeParents = true })
 end
 
---- Создать родительскую директорию файла.
+--- Create the file's parent directory.
 function FsExtra.ensureParent(target: string)
 	local parent = path.dirname(target)
 	if parent ~= "" and parent ~= "." then
@@ -89,7 +89,7 @@ function FsExtra.ensureParent(target: string)
 	end
 end
 
---- Удалить директорию рекурсивно, затем создать пустую.
+--- Remove a directory recursively, then create an empty one.
 function FsExtra.cleanDir(target: string)
 	if FsExtra.isDir(target) then
 		fs.removeDirectory(target, { recursive = true })
@@ -97,7 +97,7 @@ function FsExtra.cleanDir(target: string)
 	FsExtra.ensureDir(target)
 end
 
---- Удалить файл или директорию, если они есть.
+--- Remove a file or directory if it exists.
 function FsExtra.remove(target: string)
 	local kind = FsExtra.typeOf(target)
 	if kind == nil then
@@ -110,7 +110,7 @@ function FsExtra.remove(target: string)
 	end
 end
 
---- Все файлы внутри директории (рекурсивно), абсолютными путями и в стабильном порядке.
+--- All files inside a directory (recursively), as absolute paths in a stable order.
 function FsExtra.listFilesRecursive(target: string): { string }
 	local result: { string } = {}
 	if not FsExtra.isDir(target) then
@@ -128,7 +128,7 @@ function FsExtra.listFilesRecursive(target: string): { string }
 	return result
 end
 
---- Имена файлов в директории (без рекурсии), отсортированы.
+--- File names in a directory (non-recursive), sorted.
 function FsExtra.listNames(target: string): { string }
 	local names: { string } = {}
 	if not FsExtra.isDir(target) then
@@ -143,7 +143,7 @@ function FsExtra.listNames(target: string): { string }
 	return names
 end
 
---- Перевести путь в форму с прямыми слэшами (Windows → POSIX).
+--- Convert a path to forward slashes (Windows → POSIX).
 function FsExtra.toPosixPath(value: string): string
 	return (string.gsub(value, "\\", "/"))
 end

@@ -1,25 +1,25 @@
 --!strict
--- Общие типы sherpa. Никакой логики, только контракты данных.
+-- Shared sherpa types. No logic here, only data contracts.
 
---- Рантайм проекта.
+--- Project runtime.
 export type Runtime = "roblox" | "lune" | "lute"
 
---- Таргет сборки (допустимые пары смотри в `core/config`).
+--- Build target (see `core/config` for the allowed pairs).
 export type Target = "game" | "plugin" | "package" | "general"
 
---- Поддерживаемые редакторы.
+--- Supported editors.
 export type EditorType = "vscode" | "zed" | "neovim" | "none"
 
---- Поддерживаемые раннеры тестов.
+--- Supported test runners.
 export type TestRunner = "lune" | "lute" | "rocale"
 
---- Скалярное значение TOML.
+--- Scalar TOML value.
 export type TomlScalar = string | number | boolean
 
---- Значение TOML (то, что возвращает парсер `sherpa.toml`).
+--- TOML value (what the `sherpa.toml` parser returns).
 export type TomlValue = TomlScalar | { TomlValue } | { [string]: TomlValue }
 
---- Переопределения `stylua` из `[tools.stylua]`.
+--- `stylua` overrides from `[tools.stylua]`.
 export type StyluaOptions = {
 	column_width: number?,
 	line_endings: string?,
@@ -30,17 +30,17 @@ export type StyluaOptions = {
 	collapse_simple_statement: string?,
 }
 
---- Переопределения `darklua` из `[tools.darklua]`.
+--- `darklua` overrides from `[tools.darklua]`.
 export type DarkluaOptions = {
 	extra_rules: { TomlValue }?,
 }
 
---- Переопределения `rojo` из `[tools.rojo]`.
+--- `rojo` overrides from `[tools.rojo]`.
 export type RojoOptions = {
 	port: number?,
 }
 
---- Секция `[tools.*]` целиком (escape hatches).
+--- The whole `[tools.*]` section (escape hatches).
 export type ToolOverrides = {
 	stylua: StyluaOptions?,
 	darklua: DarkluaOptions?,
@@ -92,7 +92,7 @@ export type CheckConfig = {
 	format: boolean,
 }
 
---- Нормализованный `sherpa.toml`.
+--- Normalised `sherpa.toml`.
 export type SherpaConfig = {
 	project: ProjectConfig,
 	aliases: { [string]: string },
@@ -103,7 +103,7 @@ export type SherpaConfig = {
 	tools: ToolOverrides,
 }
 
---- Контекст проекта: конфиг + вычисленные пути.
+--- Project context: config plus the paths derived from it.
 export type ProjectContext = {
 	root: string,
 	sherpaDir: string,
@@ -117,7 +117,7 @@ export type ProjectContext = {
 	isWindows: boolean,
 }
 
---- Результат запуска внешнего процесса.
+--- Result of running an external process.
 export type RunResult = {
 	ok: boolean,
 	exitcode: number,
@@ -125,24 +125,24 @@ export type RunResult = {
 	stderr: string,
 }
 
---- Статус шага в отчёте `check`/`ci`.
+--- Step status in a `check`/`ci` report.
 export type StepStatus = "pass" | "fail" | "skip"
 
---- Результат шага пайплайна.
+--- Result of one pipeline step.
 export type StepResult = {
 	name: string,
 	status: StepStatus,
 	output: string,
 }
 
---- Запись `.sherpa/state.json`.
+--- `.sherpa/state.json` record.
 export type StateData = {
 	configHash: string,
 	sherpaVersion: string,
 	lastSync: number,
 }
 
---- Описание профиля сборки.
+--- Build profile name.
 export type BuildProfile = "dev" | "prod"
 
 return table.freeze({})

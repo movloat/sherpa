@@ -1,15 +1,15 @@
 --!strict
--- Генераторы `.sherpa/darklua.dev.json` и `.sherpa/darklua.prod.json`.
+-- Generators for `.sherpa/darklua.dev.json` and `.sherpa/darklua.prod.json`.
 
 local jsonx = require("@utils/jsonx")
 local types = require("@src/types")
 
 local Darklua = {}
 
---- Правило преобразования `require` из `luau`-путей в Roblox-инстансы.
+--- Rule that converts `require` from `luau` paths to Roblox instances.
 ---
---- Путь `rojo_sourcemap` резолвится относительно самого конфига (лежит в `.sherpa/`),
---- а `filePaths` внутри sourcemap — относительно sourcemap (лежит в корне проекта).
+--- The `rojo_sourcemap` path resolves relative to the config itself (it lives in `.sherpa/`),
+--- while `filePaths` inside the sourcemap resolve relative to the sourcemap (it lives in the project root).
 local function convertRequireRule(): { [string]: any }
 	return {
 		rule = "convert_require",
@@ -42,7 +42,7 @@ local function sortedDefine(ctx: types.ProjectContext): { string }
 	return keys
 end
 
---- Dev-профиль: только конвертация require (+ пользовательские правила).
+--- Dev profile: require conversion only (+ custom rules).
 function Darklua.generateDev(ctx: types.ProjectContext): string
 	local rules: { any } = {}
 
@@ -57,7 +57,7 @@ function Darklua.generateDev(ctx: types.ProjectContext): string
 	return jsonx.encodePretty({ rules = rules }) .. "\n"
 end
 
---- Prod-профиль: конвертация require, константы, инлайн и минификация.
+--- Prod profile: require conversion, constants, inlining and minification.
 function Darklua.generateProd(ctx: types.ProjectContext): string
 	local rules: { any } = {}
 	local prod = ctx.config.build.prod

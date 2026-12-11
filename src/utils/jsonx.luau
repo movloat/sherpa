@@ -1,21 +1,21 @@
 --!strict
--- Детерминированный JSON: кодирование с сортировкой ключей и безопасное декодирование.
+-- Deterministic JSON: encoding with sorted keys and safe decoding.
 --
--- Важно: `@std/json` в Lute 1.0.1 помечает decoded-таблицы служебным ключом типа
--- `userdata`. Поэтому при обходе таблиц мы игнорируем все ключи, кроме строковых
--- и целочисленных, иначе служебная метка попадает в вывод.
+-- Note: in Lute 1.0.1 `@std/json` marks decoded tables with a service key of type
+-- `userdata`. So when walking tables we ignore every key that is not a string or
+-- an integer, otherwise the service marker leaks into the output.
 
 local json = require("@std/json")
 
 local Jsonx = {}
 
---- Служебный ключ, которым Lute помечает decoded-таблицы.
+--- The service key Lute uses to mark decoded tables.
 local function isServiceKey(key: any): boolean
 	local kind = type(key)
 	return kind ~= "string" and kind ~= "number"
 end
 
---- Длина массива, если таблица — последовательность 1..n (иначе `nil`).
+--- The array length if the table is a 1..n sequence (otherwise `nil`).
 local function arrayLength(value: { [any]: any }): number?
 	local count = 0
 	local max = 0
@@ -39,7 +39,7 @@ local function arrayLength(value: { [any]: any }): number?
 	return count
 end
 
---- Сериализовать значение в компактный JSON с сортировкой ключей объектов.
+--- Encode a value as compact JSON with sorted object keys.
 function Jsonx.encode(value: any): string
 	local kind = typeof(value)
 
@@ -87,7 +87,7 @@ function Jsonx.encode(value: any): string
 	return json.serialize(tostring(value))
 end
 
---- Сериализовать значение с отступами (по умолчанию 2 пробела).
+--- Encode a value with indentation (2 spaces by default).
 function Jsonx.encodePretty(value: any, indent: string?): string
 	local base = indent or ""
 	local kind = typeof(value)
@@ -127,12 +127,12 @@ function Jsonx.encodePretty(value: any, indent: string?): string
 	return "{\n" .. table.concat(parts, ",\n") .. "\n" .. base .. "}"
 end
 
---- Разобрать JSON. Возвращает `nil`, если текст пустой.
+--- Decode JSON. Returns `nil` if the text is empty.
 function Jsonx.decode(text: string): any
 	return json.deserialize(text)
 end
 
---- Скопировать декодированную таблицу, отбросив служебные ключи Lute.
+--- Copy a decoded table, dropping Lute's service keys.
 function Jsonx.sanitize(value: any): any
 	if typeof(value) ~= "table" then
 		return value

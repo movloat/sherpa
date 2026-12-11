@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `lune` + `package`.
+-- Project template `lune` + `package`.
 
 local files: { [string]: string } = {
 	["src/init.luau"] = [[

@@ -1,9 +1,9 @@
 --!strict
--- Генератор `.gitignore`: добавляет недостающие строки блока `# sherpa`.
+-- Generator for `.gitignore`: adds the missing lines of the `# sherpa` block.
 
 local Gitignore = {}
 
---- Строки, которые sherpa считает обязательными в `.gitignore` проекта.
+--- Lines that sherpa requires in the project `.gitignore`.
 Gitignore.entries = {
 	".sherpa/",
 	"build/",
@@ -24,7 +24,7 @@ local function collectLines(text: string): { [string]: boolean }
 	return present
 end
 
---- Дописать недостающие строки, не трогая остальной файл.
+--- Append the missing lines without touching the rest of the file.
 function Gitignore.generate(existing: string?): string
 	if existing == nil or string.match(existing :: string, "^%s*$") then
 		local lines: { string } = { Gitignore.header }

@@ -1,5 +1,5 @@
 --!strict
--- Вызовы stylua: проверка форматирования.
+-- stylua calls: format checking.
 
 local errors = require("@utils/errors")
 local runner = require("@tools/runner")
@@ -10,17 +10,17 @@ local Stylua = {}
 local function binary(): string
 	local found = runner.which("stylua")
 	if found == nil then
-		errors.tool("stylua", "не найден в PATH")
+		errors.tool("stylua", "not found in PATH")
 	end
 	return found :: string
 end
 
---- Доступен ли stylua.
+--- Whether stylua is available.
 function Stylua.available(): boolean
 	return runner.which("stylua") ~= nil
 end
 
---- Проверить форматирование указанных путей. Возвращает результат процесса.
+--- Check formatting of the given paths. Returns the process result.
 function Stylua.check(ctx: types.ProjectContext, paths: { string }): types.RunResult
 	local argv: { string } = { binary(), "--check" }
 	for _, item in paths do

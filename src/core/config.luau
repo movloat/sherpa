@@ -1,5 +1,5 @@
 --!strict
--- Парсинг, валидация и нормализация `sherpa.toml`.
+-- Parsing, validation, and normalization of `sherpa.toml`.
 
 local toml = require("@batteries/toml")
 local errors = require("@utils/errors")
@@ -36,7 +36,7 @@ end
 
 local function expectTable(value: any, path: string): Raw
 	if typeof(value) ~= "table" then
-		errors.config(`секция [{path}] должна быть таблицей`)
+		errors.config(`section [{path}] must be a table`)
 	end
 	return value :: Raw
 end
@@ -46,14 +46,14 @@ local function optionalTable(value: any, path: string): Raw?
 		return nil
 	end
 	if typeof(value) ~= "table" then
-		errors.config(`секция [{path}] должна быть таблицей`)
+		errors.config(`section [{path}] must be a table`)
 	end
 	return value :: Raw
 end
 
 local function expectString(value: any, path: string): string
 	if type(value) ~= "string" then
-		errors.config(`поле {path} должно быть строкой`)
+		errors.config(`field {path} must be a string`)
 	end
 	return value :: string
 end
@@ -70,7 +70,7 @@ local function optionalNumber(value: any, path: string): number?
 		return nil
 	end
 	if type(value) ~= "number" then
-		errors.config(`поле {path} должно быть числом`)
+		errors.config(`field {path} must be a number`)
 	end
 	return value :: number
 end
@@ -80,7 +80,7 @@ local function expectBoolean(value: any, path: string, default: boolean): boolea
 		return default
 	end
 	if type(value) ~= "boolean" then
-		errors.config(`поле {path} должно быть true или false`)
+		errors.config(`field {path} must be true or false`)
 	end
 	return value :: boolean
 end
@@ -94,7 +94,7 @@ local function parseAliases(raw: any): { [string]: string }
 
 	for key, value in section do
 		if type(key) ~= "string" or type(value) ~= "string" then
-			errors.config("aliases: ключи и значения должны быть строками")
+			errors.config("aliases: keys and values must be strings")
 		end
 
 		local name = key :: string
@@ -117,9 +117,7 @@ local function parseDefine(raw: any): { [string]: types.TomlScalar }
 	for key, value in section do
 		local kind = type(value)
 		if kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
-			errors.config(
-				`build.prod.define.{key}: допустимы только строка, число или boolean`
-			)
+			errors.config(`build.prod.define.{key}: only string, number or boolean values are allowed`)
 		end
 		result[key] = value :: types.TomlScalar
 	end
@@ -131,14 +129,12 @@ local function parseProject(raw: any): types.ProjectConfig
 	local section = expectTable(raw, "project")
 	local name = expectString(section.name, "project.name")
 	if name == "" then
-		errors.config("project.name не может быть пустым")
+		errors.config("project.name must not be empty")
 	end
 
 	local runtime = expectString(section.runtime, "project.runtime")
 	if not contains({ "roblox", "lune", "lute" }, runtime) then
-		errors.config(
-			`project.runtime: недопустимое значение "{runtime}" (ожидается roblox, lune или lute)`
-		)
+		errors.config(`project.runtime: invalid value "{runtime}" (expected roblox, lune or lute)`)
 	end
 
 	local allowed = RUNTIME_TARGETS[runtime]
@@ -149,9 +145,7 @@ local function parseProject(raw: any): types.ProjectConfig
 
 	if target == nil or not contains(allowed, target) then
 		errors.config(
-			`project.target: для runtime "{runtime}" допустимы {table.concat(allowed, ", ")}, получено "{tostring(
-				target
-			)}"`
+			`project.target: runtime "{runtime}" allows only {table.concat(allowed, ", ")}, got "{tostring(target)}"`
 		)
 	end
 
@@ -173,9 +167,7 @@ local function parseEditor(raw: any): types.EditorConfig
 
 	local editorType = optionalString(section.type, "editor.type") or "none"
 	if not contains(EDITOR_TYPES, editorType) then
-		errors.config(
-			`editor.type: допустимы {table.concat(EDITOR_TYPES, ", ")}, получено "{editorType}"`
-		)
+		errors.config(`editor.type: expected one of {table.concat(EDITOR_TYPES, ", ")}, got "{editorType}"`)
 	end
 
 	return {
@@ -214,7 +206,7 @@ local function parseTest(raw: any): types.TestConfig?
 
 	local runner = expectString(section.runner, "test.runner")
 	if not contains(TEST_RUNNERS, runner) then
-		errors.config(`test.runner: допустимы {table.concat(TEST_RUNNERS, ", ")}, получено "{runner}"`)
+		errors.config(`test.runner: expected one of {table.concat(TEST_RUNNERS, ", ")}, got "{runner}"`)
 	end
 
 	return {
@@ -291,7 +283,7 @@ local function parseTools(raw: any): types.ToolOverrides
 		local extra: { types.TomlValue } = {}
 		if darklua.extra_rules ~= nil then
 			if typeof(darklua.extra_rules) ~= "table" then
-				errors.config("tools.darklua.extra_rules должен быть массивом")
+				errors.config("tools.darklua.extra_rules must be an array")
 			end
 			for _, rule in darklua.extra_rules do
 				table.insert(extra, rule :: types.TomlValue)
@@ -308,14 +300,14 @@ local function parseTools(raw: any): types.ToolOverrides
 	return result
 end
 
---- Разобрать текст `sherpa.toml`.
+--- Parse the contents of `sherpa.toml`.
 function Config.parse(text: string): types.SherpaConfig
 	local ok, decoded = pcall(toml.deserialize, text)
 	if not ok then
-		errors.config(`не удалось разобрать sherpa.toml: {tostring(decoded)}`)
+		errors.config(`failed to parse sherpa.toml: {tostring(decoded)}`)
 	end
 	if typeof(decoded) ~= "table" then
-		errors.config("sherpa.toml пуст или не содержит таблицы")
+		errors.config("sherpa.toml is empty or contains no table")
 	end
 
 	local raw = decoded :: Raw
@@ -331,16 +323,16 @@ function Config.parse(text: string): types.SherpaConfig
 	}
 end
 
---- Прочитать и разобрать `sherpa.toml` по пути.
+--- Read and parse `sherpa.toml` at the given path.
 function Config.load(configPath: string): types.SherpaConfig
 	local text = fsExtra.readFile(configPath)
 	if text == nil then
-		errors.config(`sherpa.toml не найден по пути {configPath}`)
+		errors.config(`sherpa.toml not found at {configPath}`)
 	end
 	return Config.parse(text :: string)
 end
 
---- Порт dev-сервера Rojo по умолчанию.
+--- Default port of the Rojo dev server.
 function Config.rojoPort(config: types.SherpaConfig): number
 	if config.tools.rojo and config.tools.rojo.port then
 		return config.tools.rojo.port :: number

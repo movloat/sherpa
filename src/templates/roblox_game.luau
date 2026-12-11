@@ -1,5 +1,5 @@
 --!strict
--- Шаблон проекта `roblox` + `game`.
+-- Project template `roblox` + `game`.
 
 local files: { [string]: string } = {
 	["src/shared/greeting.luau"] = [[
@@ -8,7 +8,7 @@ local files: { [string]: string } = {
 local Greeting = {}
 
 function Greeting.text(name: string): string
-	return `Привет, {name}!`
+	return `Hello, {name}!`
 end
 
 return Greeting

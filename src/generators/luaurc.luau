@@ -1,5 +1,5 @@
 --!strict
--- Генератор `.luaurc`: алиасы проекта + пакетные директории pesde + languageMode.
+-- Generator for `.luaurc`: project aliases + pesde package directories + languageMode.
 
 local fs = require("@std/fs")
 local path = require("@std/path")
@@ -9,10 +9,10 @@ local types = require("@src/types")
 
 local Luaurc = {}
 
---- Директории, которые pesde создаёт в корне проекта.
+--- Directories that pesde creates in the project root.
 Luaurc.packageDirs = { "roblox_packages", "roblox_server_packages", "luau_packages" }
 
---- Привести путь алиаса к виду `./src/...` с прямыми слэшами.
+--- Normalize an alias path to the `./src/...` form with forward slashes.
 function Luaurc.normalizeAliasPath(value: string): string
 	local normalized = string.gsub(value, "\\", "/")
 	normalized = string.gsub(normalized, "^%./", "")
@@ -20,7 +20,7 @@ function Luaurc.normalizeAliasPath(value: string): string
 	return `./{normalized}`
 end
 
---- Сгенерировать содержимое `.luaurc`.
+--- Generate the contents of `.luaurc`.
 function Luaurc.generate(ctx: types.ProjectContext): string
 	local aliases: { [string]: string } = {}
 

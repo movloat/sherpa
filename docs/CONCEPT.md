@@ -58,6 +58,7 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 | `sherpa doctor` | environment diagnostics: binaries and versions, config validity, the Rojo plugin in Studio, IDE settings conflicts. |
 | `sherpa hooks install` | safe installation of a Git `pre-commit` hook (runs `sherpa check`) with support for existing hooks and `uninstall`. |
 | `sherpa add / install / upgrade` | pass-through to `pesde` keeping the TTY, with a post-hook that refreshes `.luaurc` and `sourcemap.json`. |
+| `sherpa help [command]` | the command list, or syntax and a description for a single command; `--help` prints the same overview. |
 
 ---
 

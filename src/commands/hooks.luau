@@ -1,5 +1,5 @@
 --!strict
--- `sherpa hooks install|uninstall`: Git pre-commit хук с маркерами.
+-- `sherpa hooks install|uninstall`: Git pre-commit hook with markers.
 
 local path = require("@std/path")
 
@@ -23,7 +23,7 @@ end
 local function hookPath(ctx: types.ProjectContext): string
 	local hooksDir = git.hooksDir(ctx.root)
 	if hooksDir == nil then
-		errors.config("не git-репозиторий: нельзя установить хук")
+		errors.config("not a git repository: cannot install the hook")
 	end
 
 	return path.format(path.join(hooksDir :: string, "pre-commit"))
@@ -51,7 +51,7 @@ local function findBlock(text: string): (number?, number?)
 	return startPosition, (lineEnd or #text)
 end
 
---- Установить (или обновить) хук. Возвращает `true`, если файл изменён.
+--- Install (or update) the hook. Returns `true` if the file changed.
 function Hooks.install(ctx: types.ProjectContext): boolean
 	local target = hookPath(ctx)
 	local existing = fsExtra.readFile(target) or ""
@@ -74,25 +74,25 @@ function Hooks.install(ctx: types.ProjectContext): boolean
 	local changed = fsExtra.writeIfChanged(target, updated)
 	makeExecutable(target)
 	if changed then
-		ui.ok(`pre-commit хук обновлён: {target}`)
+		ui.ok(`pre-commit hook updated: {target}`)
 	else
-		ui.info("pre-commit хук уже актуален")
+		ui.info("pre-commit hook is already up to date")
 	end
 	return changed
 end
 
---- Удалить блок sherpa из хука. Возвращает `true`, если что-то изменилось.
+--- Remove the sherpa block from the hook. Returns `true` if anything changed.
 function Hooks.uninstall(ctx: types.ProjectContext): boolean
 	local target = hookPath(ctx)
 	local existing = fsExtra.readFile(target)
 	if existing == nil then
-		ui.info("pre-commit хук отсутствует")
+		ui.info("pre-commit hook is missing")
 		return false
 	end
 
 	local startPosition, endPosition = findBlock(existing)
 	if startPosition == nil or endPosition == nil then
-		ui.info("блок sherpa в хуке не найден")
+		ui.info("sherpa block not found in the hook")
 		return false
 	end
 
@@ -102,12 +102,12 @@ function Hooks.uninstall(ctx: types.ProjectContext): boolean
 
 	if meaningful == "" then
 		fsExtra.remove(target)
-		ui.ok(`pre-commit хук удалён: {target}`)
+		ui.ok(`pre-commit hook removed: {target}`)
 		return true
 	end
 
 	fsExtra.writeFile(target, updated)
-	ui.ok(`блок sherpa удалён, остальной хук сохранён: {target}`)
+	ui.ok(`sherpa block removed, rest of the hook preserved: {target}`)
 	return true
 end
 

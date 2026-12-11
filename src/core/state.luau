@@ -1,5 +1,5 @@
 --!strict
--- Состояние проекта: `.sherpa/state.json` и хэш `sherpa.toml`.
+-- Project state: `.sherpa/state.json` and the `sherpa.toml` hash.
 
 local crypto = require("@lute/crypto")
 local fs = require("@std/fs")
@@ -15,7 +15,7 @@ local State = {}
 
 local PACKAGE_DIRS: { string } = { "roblox_packages", "roblox_server_packages", "luau_packages" }
 
---- Буфер → hex-строка.
+--- Buffer → hex string.
 local function toHex(value: buffer): string
 	local parts: { string } = {}
 	for index = 0, buffer.len(value) - 1 do
@@ -24,12 +24,12 @@ local function toHex(value: buffer): string
 	return table.concat(parts)
 end
 
---- SHA-256 в hex.
+--- SHA-256 in hex.
 function State.hash(text: string): string
 	return toHex(crypto.digest(crypto.hash.sha256, text))
 end
 
---- Прочитать состояние, если оно есть и валидно.
+--- Read the state if it exists and is valid.
 function State.read(ctx: types.ProjectContext): types.StateData?
 	local raw = fsExtra.readFile(ctx.statePath)
 	if raw == nil then
@@ -53,13 +53,13 @@ function State.read(ctx: types.ProjectContext): types.StateData?
 	}
 end
 
---- Записать состояние.
+--- Write the state.
 function State.write(ctx: types.ProjectContext, data: types.StateData)
 	fsExtra.ensureDir(ctx.sherpaDir)
 	fsExtra.writeFile(ctx.statePath, jsonx.encodePretty(data :: any) .. "\n")
 end
 
---- Хэш текущего состояния проекта: текст конфига + наличие директорий пакетов.
+--- Current project state hash: config text plus package directory presence.
 function State.currentHash(ctx: types.ProjectContext): string
 	local configText = fsExtra.readFile(ctx.configPath) or ""
 	local parts: { string } = { configText }
@@ -72,7 +72,7 @@ function State.currentHash(ctx: types.ProjectContext): string
 	return State.hash(table.concat(parts, "\n"))
 end
 
---- Нужна ли синхронизация (нет состояния, другой хэш или нет `.sherpa`).
+--- Whether sync is needed (no state, a different hash, or no `.sherpa`).
 function State.needsSync(ctx: types.ProjectContext): boolean
 	if not fsExtra.isDir(ctx.sherpaDir) then
 		return true
@@ -86,7 +86,7 @@ function State.needsSync(ctx: types.ProjectContext): boolean
 	return stored.configHash ~= State.currentHash(ctx)
 end
 
---- Гарантировать актуальность конфигов: при необходимости вызвать `syncFn` и обновить состояние.
+--- Ensure the configs are up to date: call `syncFn` if needed and update the state.
 function State.ensureSynced(ctx: types.ProjectContext, syncFn: (types.ProjectContext) -> ()): boolean
 	if not State.needsSync(ctx) then
 		return false
@@ -102,7 +102,7 @@ function State.ensureSynced(ctx: types.ProjectContext, syncFn: (types.ProjectCon
 	return true
 end
 
---- Обновить состояние после `sync`.
+--- Update the state after `sync`.
 function State.markSynced(ctx: types.ProjectContext)
 	State.write(ctx, {
 		configHash = State.currentHash(ctx),
@@ -111,7 +111,7 @@ function State.markSynced(ctx: types.ProjectContext)
 	})
 end
 
---- Пути, которые `sync` создаёт: пригодится `doctor` и тестам.
+--- Paths that `sync` creates: useful for `doctor` and tests.
 function State.packageDirs(ctx: types.ProjectContext): { string }
 	local found: { string } = {}
 	for _, directory in PACKAGE_DIRS do

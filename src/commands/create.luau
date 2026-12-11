@@ -1,5 +1,5 @@
 --!strict
--- `sherpa init`: интерактивный мастер создания проекта.
+-- `sherpa init`: interactive project creation wizard.
 
 local path = require("@std/path")
 local process = require("@lute/process")
@@ -30,9 +30,9 @@ export type Options = {
 }
 
 local RUNTIME_LABELS: { string } = {
-	"roblox — игра/плагин/пакет",
-	"lune — CLI/скрипты на Lune",
-	"lute — утилиты на Lute",
+	"roblox — game/plugin/package",
+	"lune — CLI/scripts on Lune",
+	"lute — utilities on Lute",
 }
 
 local RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
@@ -138,9 +138,7 @@ end
 
 local function initGit(ctx: types.ProjectContext)
 	if not git.available() then
-		ui.warn(
-			"git не найден в PATH — инициализация репозитория пропущена"
-		)
+		ui.warn("git not found in PATH — repository initialization skipped")
 		return
 	end
 
@@ -149,7 +147,7 @@ local function initGit(ctx: types.ProjectContext)
 	end
 
 	if not git.identityConfigured(ctx.root) then
-		ui.warn("git identity не настроена; пропускаю первый коммит.")
+		ui.warn("git identity is not set; skipping the first commit")
 		return
 	end
 
@@ -181,7 +179,7 @@ local function targetFrom(runtime: types.Runtime, value: string?): types.Target?
 	return nil
 end
 
---- Запустить мастер.
+--- Run the wizard.
 function Init.run(options: Options?)
 	local opts: Options = options or {}
 	local directory = if options and options.directory then options.directory else process.cwd()
@@ -191,20 +189,20 @@ function Init.run(options: Options?)
 
 	local configPath = path.format(path.join(root, context.configFileName))
 	if fsExtra.isFile(configPath) and not opts.force and not opts.yes then
-		if not ui.confirm("sherpa.toml уже существует. Перезаписать?", false) then
-			ui.info("отменено")
+		if not ui.confirm("sherpa.toml already exists. Overwrite?", false) then
+			ui.info("cancelled")
 			return
 		end
 	end
 
-	ui.header("Создание проекта sherpa")
+	ui.header("Creating a sherpa project")
 
 	local name = opts.name
 	if name == nil or name == "" then
 		if opts.yes then
 			name = defaultName(root)
 		else
-			local answer = ui.question(`Имя проекта [{defaultName(root)}]: `)
+			local answer = ui.question(`Project name [{defaultName(root)}]: `)
 			name = if answer == "" then defaultName(root) else answer
 		end
 	end
@@ -212,13 +210,13 @@ function Init.run(options: Options?)
 	local runtime = runtimeFrom(opts.runtime)
 	if runtime == nil then
 		if opts.runtime ~= nil then
-			errors.usage(`init: неизвестный runtime "{opts.runtime}"`)
+			errors.usage(`init: unknown runtime "{opts.runtime}"`)
 		end
 
 		if opts.yes then
 			runtime = "roblox"
 		else
-			runtime = RUNTIMES[ui.select("Рантайм", RUNTIME_LABELS, 1)]
+			runtime = RUNTIMES[ui.select("Runtime", RUNTIME_LABELS, 1)]
 		end
 	end
 	local selectedRuntime = runtime :: types.Runtime
@@ -226,13 +224,13 @@ function Init.run(options: Options?)
 	local target = targetFrom(selectedRuntime, opts.target)
 	if target == nil then
 		if opts.target ~= nil then
-			errors.usage(`init: таргет "{opts.target}" недоступен для runtime "{selectedRuntime}"`)
+			errors.usage(`init: target "{opts.target}" is not available for runtime "{selectedRuntime}"`)
 		end
 
 		if opts.yes then
 			target = targetsFor(selectedRuntime)[1]
 		else
-			target = targetsFor(selectedRuntime)[ui.select("Таргет", targetLabels(selectedRuntime), 1)]
+			target = targetsFor(selectedRuntime)[ui.select("Target", targetLabels(selectedRuntime), 1)]
 		end
 	end
 	local selectedTarget = target :: types.Target
@@ -243,8 +241,7 @@ function Init.run(options: Options?)
 		if opts.yes then
 			editorType = if suggestsVscode then "vscode" else "none"
 		else
-			editorType = if ui.select("Редактор", { "vscode", "none" }, if suggestsVscode then 1 else 2)
-					== 1
+			editorType = if ui.select("Editor", { "vscode", "none" }, if suggestsVscode then 1 else 2) == 1
 				then "vscode"
 				else "none"
 		end
@@ -266,14 +263,14 @@ function Init.run(options: Options?)
 		table.insert(written, "rokit.toml")
 	end
 
-	ui.ok(`созданы файлы: {table.concat(written, ", ")}`)
+	ui.ok(`created files: {table.concat(written, ", ")}`)
 
 	sync.run(ctx, { silent = false })
 
 	initGit(ctx)
 
 	ui.newline()
-	ui.ok(`проект "{name}" готов (runtime: {selectedRuntime}, target: {selectedTarget})`)
+	ui.ok(`project "{name}" is ready (runtime: {selectedRuntime}, target: {selectedTarget})`)
 end
 
 return table.freeze(Init)

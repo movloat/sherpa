@@ -9,7 +9,7 @@ local ui = require("@utils/ui")
 
 local Build = {}
 
---- Разовая сборка проекта.
+--- Build the project once.
 function Build.run(ctx: types.ProjectContext, profile: types.BuildProfile)
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
@@ -19,9 +19,9 @@ function Build.run(ctx: types.ProjectContext, profile: types.BuildProfile)
 	local rendered = string.format("%.0fms", result.durationMs)
 
 	if result.output then
-		ui.ok(`собрано: {result.output} ({rendered})`)
+		ui.ok(`built: {result.output} ({rendered})`)
 	else
-		ui.ok(`сборка {profile} готова: .sherpa/dist ({rendered})`)
+		ui.ok(`{profile} build is ready: .sherpa/dist ({rendered})`)
 	end
 end
 

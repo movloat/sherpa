@@ -1,7 +1,8 @@
 # Technical specification: prototype of the `sherpa` CLI (v0.1) on Lute
 
-> Status: implemented. Deviations found during implementation are listed in
-> [DECISIONS.md](DECISIONS.md) under “v0.1 implementation”; the readiness plan is in [PLAN.md](PLAN.md).
+> Status: implemented in v0.1. This document describes the behaviour the release targets; where the
+> engine forced a different approach, the code and [RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md)
+> record the outcome.
 
 ## 1. Goal
 
@@ -463,6 +464,15 @@ Changes nothing on disk. Checks and prints statuses (`[OK]`, `[WARN]`, `[FAIL]`)
    replace the existing marker block or append one. On Unix run `chmod +x <hookPath>`.
 5. `uninstall`: remove the block between the markers (and the file itself if nothing remains besides
    `#!/bin/sh` and blank lines).
+
+### 8.11 `sherpa help [command]`
+
+1. Without a command, print the banner (name and version), the usage line, the command list and the
+   flag list, then exit 0.
+2. With a command, print `sherpa <usage>` and the command description from the same table, then exit 0.
+3. An unknown command prints an error and exits 2. Help runs before the command dispatcher, so the
+   error is printed directly instead of being raised as a typed usage error.
+4. `--help` is an alias for the same output, including `sherpa build --help`.
 
 ---
 

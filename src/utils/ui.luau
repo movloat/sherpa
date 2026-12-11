@@ -1,5 +1,5 @@
 --!strict
--- Стилизованный вывод, промпты и отчёты для CLI.
+-- Styled output, prompts and reports for the CLI.
 
 local richterm = require("@batteries/richterm")
 local io = require("@lute/io")
@@ -12,17 +12,17 @@ local function paint(text: string, style: (string, boolean?) -> string): string
 	return style(text, not colorEnabled)
 end
 
---- Включить/выключить ANSI-цвета (флаг `--no-color`, переменная `NO_COLOR`).
+--- Enable or disable ANSI colors (the `--no-color` flag, the `NO_COLOR` variable).
 function Ui.setColor(enabled: boolean)
 	colorEnabled = enabled
 end
 
---- Включены ли цвета.
+--- Whether colors are enabled.
 function Ui.colorEnabled(): boolean
 	return colorEnabled
 end
 
---- Строка `[sherpa]` в стиле бренда.
+--- The `[sherpa]` brand label.
 function Ui.label(): string
 	return paint("[sherpa]", richterm.cyan) .. " "
 end
@@ -60,14 +60,14 @@ function Ui.newline()
 	print("")
 end
 
---- Задать вопрос и прочитать строку. Пустая строка — валидный ответ.
+--- Ask a question and read a line. An empty string is a valid answer.
 function Ui.question(prompt: string): string
 	io.write(prompt)
 	local answer = io.read()
 	return (string.gsub(answer, "\r", ""))
 end
 
---- Подтверждение да/нет.
+--- Yes/no confirmation.
 function Ui.confirm(prompt: string, defaultYes: boolean): boolean
 	local hint = if defaultYes then "[Y/n]" else "[y/N]"
 	local answer = string.lower(Ui.question(`{prompt} {hint}: `))
@@ -75,34 +75,34 @@ function Ui.confirm(prompt: string, defaultYes: boolean): boolean
 	if answer == "" then
 		return defaultYes
 	end
-	if answer == "y" or answer == "yes" or answer == "д" or answer == "да" then
+	if answer == "y" or answer == "yes" then
 		return true
 	end
-	if answer == "n" or answer == "no" or answer == "н" or answer == "нет" then
+	if answer == "n" or answer == "no" then
 		return false
 	end
 
-	Ui.warn(`Не понял ответ "{answer}", считаю {if defaultYes then "да" else "нет"}`)
+	Ui.warn(`did not understand "{answer}", assuming {if defaultYes then "yes" else "no"}`)
 	return defaultYes
 end
 
---- Нумерованный выбор без стрелок: `1..n`, Enter — вариант по умолчанию.
+--- Numbered choice without arrows: `1..n`, Enter keeps the default option.
 function Ui.select(prompt: string, options: { string }, defaultIndex: number): number
 	Ui.header(prompt)
 
 	for index, option in options do
-		local marker = if index == defaultIndex then paint("  (по умолчанию)", richterm.dim) else ""
+		local marker = if index == defaultIndex then paint("  (default)", richterm.dim) else ""
 		print(`  {index}) {option}{marker}`)
 	end
 
-	local answer = Ui.question(`Выбор [{defaultIndex}]: `)
+	local answer = Ui.question(`choice [{defaultIndex}]: `)
 	if answer == "" then
 		return defaultIndex
 	end
 
 	local parsed = tonumber(answer)
 	if parsed == nil or parsed < 1 or parsed > #options then
-		Ui.warn(`Некорректный выбор "{answer}", беру {defaultIndex}`)
+		Ui.warn(`invalid choice "{answer}", using {defaultIndex}`)
 		return defaultIndex
 	end
 
@@ -137,7 +137,7 @@ local statusTag = {
 	skip = "[SKIP]",
 }
 
---- Напечатать сводную таблицу статусов.
+--- Print a summary table of statuses.
 function Ui.report(rows: { ReportRow })
 	for _, row in rows do
 		local tag = statusTag[row.status]
@@ -149,7 +149,7 @@ function Ui.report(rows: { ReportRow })
 	end
 end
 
---- Напечатать длительность шага.
+--- Print the duration of a step.
 function Ui.ms(message: string, startedAt: number): string
 	local elapsed = (os.clock() - startedAt) * 1000
 	local rendered = string.format("%.0fms", elapsed)

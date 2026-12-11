@@ -7,31 +7,31 @@ local function asTable(value: any): { [string]: any }
 end
 
 test.suite("jsonc.parse", function(suite)
-	suite:case("вырезает однострочные комментарии", function(assert)
+	suite:case("strips single-line comments", function(assert)
 		local parsed = asTable(jsonc.parse([[{
-  // комментарий
+  // comment
   "a": 1
 }]]))
 		assert.eq(parsed.a, 1)
 	end)
 
-	suite:case("вырезает блочные комментарии", function(assert)
+	suite:case("strips block comments", function(assert)
 		local parsed = asTable(jsonc.parse([[{
-  /* многострочный
-     комментарий */
+  /* multiline
+     comment */
   "a": true
 }]]))
 		assert.eq(parsed.a, true)
 	end)
 
-	suite:case("не трогает // и /* */ внутри строк", function(assert)
+	suite:case("leaves // and /* */ inside strings alone", function(assert)
 		local parsed = asTable(jsonc.parse([[{
   "url": "http://example.com/a/*b*/"
 }]]))
 		assert.eq(parsed.url, "http://example.com/a/*b*/")
 	end)
 
-	suite:case("удаляет висячие запятые", function(assert)
+	suite:case("removes trailing commas", function(assert)
 		local parsed = asTable(jsonc.parse([[{
   "a": [1, 2, 3,],
   "b": {"c": 1,},
@@ -40,35 +40,32 @@ test.suite("jsonc.parse", function(suite)
 		assert.eq(asTable(parsed.b).c, 1)
 	end)
 
-	suite:case("возвращает nil на пустом вводе", function(assert)
+	suite:case("returns nil for empty input", function(assert)
 		assert.eq(jsonc.parse("   \n  "), nil)
 	end)
 end)
 
 test.suite("jsonc.patchTopLevel", function(suite)
-	suite:case(
-		"обновляет существующий ключ, сохраняя комментарии",
-		function(assert)
-			local source = [[{
-  // важный комментарий
+	suite:case("updates an existing key and keeps comments", function(assert)
+		local source = [[{
+  // important comment
   "luau-lsp.sourcemap.enabled": false,
   "editor.tabSize": 2
 }]]
 
-			local patched = jsonc.patchTopLevel(source, {
-				["luau-lsp.sourcemap.enabled"] = true,
-			})
+		local patched = jsonc.patchTopLevel(source, {
+			["luau-lsp.sourcemap.enabled"] = true,
+		})
 
-			assert.strContains(patched, "// важный комментарий")
-			assert.strContains(patched, '"luau-lsp.sourcemap.enabled": true')
-			assert.strContains(patched, '"editor.tabSize": 2')
+		assert.strContains(patched, "// important comment")
+		assert.strContains(patched, '"luau-lsp.sourcemap.enabled": true')
+		assert.strContains(patched, '"editor.tabSize": 2')
 
-			local parsed = asTable(jsonc.parse(patched))
-			assert.eq(parsed["luau-lsp.sourcemap.enabled"], true)
-		end
-	)
+		local parsed = asTable(jsonc.parse(patched))
+		assert.eq(parsed["luau-lsp.sourcemap.enabled"], true)
+	end)
 
-	suite:case("добавляет новый ключ в конец объекта", function(assert)
+	suite:case("adds a new key to the end of the object", function(assert)
 		local source = [[{
   "a": 1
 }]]
@@ -79,26 +76,23 @@ test.suite("jsonc.patchTopLevel", function(suite)
 		assert.eq(asTable(parsed.b).nested, "x")
 	end)
 
-	suite:case("создаёт объект из пустого файла", function(assert)
+	suite:case("creates an object from an empty file", function(assert)
 		local patched = jsonc.patchTopLevel("", { enabled = true })
 		local parsed = asTable(jsonc.parse(patched))
 		assert.eq(parsed.enabled, true)
 	end)
 
-	suite:case(
-		"не ломает JSON при вставке после блочного комментария",
-		function(assert)
-			local source = [[{
-  /* блок */
+	suite:case("does not break JSON when inserting after a block comment", function(assert)
+		local source = [[{
+  /* block */
   "a": [1, 2]
 }]]
 
-			local patched = jsonc.patchTopLevel(source, { b = false })
-			local parsed = asTable(jsonc.parse(patched))
-			assert.eq(parsed.b, false)
-			assert.eq(parsed.a[2], 2)
-		end
-	)
+		local patched = jsonc.patchTopLevel(source, { b = false })
+		local parsed = asTable(jsonc.parse(patched))
+		assert.eq(parsed.b, false)
+		assert.eq(parsed.a[2], 2)
+	end)
 end)
 
 return true

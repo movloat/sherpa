@@ -1,5 +1,5 @@
 --!strict
--- `sherpa doctor`: диагностика окружения и конфигов. Ничего не меняет на диске.
+-- `sherpa doctor`: environment and config diagnostics. Changes nothing on disk.
 
 local path = require("@std/path")
 local process = require("@lute/process")
@@ -41,7 +41,7 @@ local function checkBinary(rows: { ReportRow }, name: string, required: boolean)
 			rows,
 			name,
 			"warn",
-			`не отвечает на --version: {failure or "?"} (нужен rokit.toml в проекте?)`
+			`does not respond to --version: {failure or "?"} (is rokit.toml required in the project?)`
 		)
 		return
 	end
@@ -49,7 +49,7 @@ local function checkBinary(rows: { ReportRow }, name: string, required: boolean)
 	addRow(rows, name, "pass", version)
 end
 
---- Каталоги локальных плагинов Studio (`.rbxm`/`.rbxmx` вручную).
+--- Local Studio plugin directories (`.rbxm`/`.rbxmx` installed manually).
 local function localPluginDirs(): { string }
 	local home = process.homedir()
 	local dirs: { string } = {}
@@ -82,7 +82,7 @@ local function findLocalRojoPlugin(dirs: { string }): string?
 	return nil
 end
 
---- Ассет Rojo в Creator Store: плагины оттуда лежат в
+--- Rojo asset in the Creator Store: plugins from there live in
 --- `%LOCALAPPDATA%\Roblox\<userId>\InstalledPlugins\<assetId>\<version>\Plugin.rbxm`.
 local ROJO_ASSET_ID = "13916111004"
 
@@ -127,11 +127,11 @@ local function checkRojoPlugin(rows: { ReportRow })
 		rows,
 		"Rojo plugin",
 		"warn",
-		"не найден; установите Rojo в Studio (Creator Store → Plugins) или как локальный .rbxm"
+		"not found; install Rojo in Studio (Creator Store → Plugins) or as a local .rbxm"
 	)
 end
 
---- Прогнать проверки. Возвращает код возврата (1 при наличии `fail`).
+--- Run the checks. Returns the exit code (1 if any `fail`).
 function Doctor.run(ctx: types.ProjectContext): number
 	local rows: { ReportRow } = {}
 	local isRoblox = ctx.config.project.runtime == "roblox"
@@ -146,38 +146,38 @@ function Doctor.run(ctx: types.ProjectContext): number
 		checkBinary(rows, "rojo", true)
 		checkRojoPlugin(rows)
 	else
-		addRow(rows, "rojo", "skip", `не нужен для {ctx.config.project.runtime}`)
+		addRow(rows, "rojo", "skip", `not needed for {ctx.config.project.runtime}`)
 	end
 
 	local testConfig = ctx.config.test
 	if testConfig then
 		checkBinary(rows, if testConfig.runner == "rocale" then "rocale-cli" else testConfig.runner, true)
 	else
-		addRow(rows, "test runner", "skip", "секция [test] не настроена")
+		addRow(rows, "test runner", "skip", "[test] section is not configured")
 	end
 
 	if fsExtra.isFile(context.pathOf(ctx, ".luaurc")) then
 		addRow(rows, ".luaurc", "pass", nil)
 	else
-		addRow(rows, ".luaurc", "fail", "запустите 'sherpa sync'")
+		addRow(rows, ".luaurc", "fail", "run 'sherpa sync'")
 	end
 
 	if isRoblox then
 		if fsExtra.isFile(ctx.globalTypesPath) then
 			addRow(rows, ".sherpa/globalTypes.d.luau", "pass", nil)
 		else
-			addRow(rows, ".sherpa/globalTypes.d.luau", "warn", "нет типов Roblox")
+			addRow(rows, ".sherpa/globalTypes.d.luau", "warn", "no Roblox types")
 		end
 	end
 
 	if sync.isInitialized(ctx) then
 		if state.needsSync(ctx) then
-			addRow(rows, "state", "warn", "конфиг изменился, нужен 'sherpa sync'")
+			addRow(rows, "state", "warn", "config changed; run 'sherpa sync'")
 		else
-			addRow(rows, "state", "pass", "хэш актуален")
+			addRow(rows, "state", "pass", "hash is up to date")
 		end
 	else
-		addRow(rows, "state", "warn", ".sherpa/state.json отсутствует")
+		addRow(rows, "state", "warn", ".sherpa/state.json is missing")
 	end
 
 	local editorOk, editorError = editors.validate(ctx)
@@ -195,11 +195,11 @@ function Doctor.run(ctx: types.ProjectContext): number
 	ui.newline()
 
 	if failed > 0 then
-		ui.error(`проблем: {failed}`)
+		ui.error(`problems: {failed}`)
 		return 1
 	end
 
-	ui.ok("окружение в порядке")
+	ui.ok("environment looks good")
 	return 0
 end
 

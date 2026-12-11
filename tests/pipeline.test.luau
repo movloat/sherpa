@@ -20,7 +20,7 @@ target = "game"
 ]]
 
 test.suite("pipeline", function(suite)
-	suite:case("refreshBuildProject переписывает пути в dist", function(assert)
+	suite:case("refreshBuildProject rewrites paths into dist", function(assert)
 		local ctx = helpers.project("pipeline-refresh", ROBLOX_CONFIG)
 		fsExtra.writeFile(
 			path.format(path.join(ctx.root, "default.project.json")),
@@ -50,19 +50,19 @@ test.suite("pipeline", function(suite)
 end)
 
 test.suite("test command", function(suite)
-	suite:case("lute: запускает entrypoint как скрипт", function(assert)
+	suite:case("lute: runs the entrypoint as a script", function(assert)
 		local argv = testCommand.command({ runner = "lute", entrypoint = "tests/run.luau" }, "tests/run.luau", {
 			"--watch",
 		})
 		assert.eq(table.concat(argv, " "), "lute tests/run.luau --watch")
 	end)
 
-	suite:case("lune: добавляет run", function(assert)
+	suite:case("lune: adds run", function(assert)
 		local argv = testCommand.command({ runner = "lune", entrypoint = "tests/init.luau" }, "tests/init.luau", {})
 		assert.eq(table.concat(argv, " "), "lune run tests/init.luau")
 	end)
 
-	suite:case("rocale: использует rocale-cli", function(assert)
+	suite:case("rocale: uses rocale-cli", function(assert)
 		local argv = testCommand.command({ runner = "rocale", entrypoint = "tests/init.luau" }, "tests/init.luau", {})
 		assert.eq(table.concat(argv, " "), "rocale-cli tests/init.luau")
 	end)

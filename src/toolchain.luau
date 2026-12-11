@@ -1,5 +1,5 @@
 --!strict
--- Версии инструментов, которые sherpa ожидает в проекте (rokit-пины).
+-- Tool versions that sherpa expects in the project (rokit pins).
 
 local Toolchain = {}
 

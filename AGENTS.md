@@ -29,7 +29,4 @@ lute compile src/main.luau --output build/sherpa
 
 * [docs/CONCEPT.md](docs/CONCEPT.md) — concept and roadmap
 * [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — v0.1 specification
-* [docs/PLAN.md](docs/PLAN.md) — readiness plan and engine deviations
-* [docs/DECISIONS.md](docs/DECISIONS.md) — decisions and deviations from the spec
 * [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) — release gate
-* [docs/acceptance/README.md](docs/acceptance/README.md) — Roblox Studio acceptance

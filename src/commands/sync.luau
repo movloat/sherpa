@@ -1,5 +1,5 @@
 --!strict
--- `sherpa sync`: генерация конфигов, типов и настроек редактора.
+-- `sherpa sync`: generate configs, types, and editor settings.
 
 local net = require("@std/net")
 local path = require("@std/path")
@@ -64,13 +64,11 @@ local function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
 		table.insert(summary.changed, ".sherpa/globalTypes.d.luau")
 	else
 		table.insert(summary.skipped, ".sherpa/globalTypes.d.luau")
-		ui.warn(
-			"не удалось скачать globalTypes.d.luau — типы Roblox в IDE будут неполными"
-		)
+		ui.warn("could not download globalTypes.d.luau — Roblox types in the IDE will be incomplete")
 	end
 end
 
---- Сгенерировать все конфиги и обновить состояние.
+--- Generate all configs and update state.
 function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 	local opts: Options = options or {}
 	local summary: Summary = { changed = {}, unchanged = {}, skipped = {} }
@@ -123,16 +121,16 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 	if not opts.silent then
 		if #summary.changed == 0 then
-			ui.info("конфиги актуальны, файлы не изменялись")
+			ui.info("configs are up to date, no files changed")
 		else
-			ui.ok(`обновлено: {table.concat(summary.changed, ", ")}`)
+			ui.ok(`updated: {table.concat(summary.changed, ", ")}`)
 		end
 	end
 
 	return summary
 end
 
---- Инициализирован ли проект (`sync` хотя бы раз отработал).
+--- Whether the project is initialized (`sync` has run at least once).
 function Sync.isInitialized(ctx: types.ProjectContext): boolean
 	return fsExtra.isDir(ctx.sherpaDir) and fsExtra.isFile(path.format(path.join(ctx.sherpaDir, "state.json")))
 end

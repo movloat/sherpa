@@ -1,5 +1,5 @@
 --!strict
--- Тонкая обёртка над git: init, identity, commit, hooks.
+-- Thin wrapper over Git: init, identity, commit, hooks.
 
 local path = require("@std/path")
 
@@ -11,23 +11,23 @@ local function trim(value: string): string
 	return string.match(value, "^%s*(.-)%s*$") or ""
 end
 
---- git доступен в PATH.
+--- Git is available in PATH.
 function Git.available(): boolean
 	return runner.which("git") ~= nil
 end
 
---- Является ли директория git-репозиторием.
+--- Whether the directory is a Git repository.
 function Git.isRepo(root: string): boolean
 	local result = runner.run({ "git", "rev-parse", "--is-inside-work-tree" }, { cwd = root })
 	return result.ok and trim(result.stdout) == "true"
 end
 
---- `git init` в директории проекта.
+--- `git init` in the project directory.
 function Git.init(root: string)
 	runner.mustRun({ "git", "init" }, { cwd = root }, "git init")
 end
 
---- Настроены ли `user.name` и `user.email`.
+--- Whether `user.name` and `user.email` are configured.
 function Git.identityConfigured(root: string): boolean
 	local name = runner.run({ "git", "config", "user.name" }, { cwd = root })
 	local email = runner.run({ "git", "config", "user.email" }, { cwd = root })
@@ -49,7 +49,7 @@ function Git.commit(root: string, message: string)
 	runner.mustRun({ "git", "commit", "-m", message, "--no-gpg-sign" }, { cwd = root }, "git commit")
 end
 
---- Директория хуков (абсолютный путь) или `nil`, если это не репозиторий.
+--- Hooks directory (absolute path) or `nil` if this is not a repository.
 function Git.hooksDir(root: string): string?
 	local result = runner.run({ "git", "rev-parse", "--git-path", "hooks" }, { cwd = root })
 	if not result.ok then

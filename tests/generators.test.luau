@@ -27,7 +27,7 @@ server = "src/server"
 ]]
 
 test.suite("generator.luaurc", function(suite)
-	suite:case("нормализует алиасы и включает strict", function(assert)
+	suite:case("normalizes aliases and enables strict", function(assert)
 		local ctx = helpers.project("luaurc", ROBLOX_CONFIG)
 		fsExtra.ensureDir(path.format(path.join(ctx.root, "roblox_packages")))
 
@@ -42,21 +42,18 @@ test.suite("generator.luaurc", function(suite)
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case(
-		"без пакетных директорий не добавляет лишних алиасов",
-		function(assert)
-			local ctx = helpers.project("luaurc-empty", ROBLOX_CONFIG)
-			local decoded = asTable(jsonx.decode(luaurcGenerator.generate(ctx)))
-			local aliases = asTable(decoded.aliases)
+	suite:case("adds no extra aliases without package directories", function(assert)
+		local ctx = helpers.project("luaurc-empty", ROBLOX_CONFIG)
+		local decoded = asTable(jsonx.decode(luaurcGenerator.generate(ctx)))
+		local aliases = asTable(decoded.aliases)
 
-			assert.eq(aliases.roblox_packages, nil)
-			helpers.cleanup(ctx.root)
-		end
-	)
+		assert.eq(aliases.roblox_packages, nil)
+		helpers.cleanup(ctx.root)
+	end)
 end)
 
 test.suite("generator.stylua", function(suite)
-	suite:case("берёт дефолты из ТЗ", function(assert)
+	suite:case("uses the defaults from the spec", function(assert)
 		local ctx = helpers.project("stylua", ROBLOX_CONFIG)
 		local encoded = styluaGenerator.generate(ctx)
 
@@ -67,7 +64,7 @@ test.suite("generator.stylua", function(suite)
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case("мерджит tools.stylua поверх дефолтов", function(assert)
+	suite:case("merges tools.stylua over the defaults", function(assert)
 		local ctx = helpers.project("stylua-override", ROBLOX_CONFIG .. [[
 
 [tools.stylua]
@@ -84,7 +81,7 @@ indent_type = "Spaces"
 end)
 
 test.suite("generator.darklua", function(suite)
-	suite:case("dev содержит convert_require с sourcemap в корне", function(assert)
+	suite:case("dev contains convert_require with a root sourcemap", function(assert)
 		local ctx = helpers.project("darklua-dev", ROBLOX_CONFIG)
 		local decoded = asTable(jsonx.decode(darkluaGenerator.generateDev(ctx)))
 		local rules = decoded.rules :: { any }
@@ -95,14 +92,14 @@ test.suite("generator.darklua", function(suite)
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case("для lute нет конвертации require", function(assert)
+	suite:case("no require conversion for lute", function(assert)
 		local ctx = helpers.project("darklua-lute", helpers.minimalConfig("lute", nil))
 		local decoded = asTable(jsonx.decode(darkluaGenerator.generateDev(ctx)))
 		assert.eq(#(decoded.rules :: { any }), 0)
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case("prod добавляет define и минификацию", function(assert)
+	suite:case("prod adds defines and minification", function(assert)
 		local ctx = helpers.project("darklua-prod", ROBLOX_CONFIG .. [[
 
 [build.prod]
@@ -123,7 +120,7 @@ define = { DEV = false, MODE = "prod" }
 end)
 
 test.suite("generator.rojo", function(suite)
-	suite:case("game-таргет маппит существующие папки", function(assert)
+	suite:case("game target maps existing folders", function(assert)
 		local ctx = helpers.project("rojo-game", ROBLOX_CONFIG)
 		fsExtra.ensureDir(path.format(path.join(ctx.root, "src", "shared")))
 		fsExtra.ensureDir(path.format(path.join(ctx.root, "src", "server")))
@@ -138,7 +135,7 @@ test.suite("generator.rojo", function(suite)
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case("build.project.json переписывает $path", function(assert)
+	suite:case("build.project.json rewrites $path", function(assert)
 		local ctx = helpers.project("rojo-build", ROBLOX_CONFIG)
 		local source = jsonx.encodePretty({
 			name = "demo",
@@ -163,13 +160,13 @@ test.suite("generator.rojo", function(suite)
 end)
 
 test.suite("generator.gitignore", function(suite)
-	suite:case("создаёт блок sherpa для пустого файла", function(assert)
+	suite:case("creates the sherpa block for an empty file", function(assert)
 		local encoded = gitignoreGenerator.generate(nil)
 		assert.strContains(encoded, "# sherpa")
 		assert.strContains(encoded, ".sherpa/")
 	end)
 
-	suite:case("идемпотентен", function(assert)
+	suite:case("is idempotent", function(assert)
 		local first = gitignoreGenerator.generate("node_modules/\n")
 		local second = gitignoreGenerator.generate(first)
 		assert.eq(second, first)
