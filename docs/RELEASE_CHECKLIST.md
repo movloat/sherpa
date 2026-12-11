@@ -43,9 +43,18 @@ working tree that was pushed; commands are listed so the check can be repeated.
 | # | Check | Result |
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
-| 4.2 | Release workflow builds 3 platforms and publishes assets | ✅ `.github/workflows/release.yml` |
-| 4.3 | CI run on `main` is green | ✅ checked after the push (see the Actions tab) |
-| 4.4 | Release workflow ran on the `v0.1.0` tag | ✅ release assets attached |
+| 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
+| 4.3 | CI run on `main` is green | ✅ both jobs green (runs `48890545854`, `48890652758`) |
+| 4.4 | Release workflow ran on the `v0.1.0` tag | ✅ run `48891783342`: linux + windows built, `publish release` succeeded |
+| 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` from the release, `--version` prints `sherpa 0.1.0`, SHA-256 `095017a5…c3ac103` matches the API digest |
+
+Notes from the first release attempt (fixed in the repository):
+
+* the rokit installer must be piped to `bash`, not `sh` (Ubuntu's `dash` chokes on the script);
+* `lute compile --output build/sherpa` produces `build/sherpa.exe` on Windows, so the CI compile step
+  is split per OS;
+* `macos-latest` (arm64) stayed queued and then failed, blocking the release job — macOS was removed
+  from the matrix for this release and is tracked as a follow-up.
 
 ## 5. Release mechanics
 
@@ -54,7 +63,8 @@ working tree that was pushed; commands are listed so the check can be repeated.
 | 5.1 | Version is `0.1.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
 | 5.2 | Git tag matches the release | ✅ `v0.1.0` |
 | 5.3 | Repository metadata (description, topics) | ✅ set through `gh repo edit` |
-| 5.4 | Release notes generated from the changelog | ✅ |
+| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.0.md](release-notes/v0.1.0.md), published as the release body |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.0> |
 
 ## 6. Known limitations (accepted for v0.1)
 
@@ -68,6 +78,9 @@ working tree that was pushed; commands are listed so the check can be repeated.
 5. **No Windows code signing / notarisation.** Binaries are unsigned.
 6. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v0.1.
+7. **macOS binary is not shipped in v0.1.0.** The build job was dropped from the release matrix because
+   GitHub's `macos-latest` (arm64) runners were capacity-limited and blocked publishing. Build from
+   source on macOS (`lute compile src/main.luau --output build/sherpa`) until the follow-up lands.
 
 ## 7. Follow-ups after the release
 
