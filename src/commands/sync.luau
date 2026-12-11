@@ -1,0 +1,140 @@
+--!strict
+-- `sherpa sync`: генерация конфигов, типов и настроек редактора.
+
+local net = require("@std/net")
+local path = require("@std/path")
+
+local context = require("@core/context")
+local darkluaGenerator = require("@generators/darklua")
+local editors = require("@editors/editors")
+local fsExtra = require("@utils/fs_extra")
+local gitignoreGenerator = require("@generators/gitignore")
+local luaurcGenerator = require("@generators/luaurc")
+local rojoGenerator = require("@generators/rojo")
+local pesdeGenerator = require("@generators/pesde")
+local rokitGenerator = require("@generators/rokit")
+local state = require("@core/state")
+local styluaGenerator = require("@generators/stylua")
+local types = require("@src/types")
+local ui = require("@utils/ui")
+
+local Sync = {}
+
+export type Options = {
+	silent: boolean?,
+	forceRojo: boolean?,
+}
+
+export type Summary = {
+	changed: { string },
+	unchanged: { string },
+	skipped: { string },
+}
+
+local GLOBAL_TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
+
+local function writeTracked(ctx: types.ProjectContext, relative: string, content: string, summary: Summary): boolean
+	local target = context.pathOf(ctx, relative)
+	local changed = fsExtra.writeIfChanged(target, content)
+
+	if changed then
+		table.insert(summary.changed, relative)
+	else
+		table.insert(summary.unchanged, relative)
+	end
+
+	return changed
+end
+
+local function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
+	if ctx.config.project.runtime ~= "roblox" then
+		return
+	end
+
+	if fsExtra.isFile(ctx.globalTypesPath) then
+		return
+	end
+
+	local ok, response = pcall(function()
+		return net.request(GLOBAL_TYPES_URL, { timeout = 10 })
+	end)
+
+	if ok and response.ok and response.body ~= "" then
+		fsExtra.writeFile(ctx.globalTypesPath, response.body)
+		table.insert(summary.changed, ".sherpa/globalTypes.d.luau")
+	else
+		table.insert(summary.skipped, ".sherpa/globalTypes.d.luau")
+		ui.warn(
+			"не удалось скачать globalTypes.d.luau — типы Roblox в IDE будут неполными"
+		)
+	end
+end
+
+--- Сгенерировать все конфиги и обновить состояние.
+function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
+	local opts: Options = options or {}
+	local summary: Summary = { changed = {}, unchanged = {}, skipped = {} }
+
+	fsExtra.ensureDir(ctx.sherpaDir)
+
+	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx), summary)
+	writeTracked(ctx, "stylua.toml", styluaGenerator.generate(ctx), summary)
+	writeTracked(ctx, ".sherpa/darklua.dev.json", darkluaGenerator.generateDev(ctx), summary)
+	writeTracked(ctx, ".sherpa/darklua.prod.json", darkluaGenerator.generateProd(ctx), summary)
+
+	if ctx.config.project.runtime == "roblox" then
+		local defaultProjectPath = context.pathOf(ctx, "default.project.json")
+		local existing = fsExtra.readFile(defaultProjectPath)
+
+		if existing == nil or opts.forceRojo then
+			local generated = rojoGenerator.generateProject(ctx)
+			if fsExtra.writeIfChanged(defaultProjectPath, generated) then
+				table.insert(summary.changed, "default.project.json")
+			else
+				table.insert(summary.unchanged, "default.project.json")
+			end
+			existing = generated
+		else
+			table.insert(summary.unchanged, "default.project.json")
+		end
+
+		local buildProject = rojoGenerator.generateBuildProject(ctx, existing :: string)
+		writeTracked(ctx, ".sherpa/build.project.json", buildProject, summary)
+	end
+
+	local gitignoreText = fsExtra.readFile(context.pathOf(ctx, ".gitignore"))
+	writeTracked(ctx, ".gitignore", gitignoreGenerator.generate(gitignoreText), summary)
+
+	if not fsExtra.isFile(context.pathOf(ctx, "rokit.toml")) then
+		writeTracked(ctx, "rokit.toml", rokitGenerator.generate(), summary)
+	end
+
+	if not fsExtra.isFile(context.pathOf(ctx, "pesde.toml")) then
+		writeTracked(ctx, "pesde.toml", pesdeGenerator.generate(ctx.config), summary)
+	end
+
+	ensureGlobalTypes(ctx, summary)
+
+	if editors.sync(ctx) then
+		table.insert(summary.changed, ".vscode/settings.json")
+	end
+
+	state.markSynced(ctx)
+
+	if not opts.silent then
+		if #summary.changed == 0 then
+			ui.info("конфиги актуальны, файлы не изменялись")
+		else
+			ui.ok(`обновлено: {table.concat(summary.changed, ", ")}`)
+		end
+	end
+
+	return summary
+end
+
+--- Инициализирован ли проект (`sync` хотя бы раз отработал).
+function Sync.isInitialized(ctx: types.ProjectContext): boolean
+	return fsExtra.isDir(ctx.sherpaDir) and fsExtra.isFile(path.format(path.join(ctx.sherpaDir, "state.json")))
+end
+
+return table.freeze(Sync)

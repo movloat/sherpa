@@ -1,0 +1,15 @@
+{
+  "languageMode": "strict",
+  "aliases": {
+    "batteries": "./vendor/batteries",
+    "commands": "./src/commands",
+    "core": "./src/core",
+    "editors": "./src/editors",
+    "generators": "./src/generators",
+    "src": "./src",
+    "templates": "./src/templates",
+    "tests": "./tests",
+    "tools": "./src/tools",
+    "utils": "./src/utils"
+  }
+}

@@ -1,0 +1,79 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install rokit (unix)
+        if: runner.os != 'Windows'
+        run: curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | sh
+
+      - name: Install rokit (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: irm https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | iex
+
+      - name: Add rokit to PATH (unix)
+        if: runner.os != 'Windows'
+        run: echo "$HOME/.rokit/bin" >> "$GITHUB_PATH"
+
+      - name: Add rokit to PATH (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: echo "$env:USERPROFILE\.rokit\bin" >> $env:GITHUB_PATH
+
+      - name: Install toolchain
+        run: rokit install --no-trust-check
+
+      - name: Generate Lute typedefs
+        run: lute setup
+
+      - name: Type check
+        run: lute check src tests
+
+      - name: Lint
+        run: lute lint src tests
+
+      - name: Format check
+        run: stylua --check src tests
+
+      - name: Unit tests
+        run: lute run tests/run.luau
+
+      - name: Prepare build directory (unix)
+        if: runner.os != 'Windows'
+        run: mkdir -p build
+
+      - name: Prepare build directory (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: New-Item -ItemType Directory -Force build | Out-Null
+
+      - name: Compile binary
+        run: lute compile src/main.luau --output build/sherpa
+
+      - name: Smoke test binary (unix)
+        if: runner.os != 'Windows'
+        run: |
+          ./build/sherpa --version
+          ./build/sherpa --help > /dev/null
+
+      - name: Smoke test binary (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          .\build\sherpa.exe --version
+          .\build\sherpa.exe --help | Out-Null

@@ -1,0 +1,53 @@
+--!strict
+-- Вызовы luau-lsp: статический анализ.
+
+local errors = require("@utils/errors")
+local fsExtra = require("@utils/fs_extra")
+local runner = require("@tools/runner")
+local types = require("@src/types")
+
+local LuauLsp = {}
+
+local function binary(): string
+	local found = runner.which("luau-lsp")
+	if found == nil then
+		errors.tool("luau-lsp", "не найден в PATH")
+	end
+	return found :: string
+end
+
+--- Доступен ли luau-lsp.
+function LuauLsp.available(): boolean
+	return runner.which("luau-lsp") ~= nil
+end
+
+--- Собрать аргументы `analyze` под текущий рантайм.
+function LuauLsp.analyzeArgs(ctx: types.ProjectContext, paths: { string }): { string }
+	local argv: { string } = { binary(), "analyze" }
+
+	if ctx.config.project.runtime == "roblox" then
+		table.insert(argv, "--platform=roblox")
+		table.insert(argv, "--sourcemap=sourcemap.json")
+		if fsExtra.isFile(ctx.globalTypesPath) then
+			table.insert(argv, "--definitions=@roblox=.sherpa/globalTypes.d.luau")
+		end
+	else
+		table.insert(argv, "--platform=standard")
+	end
+
+	table.insert(argv, "--ignore=**/*_packages/**")
+	table.insert(argv, "--ignore=**/.lute/**")
+
+	for _, item in paths do
+		table.insert(argv, item)
+	end
+
+	return argv
+end
+
+--- Прогнать анализ. Возвращает результат процесса.
+function LuauLsp.analyze(ctx: types.ProjectContext, paths: { string }): types.RunResult
+	return runner.run(LuauLsp.analyzeArgs(ctx, paths), { cwd = ctx.root })
+end
+
+return table.freeze(LuauLsp)
