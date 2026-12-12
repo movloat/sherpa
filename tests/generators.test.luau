@@ -165,6 +165,8 @@ test.suite("generator.gitignore", function(suite)
 		local encoded = gitignoreGenerator.generate(nil)
 		assert.strContains(encoded, "# sherpa")
 		assert.strContains(encoded, ".sherpa/")
+		assert.strContains(encoded, "roblox_packages/")
+		assert.strContains(encoded, "sourcemap.json")
 	end)
 
 	suite:case("is idempotent", function(assert)

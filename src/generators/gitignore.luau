@@ -9,6 +9,10 @@ Gitignore.entries = {
 	"build/",
 	"*.rbxl.lock",
 	"*.rbxlx.lock",
+	"sourcemap.json",
+	"roblox_packages/",
+	"luau_packages/",
+	"lune_packages/",
 }
 
 Gitignore.header = "# sherpa"

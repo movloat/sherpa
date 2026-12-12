@@ -14,6 +14,9 @@
   errors, and the comments written into generated files. Templates now greet with `Hello, <name>!`.
 * CLI output is ASCII-only (`+`, `x`, `-`, `->` instead of `✔`, `✖`, `—`, `→`), so it renders the
   same on every console; ANSI colors are unaffected.
+* The generated `.gitignore` block also ignores `sourcemap.json` and the pesde install directories
+  (`roblox_packages/`, `luau_packages/`, `lune_packages/`), so `sherpa install` does not leave
+  vendored packages staged for commit.
 * `ui.confirm` accepts `y/yes/n/no` only.
 * `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/acceptance/` were removed; the specification and the
   release checklist are the surviving documents.
