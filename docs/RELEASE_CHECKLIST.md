@@ -47,7 +47,7 @@ pushed, and re-run after the English CLI pass; commands are listed so the check 
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
 | 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
-| 4.3 | CI run on `main` is green | ✅ both jobs green — `48890545854` / `48890652758` for `v0.1.0`, `48900282526` for the English CLI commit `c10b5d5`, `48902891957` for the Windows fix `2e0d81f` |
+| 4.3 | CI run on `main` is green | ✅ both jobs green — `48890545854` / `48890652758` for `v0.1.0`, `48900282526` for the English CLI commit `c10b5d5`, `48902891957` for the Windows fix `2e0d81f`, `48905938451` for the pesde name fix `4d8d434` |
 | 4.4 | Release workflow ran on the `v0.1.0` tag | ✅ run `48891783342`: linux + windows built, `publish release` succeeded |
 | 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` from the release, `--version` prints `sherpa 0.1.0`, SHA-256 `095017a5…c3ac103` matches the API digest |
 
