@@ -35,7 +35,7 @@ the check can be repeated.
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
 | 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 143/143 |
-| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.55 MB |
+| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.56 MB |
 | 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
 | 3.8 | Generated project text is English | scaffolded `src/shared/greeting.luau`, `rokit.toml`, `pesde.toml` read back | ✅ `Hello, {name}!` and English comments |
@@ -63,9 +63,9 @@ the check can be repeated.
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
 | 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
-| 4.3 | CI run on `main` is green | ✅ both jobs green on `48973027136` (`235e254`). The first run of the release commit (`48972916514`) failed on the Ubuntu and Windows runners only in the two new `runtime argv` tests, which resolved `lune` eagerly and `lune` is not installed in CI; `235e254` made the argv builders pure |
-| 4.4 | Release workflow ran on the `v0.1.2` tag | ✅ run `48973104510`: linux + windows built, `publish release` succeeded |
-| 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` (8 547 686 B), SHA-256 `5759ff94…6ed9a8` matches the API digest, `--version` prints `sherpa 0.1.2`, and the released binary ran `init --preset=lute-app` + `check` green in an empty directory |
+| 4.3 | CI run on `main` is green | ✅ both jobs green on `48990936682` (`1c49174`). The first run of the release commit (`48990827785`) failed only on Ubuntu: the new plugin-candidate test asserted the Windows filename list unconditionally; `1c49174` gave `External.candidates` an `isWindows` parameter, like `Runner.shellArgv` |
+| 4.4 | Release workflow ran on the `v0.1.3` tag | ✅ run `48990988407`: linux + windows built, `publish release` succeeded |
+| 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` (8 557 841 B), SHA-256 `9a294368…030e72` matches the API digest, `--version` prints `sherpa 0.1.3`, and the released binary ran `init --preset=lute-app`, `task hello`, `build --profile=demo` (produced `build/demo.exe`) and an `.sherpa/bin/sherpa-hi` plugin in an empty directory |
 
 Notes from the first release attempt (fixed in the repository):
 
