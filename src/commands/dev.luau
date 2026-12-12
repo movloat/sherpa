@@ -66,12 +66,12 @@ function Dev.run(ctx: types.ProjectContext)
 
 		local ok, err = pcall(function()
 			if batch.renamed then
-				pipeline.refreshBuildProject(ctx)
+				pipeline.refreshDevProject(ctx)
 				if isRoblox then
 					rojo.sourcemap(ctx)
 				end
 			end
-			darklua.process(ctx, "dev")
+			darklua.process(ctx, "dev", pipeline.devDist)
 		end)
 
 		if ok then

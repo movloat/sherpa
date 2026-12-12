@@ -166,7 +166,8 @@ Validation rules in `core/config.luau`:
   `sherpa.toml`. If not found, returns a structured error
   `"sherpa.toml not found. Run 'sherpa init' to create a project."`.
 * Holds computed absolute paths: `root`, `sherpaDir` (`<root>/.sherpa`), `distDir`
-  (`<root>/.sherpa/dist`), `sourcemapPath` (`<root>/.sherpa/sourcemap.json`), `configPath`,
+  (`<root>/.sherpa/dist`), `distDevDir` (`<root>/.sherpa/dist-dev`), `sourcemapPath`
+  (`<root>/.sherpa/sourcemap.json`), `buildProjectPath`, `devProjectPath`, `configPath`,
   `config: SherpaConfig`, `isWindows: boolean`.
 
 ### 4.3 Auto sync (`src/core/state.luau`)
@@ -258,11 +259,12 @@ can be tested without the file system.
        `ReplicatedStorage.Packages` and `roblox_server_packages` to
        `ServerScriptService.ServerPackages` when those folders exist).
      * `plugin` / `package`: root `$path` pointing at `src`.
-   * **Always** generates `.sherpa/build.project.json`: reads the current `default.project.json`,
-     walks the JSON tree recursively and rewrites every `$path` starting with `config.project.src`
-     (for example `"src/shared"`) into the path relative to `.sherpa/` (that is `"dist/shared"`),
-     while other paths (for example `"roblox_packages"`) get a `"../"` prefix so they resolve
-     correctly from inside `.sherpa/`.
+   * **Always** generates `.sherpa/build.project.json` and `.sherpa/dev.project.json`: reads the
+     current `default.project.json`, walks the JSON tree recursively and rewrites every `$path`
+     starting with `config.project.src` (for example `"src/shared"`) into the path relative to
+     `.sherpa/` — `"dist/shared"` for the build project, `"dist-dev/shared"` for the dev one — while
+     other paths (for example `"roblox_packages"`) get a `"../"` prefix so they resolve correctly
+     from inside `.sherpa/`.
 
 4. **`generators/darklua.luau` -> `.sherpa/darklua.dev.json` and `.sherpa/darklua.prod.json`:**
    * Common rule for both profiles (`runtime == "roblox"`):
@@ -373,9 +375,10 @@ Race-free architecture:
 
 1. `State.ensureSynced(ctx)`.
 2. **Cold start (strictly sequential):**
-   * `cleanDir(ctx.distDir)`
-   * If `runtime == "roblox"`: `rojo sourcemap default.project.json -o .sherpa/sourcemap.json`
-   * `darklua process <src> .sherpa/dist -c .sherpa/darklua.dev.json`
+   * `cleanDir(ctx.distDevDir)`
+   * If `runtime == "roblox"`: `rojo sourcemap default.project.json -o sourcemap.json` and regenerate
+     `.sherpa/dev.project.json` (the build project with `$path`s pointing at `dist-dev/`)
+   * `darklua process <src> .sherpa/dist-dev -c .sherpa/darklua.dev.json`
 3. **Watcher (`core/watcher.luau`):**
    * Subscribe through `fs.watch` to `ctx.config.project.src` (and recursively to its subfolders when
      `fs.watch` is not recursive on the current OS — verify this and implement a fallback subscription
@@ -389,7 +392,9 @@ Race-free architecture:
      `[sherpa] Rebuilt in 42ms`).
 4. **Long-lived `rojo serve` (for `runtime == "roblox"`):**
    * Started in a coroutine (`task.spawn`) after a successful cold start:
-     `rojo serve .sherpa/build.project.json --port <port>` with `stdio = "inherit"`.
+     `rojo serve .sherpa/dev.project.json --port <port>` with `stdio = "inherit"`. Serving the
+     dedicated dev project keeps `sherpa build` (which owns `.sherpa/dist`) from deleting files
+     under a running Rojo server — Rojo 7.7.1 panics with `Os { code: 2 }` when that happens.
    * `process.onSignal("SIGINT", ...)` handler: closes all `WatchHandle`s, prints
      `[sherpa] Shutting down...` and exits.
 
@@ -508,13 +513,13 @@ Implement in stages, verifying each stage before moving to the next:
   * `jsonc.patchTopLevel` preserves single-line (`//`) and block (`/* */`) comments, updates an
     existing key correctly and adds a new one without breaking JSON.
   * The `rojo` generator correctly rewrites `$path` from `default.project.json` into
-    `.sherpa/build.project.json`.
+    `.sherpa/build.project.json` (`dist/`) and `.sherpa/dev.project.json` (`dist-dev/`).
   * The `luaurc` generator strips the leading `@` from aliases and picks up `roblox_packages`.
 - [ ] `sherpa init` creates a ready project, handles a missing `git user.name` and configures
   `fileNesting` in `.vscode/settings.json`.
 - [ ] Re-running `sherpa sync` with an unchanged `sherpa.toml` does not rewrite files on disk
   (`writeIfChanged` returns `false`).
-- [ ] `sherpa dev` rebuilds `.sherpa/dist` when a file under `src/` is saved, runs `rojo sourcemap`
+- [ ] `sherpa dev` rebuilds `.sherpa/dist-dev` when a file under `src/` is saved, runs `rojo sourcemap`
   only on structural changes and never allows parallel `darklua` runs.
 - [ ] `lute compile` builds the project into a standalone executable with no external dependency on
   the `src/templates/` folder.

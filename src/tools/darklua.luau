@@ -25,13 +25,13 @@ function Darklua.configPath(profile: types.BuildProfile): string
 	return `.sherpa/darklua.{profile}.json`
 end
 
---- Process `src/` into `.sherpa/dist` with the selected profile.
-function Darklua.process(ctx: types.ProjectContext, profile: types.BuildProfile)
+--- Process `src/` into `outputDir` (`.sherpa/dist` by default) with the selected profile.
+function Darklua.process(ctx: types.ProjectContext, profile: types.BuildProfile, outputDir: string?)
 	runner.mustRun({
 		binary(),
 		"process",
 		ctx.config.project.src,
-		".sherpa/dist",
+		outputDir or ".sherpa/dist",
 		"-c",
 		Darklua.configPath(profile),
 	}, { cwd = ctx.root }, `darklua ({profile})`)

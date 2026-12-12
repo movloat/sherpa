@@ -136,6 +136,34 @@ test.suite("generator.rojo", function(suite)
 		helpers.cleanup(ctx.root)
 	end)
 
+	suite:case("game tree links roblox_packages once it exists", function(assert)
+		local ctx = helpers.project("rojo-packages", ROBLOX_CONFIG)
+		fsExtra.ensureDir(path.format(path.join(ctx.root, "roblox_packages")))
+
+		local decoded = asTable(jsonx.decode(rojoGenerator.generateProject(ctx)))
+		local tree = asTable(decoded.tree)
+		local replicated = asTable(tree.ReplicatedStorage)
+
+		assert.eq(asTable(replicated.Packages)["$path"], "roblox_packages")
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("mapsPath tells whether a directory is linked", function(assert)
+		local linked = jsonx.encodePretty({
+			name = "demo",
+			tree = {
+				["$className"] = "DataModel",
+				ReplicatedStorage = {
+					Packages = { ["$path"] = "roblox_packages" },
+				},
+			},
+		})
+
+		assert.eq(rojoGenerator.mapsPath(linked, "roblox_packages"), true)
+		assert.eq(rojoGenerator.mapsPath(linked, "roblox_server_packages"), false)
+		assert.eq(rojoGenerator.mapsPath("not json", "roblox_packages"), false)
+	end)
+
 	suite:case("build.project.json rewrites $path", function(assert)
 		local ctx = helpers.project("rojo-build", ROBLOX_CONFIG)
 		local source = jsonx.encodePretty({

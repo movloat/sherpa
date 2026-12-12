@@ -8,6 +8,7 @@ local context = require("@core/context")
 local editors = require("@editors/editors")
 local fsExtra = require("@utils/fs_extra")
 local runner = require("@tools/runner")
+local rojoGenerator = require("@generators/rojo")
 local state = require("@core/state")
 local sync = require("@commands/sync")
 local types = require("@src/types")
@@ -167,6 +168,17 @@ function Doctor.run(ctx: types.ProjectContext): number
 			addRow(rows, ".sherpa/globalTypes.d.luau", "pass", nil)
 		else
 			addRow(rows, ".sherpa/globalTypes.d.luau", "warn", "no Roblox types")
+		end
+
+		if fsExtra.isDir(context.pathOf(ctx, "roblox_packages")) then
+			local projectText = fsExtra.readFile(context.pathOf(ctx, "default.project.json"))
+			if projectText == nil then
+				addRow(rows, "roblox packages", "warn", "default.project.json is missing")
+			elseif rojoGenerator.mapsPath(projectText :: string, "roblox_packages") then
+				addRow(rows, "roblox packages", "pass", "linked in default.project.json")
+			else
+				addRow(rows, "roblox packages", "warn", "not linked; run 'sherpa sync --force-rojo'")
+			end
 		end
 	end
 

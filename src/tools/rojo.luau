@@ -34,10 +34,11 @@ function Rojo.build(ctx: types.ProjectContext, output: string)
 	runner.mustRun({ binary(), "build", ".sherpa/build.project.json", "-o", output }, { cwd = ctx.root }, "rojo build")
 end
 
---- Start the dev server (inherit, blocks the calling thread).
+--- Start the dev server (inherit, blocks the calling thread). Serves the dev `dist-dev` tree,
+--- so a concurrent `sherpa build` writing `.sherpa/dist` does not disturb it.
 function Rojo.serve(ctx: types.ProjectContext, port: number): number
 	return runner.runInherit(
-		{ binary(), "serve", ".sherpa/build.project.json", "--port", tostring(port) },
+		{ binary(), "serve", ".sherpa/dev.project.json", "--port", tostring(port) },
 		{ cwd = ctx.root }
 	)
 end

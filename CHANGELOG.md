@@ -17,6 +17,8 @@
 * The generated `.gitignore` block also ignores `sourcemap.json` and the pesde install directories
   (`roblox_packages/`, `luau_packages/`, `lune_packages/`), so `sherpa install` does not leave
   vendored packages staged for commit.
+* `sherpa dev` builds into `.sherpa/dist-dev` and serves `.sherpa/dev.project.json`, while
+  `sherpa build` keeps `.sherpa/dist`. The two commands no longer compete for one directory.
 * `ui.confirm` accepts `y/yes/n/no` only.
 * `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/acceptance/` were removed; the specification and the
   release checklist are the surviving documents.
@@ -41,6 +43,13 @@
   assume a registry, so the generated manifest now carries
   `[indices] default = "https://github.com/pesde-pkg/index"`, and `sherpa sync` appends that section
   to an existing manifest that has dependencies but no indices.
+* `sherpa build` (or `sherpa check`) next to a running `sherpa dev` killed the Rojo server: both used
+  `.sherpa/dist`, and the build wiped the directory Rojo was watching, which makes Rojo 7.7.1 panic
+  (`change_processor.rs`, `Os { code: 2 }`). They now use separate trees.
+* After `sherpa add` / `sherpa install`, `roblox_packages/` was not linked in
+  `default.project.json`, so packages never showed up in Studio until a manual
+  `sherpa sync --force-rojo`. sherpa now warns after installing, and `sherpa doctor` reports whether
+  the directory is linked.
 
 ## v0.1.0 — first working prototype
 

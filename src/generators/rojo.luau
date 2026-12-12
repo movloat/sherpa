@@ -66,24 +66,25 @@ function Rojo.generateProject(ctx: types.ProjectContext): string
 end
 
 --- Rewrite a single `$path` so it stays valid from `.sherpa/`.
-function Rojo.rewritePath(value: string, src: string): string
+function Rojo.rewritePath(value: string, src: string, distFolder: string?): string
 	local normalized = string.gsub(value, "\\", "/")
 	local srcNormalized = string.gsub(src, "\\", "/")
+	local dist = distFolder or "dist"
 
 	if normalized == srcNormalized then
-		return "dist"
+		return dist
 	end
 
 	local prefix = srcNormalized .. "/"
 	if string.sub(normalized, 1, #prefix) == prefix then
-		return "dist/" .. string.sub(normalized, #prefix + 1)
+		return dist .. "/" .. string.sub(normalized, #prefix + 1)
 	end
 
 	return `../{normalized}`
 end
 
 --- Recursively rewrite every `$path` in the tree.
-function Rojo.rewriteTree(node: any, src: string): any
+function Rojo.rewriteTree(node: any, src: string, distFolder: string?): any
 	if typeof(node) ~= "table" then
 		return node
 	end
@@ -93,9 +94,9 @@ function Rojo.rewriteTree(node: any, src: string): any
 
 	for key, value in source do
 		if key == "$path" and type(value) == "string" then
-			result[key] = Rojo.rewritePath(value :: string, src)
+			result[key] = Rojo.rewritePath(value :: string, src, distFolder)
 		elseif typeof(value) == "table" then
-			result[key] = Rojo.rewriteTree(value, src)
+			result[key] = Rojo.rewriteTree(value, src, distFolder)
 		else
 			result[key] = value
 		end
@@ -104,14 +105,51 @@ function Rojo.rewriteTree(node: any, src: string): any
 	return result
 end
 
---- Generate `.sherpa/build.project.json` from the current `default.project.json`.
-function Rojo.generateBuildProject(ctx: types.ProjectContext, defaultProjectText: string): string
+--- Whether a decoded Rojo tree maps `relative` somewhere (`$path` equals it, with or without `./`).
+local function treeMapsPath(node: any, relative: string): boolean
+	if typeof(node) ~= "table" then
+		return false
+	end
+
+	for key, value in node :: { [string]: any } do
+		if key == "$path" and type(value) == "string" then
+			local normalized = string.gsub(value :: string, "\\", "/")
+			normalized = string.gsub(normalized, "^%./", "")
+			if normalized == relative then
+				return true
+			end
+		elseif typeof(value) == "table" and treeMapsPath(value, relative) then
+			return true
+		end
+	end
+
+	return false
+end
+
+--- Whether `default.project.json` text already maps `relative` into the DataModel.
+---
+--- `sync` keeps an existing project file untouched, so a directory such as `roblox_packages`
+--- that appears after the first install stays invisible to Rojo until the file is regenerated.
+function Rojo.mapsPath(projectText: string, relative: string): boolean
+	local ok, decoded = pcall(jsonx.decode, projectText)
+	if not ok or typeof(decoded) ~= "table" then
+		return false
+	end
+
+	return treeMapsPath(decoded, relative)
+end
+
+--- Generate `.sherpa/build.project.json` (or the dev variant) from `default.project.json`.
+---
+--- `distFolder` names the directory inside `.sherpa/` the rewritten `$path`s point at:
+--- `dist` for `sherpa build`, `dist-dev` for the project `rojo serve` watches.
+function Rojo.generateBuildProject(ctx: types.ProjectContext, defaultProjectText: string, distFolder: string?): string
 	local ok, decoded = pcall(jsonx.decode, defaultProjectText)
 	if not ok or typeof(decoded) ~= "table" then
 		error(`failed to parse default.project.json: {tostring(decoded)}`, 0)
 	end
 
-	local rewritten = Rojo.rewriteTree(decoded, ctx.config.project.src)
+	local rewritten = Rojo.rewriteTree(decoded, ctx.config.project.src, distFolder)
 	return jsonx.encodePretty(rewritten) .. "\n"
 end
 

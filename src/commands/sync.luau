@@ -98,6 +98,17 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 		local buildProject = rojoGenerator.generateBuildProject(ctx, existing :: string)
 		writeTracked(ctx, ".sherpa/build.project.json", buildProject, summary)
+
+		local devProject = rojoGenerator.generateBuildProject(ctx, existing :: string, "dist-dev")
+		writeTracked(ctx, ".sherpa/dev.project.json", devProject, summary)
+
+		if
+			not opts.silent
+			and fsExtra.isDir(context.pathOf(ctx, "roblox_packages"))
+			and not rojoGenerator.mapsPath(existing :: string, "roblox_packages")
+		then
+			ui.warn("roblox_packages/ exists but default.project.json does not link it; run 'sherpa sync --force-rojo'")
+		end
 	end
 
 	local gitignoreText = fsExtra.readFile(context.pathOf(ctx, ".gitignore"))
