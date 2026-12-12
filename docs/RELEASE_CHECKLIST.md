@@ -35,7 +35,7 @@ can be repeated.
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
 | 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 111/111 |
-| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.14 MB |
+| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.55 MB |
 | 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
 | 3.8 | Generated project text is English | scaffolded `src/shared/greeting.luau`, `rokit.toml`, `pesde.toml` read back | ✅ `Hello, {name}!` and English comments |
@@ -58,9 +58,9 @@ can be repeated.
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
 | 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
-| 4.3 | CI run on `main` is green | ✅ both jobs green — `48890545854` / `48890652758` for `v0.1.0`, `48900282526` for the English CLI commit `c10b5d5`, `48902891957` for the Windows fix `2e0d81f`, `48905938451` for the pesde name fix `4d8d434`, `48907555753` for the pesde index and `.gitignore` fixes |
-| 4.4 | Release workflow ran on the `v0.1.1` tag | ✅ run `48909972125`: linux + windows built, `publish release` succeeded |
-| 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` (8 535 939 B) from the release, `--version` prints `sherpa 0.1.1`, SHA-256 `aa04c00f…40bd39a9` matches the API digest |
+| 4.3 | CI run on `main` is green | ✅ both jobs green on `48973027136` (`235e254`). The first run of the release commit (`48972916514`) failed on the Ubuntu and Windows runners only in the two new `runtime argv` tests, which resolved `lune` eagerly and `lune` is not installed in CI; `235e254` made the argv builders pure |
+| 4.4 | Release workflow ran on the `v0.1.2` tag | ✅ run `48973104510`: linux + windows built, `publish release` succeeded |
+| 4.5 | Released artifact is valid | ✅ downloaded `sherpa-windows-x86_64.exe` (8 547 686 B), SHA-256 `5759ff94…6ed9a8` matches the API digest, `--version` prints `sherpa 0.1.2`, and the released binary ran `init --preset=lute-app` + `check` green in an empty directory |
 
 Notes from the first release attempt (fixed in the repository):
 
@@ -85,20 +85,28 @@ Notes from the first release attempt (fixed in the repository):
 
 ## 6. Known limitations (accepted for v0.1)
 
-1. **Lute is pinned to a nightly** (`1.0.1-nightly.20261210`) because `process.onSignal` only exists
-   there. Move to stable `1.0.1` once released and re-run the matrix.
-3. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
-4. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
+1. **Lute only publishes nightly tags** (`1.0.1-nightly.20261210` in the pins) and `process.onSignal`
+   lives on that line. Move to stable once `luau-lang/lute` tags a release and re-run the matrix.
+2. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
+3. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
    tree costs more handles.
-5. **No Windows code signing / notarisation.** Binaries are unsigned.
-6. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
+4. **No Windows code signing / notarisation.** Binaries are unsigned.
+5. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v0.1.
-7. **macOS binary is not shipped.** The build job was dropped from the release matrix because
+6. **macOS binary is not shipped.** The build job was dropped from the release matrix because
    GitHub's `macos-latest` (arm64) runners were capacity-limited and blocked publishing. Build from
    source on macOS (`lute compile src/main.luau --output build/sherpa`) until the follow-up lands.
+7. **`lune build` cannot bundle `require`** (Lune 0.10.5): the standalone binary only works for a
+   single-file entrypoint, and `sherpa build` warns about it instead of hiding the limitation.
+8. **`sherpa dev` on Lune/Lute reruns the entrypoint synchronously**, so a long-running entrypoint
+   blocks the watcher — `sherpa run` exists for those.
+9. **`pesde` is not pinned in `rokit.toml`**: rokit asks for trust per tool on install, so sherpa keeps
+   the package manager a `PATH` tool (install it once with `rokit add pesde-pkg/pesde`).
 
 ## 7. Follow-ups after the release
 
+* Pin `sherpa` itself in `rokit.toml` (needs the release assets to be rokit-resolvable).
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
 * `sherpa logs` (v0.2 roadmap) and Zed/Neovim editor integrations.
 * macOS binary once the runner capacity issue is gone.
+* Revisit `lune build` once Lune learns to bundle `require` in standalone builds.
