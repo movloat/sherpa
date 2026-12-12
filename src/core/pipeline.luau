@@ -67,7 +67,11 @@ function Pipeline.coldStart(ctx: types.ProjectContext, profile: types.BuildProfi
 	Pipeline.refreshDevProject(ctx)
 
 	if ctx.config.project.runtime == "roblox" then
-		rojo.sourcemap(ctx)
+		-- `build.dev.sourcemap` controls the refresh; a missing file is always generated,
+		-- because darklua converts `require` through it.
+		if ctx.config.build.dev.sourcemap or not fsExtra.isFile(ctx.sourcemapPath) then
+			rojo.sourcemap(ctx)
+		end
 	end
 
 	darklua.process(ctx, profile, Pipeline.devDist)
