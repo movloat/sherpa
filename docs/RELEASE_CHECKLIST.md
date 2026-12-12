@@ -32,11 +32,13 @@ pushed, and re-run after the English CLI pass; commands are listed so the check 
 | 3.1 | Type checking | `lute check src tests` | ✅ exit 0 |
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
-| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 51/51 |
+| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 61/61 |
 | 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.14 MB |
 | 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
 | 3.8 | Generated project text is English | scaffolded `src/shared/greeting.luau`, `rokit.toml`, `pesde.toml` read back | ✅ `Hello, {name}!` and English comments |
+| 3.9 | CLI output is ASCII-only | `sherpa help > help.txt` then scan for bytes above 127 | ✅ 0 non-ASCII bytes, so legacy code pages (437/866/1251) render it correctly |
+| 3.10 | Prompts accept typed answers | `printf 'y\ndemo2\n1\n1\n2\n' \| sherpa init .` in a directory with an existing `sherpa.toml` | ✅ overwrite accepted, name/target/editor applied |
 
 ## 4. CI/CD
 

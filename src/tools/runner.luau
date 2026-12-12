@@ -117,7 +117,7 @@ function Runner.runInherit(argv: { string }, options: RunOptions?): number
 	return result.exitcode
 end
 
---- First non-empty output line — usually the tool version.
+--- First non-empty output line - usually the tool version.
 --- `nil` if the tool does not respond (for example a rokit shim without a project manifest).
 function Runner.versionOf(name: string): string?
 	local binary = Runner.which(name)
@@ -166,7 +166,7 @@ function Runner.probe(name: string): (string?, string?, string?)
 	return binary, nil, "empty response to --version"
 end
 
---- Last `maxLines` output lines — for error messages.
+--- Last `maxLines` output lines - for error messages.
 function Runner.tail(output: string, maxLines: number?): string
 	local limit = maxLines or 8
 	local lines: { string } = {}

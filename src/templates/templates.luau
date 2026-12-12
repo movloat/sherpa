@@ -1,5 +1,5 @@
 --!strict
--- Template registry: `runtime_target` → map of `path -> contents`.
+-- Template registry: `runtime_target` -> map of `path -> contents`.
 
 local luneGeneral = require("./lune_general")
 local lunePackage = require("./lune_package")

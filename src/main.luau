@@ -63,7 +63,7 @@ local COMMANDS: { [string]: CommandDoc } = {
 	},
 	ci = {
 		usage = "ci",
-		summary = "fail-fast pipeline: pesde install → sync → check → test → build",
+		summary = "fail-fast pipeline: pesde install -> sync -> check -> test -> build",
 		details = "Runs every stage in order and stops at the first failure; meant for CI jobs.",
 	},
 	doctor = {
@@ -168,7 +168,7 @@ end
 
 local function renderHelp(): string
 	local lines = {
-		`{version.name} {version.version} — a Luau/Roblox project orchestrator`,
+		`{version.name} {version.version} - a Luau/Roblox project orchestrator`,
 		"",
 		"Usage: sherpa <command> [arguments]",
 		"",

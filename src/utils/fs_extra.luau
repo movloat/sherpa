@@ -62,7 +62,7 @@ function FsExtra.writeFile(target: string, contents: string)
 	fs.writeStringToFile(target, contents)
 end
 
---- Write only if the contents changed. `true` — the file was rewritten.
+--- Write only if the contents changed. `true` - the file was rewritten.
 function FsExtra.writeIfChanged(target: string, contents: string): boolean
 	local current = FsExtra.readFile(target)
 	if current == contents then
@@ -143,7 +143,7 @@ function FsExtra.listNames(target: string): { string }
 	return names
 end
 
---- Convert a path to forward slashes (Windows → POSIX).
+--- Convert a path to forward slashes (Windows -> POSIX).
 function FsExtra.toPosixPath(value: string): string
 	return (string.gsub(value, "\\", "/"))
 end

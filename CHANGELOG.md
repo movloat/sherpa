@@ -12,9 +12,21 @@
 
 * Every user-facing CLI string is English: help text, wizard prompts and labels, status lines,
   errors, and the comments written into generated files. Templates now greet with `Hello, <name>!`.
+* CLI output is ASCII-only (`+`, `x`, `-`, `->` instead of `✔`, `✖`, `—`, `→`), so it renders the
+  same on every console; ANSI colors are unaffected.
 * `ui.confirm` accepts `y/yes/n/no` only.
 * `docs/DECISIONS.md`, `docs/PLAN.md` and `docs/acceptance/` were removed; the specification and the
   release checklist are the surviving documents.
+
+### Fixed
+
+* Windows consoles with a legacy code page (437, 866, 1251) rendered `ΓÇö` and `ΓåÆ` instead of `—`
+  and `→`: the process writes UTF-8 while the console decodes it with the OEM code page. The CLI no
+  longer emits non-ASCII characters, so the output is identical on 437, 866, 1251 and 65001.
+* `sherpa init` ignored `y`/`n` in confirmations and any answer in the numbered menus: Lute's
+  `io.read` returns the line together with its terminator, so `"y\r\n"` was never equal to `"y"`.
+  Answers are now split, trimmed and compared case-insensitively, and answers read from a pipe are
+  buffered, so `printf 'y\ndemo\n1\n1\n2\n' | sherpa init .` drives the wizard.
 
 ## v0.1.0 — first working prototype
 

@@ -1,5 +1,5 @@
 --!strict
--- Build orchestration: sourcemap → darklua → (rojo build).
+-- Build orchestration: sourcemap -> darklua -> (rojo build).
 
 local path = require("@std/path")
 

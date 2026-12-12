@@ -16,7 +16,7 @@ local function encodeString(value: string): string
 	return '"' .. escaped .. '"'
 end
 
---- Escape a part of a dotted key (`a.b` → `"a.b"`).
+--- Escape a part of a dotted key (`a.b` -> `"a.b"`).
 local function encodeKey(key: string): string
 	if string.match(key, "^[%w_%-]+$") then
 		return key

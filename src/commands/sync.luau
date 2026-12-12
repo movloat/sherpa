@@ -64,7 +64,7 @@ local function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
 		table.insert(summary.changed, ".sherpa/globalTypes.d.luau")
 	else
 		table.insert(summary.skipped, ".sherpa/globalTypes.d.luau")
-		ui.warn("could not download globalTypes.d.luau — Roblox types in the IDE will be incomplete")
+		ui.warn("could not download globalTypes.d.luau - Roblox types in the IDE will be incomplete")
 	end
 end
 

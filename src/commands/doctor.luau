@@ -127,7 +127,7 @@ local function checkRojoPlugin(rows: { ReportRow })
 		rows,
 		"Rojo plugin",
 		"warn",
-		"not found; install Rojo in Studio (Creator Store → Plugins) or as a local .rbxm"
+		"not found; install Rojo in Studio (Creator Store -> Plugins) or as a local .rbxm"
 	)
 end
 

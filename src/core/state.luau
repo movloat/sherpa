@@ -15,7 +15,7 @@ local State = {}
 
 local PACKAGE_DIRS: { string } = { "roblox_packages", "roblox_server_packages", "luau_packages" }
 
---- Buffer → hex string.
+--- Buffer -> hex string.
 local function toHex(value: buffer): string
 	local parts: { string } = {}
 	for index = 0, buffer.len(value) - 1 do

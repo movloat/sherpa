@@ -30,9 +30,9 @@ export type Options = {
 }
 
 local RUNTIME_LABELS: { string } = {
-	"roblox — game/plugin/package",
-	"lune — CLI/scripts on Lune",
-	"lute — utilities on Lute",
+	"roblox - game/plugin/package",
+	"lune - CLI/scripts on Lune",
+	"lute - utilities on Lute",
 }
 
 local RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
@@ -138,7 +138,7 @@ end
 
 local function initGit(ctx: types.ProjectContext)
 	if not git.available() then
-		ui.warn("git not found in PATH — repository initialization skipped")
+		ui.warn("git not found in PATH - repository initialization skipped")
 		return
 	end
 

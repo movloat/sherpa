@@ -1,5 +1,10 @@
 --!strict
 -- Styled output, prompts and reports for the CLI.
+--
+-- Everything printed here is ASCII on purpose. Windows consoles still default to an OEM
+-- code page (437, 866, 1251, ...), and bytes written by the process are decoded with that
+-- code page, so characters like U+2014 (em dash), U+2192 (arrow) or U+2714 (check mark)
+-- come out as mojibake. ANSI colors are ASCII escape sequences, so they keep working.
 
 local richterm = require("@batteries/richterm")
 local io = require("@lute/io")
@@ -32,7 +37,7 @@ function Ui.info(message: string)
 end
 
 function Ui.ok(message: string)
-	print(Ui.label() .. paint("✔ ", richterm.green) .. message)
+	print(Ui.label() .. paint("+ ", richterm.green) .. message)
 end
 
 function Ui.warn(message: string)
@@ -40,7 +45,7 @@ function Ui.warn(message: string)
 end
 
 function Ui.error(message: string)
-	print(Ui.label() .. paint("✖ ", richterm.red) .. message)
+	print(Ui.label() .. paint("x ", richterm.red) .. message)
 end
 
 function Ui.detail(message: string)
@@ -60,11 +65,63 @@ function Ui.newline()
 	print("")
 end
 
---- Ask a question and read a line. An empty string is a valid answer.
+--- Turn one raw answer into the value a prompt compares: drop the line ending and
+--- surrounding whitespace. Lute hands back the terminator (`\r\n` on Windows), so
+--- comparing the raw line never matched a plain "y".
+function Ui.normalizeAnswer(raw: string): string
+	local withoutEol = (string.gsub(raw, "[\r\n]+$", ""))
+	return string.match(withoutEol, "^%s*(.-)%s*$") or ""
+end
+
+--- Split one stdin chunk into answers. A trailing newline is not an answer, so a typed
+--- `y` and a piped `y\n` behave the same; with piped input the remaining lines are kept
+--- for the following prompts.
+function Ui.splitAnswers(raw: string): { string }
+	local lines: { string } = {}
+	local start = 1
+
+	while true do
+		local index = string.find(raw, "\n", start, true)
+		if index == nil then
+			table.insert(lines, string.sub(raw, start))
+			break
+		end
+		table.insert(lines, string.sub(raw, start, index - 1))
+		start = index + 1
+	end
+
+	if #lines > 0 and lines[#lines] == "" then
+		table.remove(lines)
+	end
+
+	local answers: { string } = {}
+	for _, line in lines do
+		table.insert(answers, Ui.normalizeAnswer(line))
+	end
+
+	return answers
+end
+
+local pendingAnswers: { string } = {}
+
+--- Ask a question and read an answer. An empty string is a valid answer.
 function Ui.question(prompt: string): string
 	io.write(prompt)
-	local answer = io.read()
-	return (string.gsub(answer, "\r", ""))
+
+	if #pendingAnswers == 0 then
+		local ok, raw = pcall(io.read)
+		if not ok or type(raw) ~= "string" then
+			return ""
+		end
+		for _, answer in Ui.splitAnswers(raw) do
+			table.insert(pendingAnswers, answer)
+		end
+		if #pendingAnswers == 0 then
+			return ""
+		end
+	end
+
+	return table.remove(pendingAnswers, 1) or ""
 end
 
 --- Yes/no confirmation.
@@ -143,7 +200,7 @@ function Ui.report(rows: { ReportRow })
 		local tag = statusTag[row.status]
 		local line = `{statusLabel[row.status](tag)} {row.label}`
 		if row.detail and row.detail ~= "" then
-			line ..= paint(` — {row.detail}`, richterm.gray)
+			line ..= paint(` - {row.detail}`, richterm.gray)
 		end
 		print(line)
 	end
