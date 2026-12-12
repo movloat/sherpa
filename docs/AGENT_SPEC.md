@@ -337,7 +337,10 @@ can be tested without the file system.
 3. Create the files from `templates/<runtime>_<target>.luau`, write `sherpa.toml`, a minimal
    `pesde.toml` (if missing), and update `.gitignore`. The `pesde.toml` name is `scope/name` with
    both halves slugified from `project.name` to `a-z`, `0-9` and `_` (`My Game` -> `my_game/my_game`),
-   because pesde rejects anything else and then cannot load the project at all.
+   because pesde rejects anything else and then cannot load the project at all. The manifest also
+   carries `[indices] default = "https://github.com/pesde-pkg/index"`: pesde has no implicit
+   registry, and without it the first dependency fails with `index named default not found in
+   manifest`.
 4. Call `commands/sync.run(ctx)`.
 5. If `.git` is missing, run `git init`. Check `git config user.name` and `git config user.email`. If
    both are non-empty, run `git add -A` and `git commit -m "chore: init project with sherpa"`.

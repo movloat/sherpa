@@ -1,17 +1,21 @@
 --!strict
 -- Generator for `pesde.toml`: the minimal manifest that pesde 0.7 accepts.
 --
--- pesde requires a `scope/name` pair, and both halves may only contain `a-z`, `0-9` and `_`.
--- A project name such as `My Game` or a name that picked up a newline from a pasted prompt
--- answer is not a valid scope, so it is slugified here: `My Game` -> `my_game/my_game`.
--- The comment in the generated file still asks the developer to replace the scope.
+-- Two rules drive this file:
+-- * `name` is a `scope/name` pair whose halves may only contain `a-z`, `0-9` and `_`, so the
+--   project name is slugified (`My Game` -> `my_game/my_game`).
+-- * dependencies are resolved through a named index, and pesde does not assume one: without an
+--   `[indices] default` entry every `pesde install` fails with `index named default not found in
+--   manifest`. The official index is written here; point it at a private one when needed.
 
+local toml = require("@batteries/toml")
 local tomlWriter = require("@utils/toml_writer")
 local types = require("@src/types")
 
 local Pesde = {}
 
 local VALID_NAME = "^[a-z0-9_]+/[a-z0-9_]+$"
+local DEFAULT_INDEX = "https://github.com/pesde-pkg/index"
 
 --- Turn a project name into the characters pesde accepts.
 function Pesde.slug(value: string): string
@@ -63,33 +67,69 @@ function Pesde.generate(config: types.SherpaConfig): string
 	end
 
 	return "# scope/name: replace the scope with your own if you plan to publish the package.\n"
+		.. "# [indices] points at the official pesde registry; change it for a private one.\n"
 		.. tomlWriter.encode({
 			name = Pesde.packageName(config.project.name),
 			version = "0.1.0",
+			indices = { default = DEFAULT_INDEX },
 			target = target,
 		})
 end
 
---- Replace an invalid `name` in an existing manifest, keeping every other line.
----
---- Older sherpa builds could write a name with a newline in it, which makes pesde fail to load
---- the project at all. Returns the text and whether it changed.
-function Pesde.repair(text: string, config: types.SherpaConfig): (string, boolean)
+local function decode(text: string): { [string]: any }?
+	local ok, decoded = pcall(toml.deserialize, text)
+	if not ok or typeof(decoded) ~= "table" then
+		return nil
+	end
+	return decoded :: { [string]: any }
+end
+
+local function fixName(text: string, config: types.SherpaConfig, fixes: { string }): string
 	local lines = string.split(text, "\n")
 
 	for index, line in lines do
 		local prefix, value, suffix = string.match(line, '^(%s*name%s*=%s*")([^"]*)(".*)$')
 		if prefix ~= nil and value ~= nil and suffix ~= nil then
 			if Pesde.isValidName(value) then
-				return text, false
+				return text
 			end
 
 			lines[index] = prefix .. Pesde.packageName(config.project.name) .. suffix
-			return table.concat(lines, "\n"), true
+			table.insert(fixes, "name")
+			return table.concat(lines, "\n")
 		end
 	end
 
-	return text, false
+	return text
+end
+
+local function fixIndices(text: string, fixes: { string }): string
+	local manifest = decode(text)
+	if manifest == nil or manifest.indices ~= nil then
+		return text
+	end
+
+	if manifest.dependencies == nil and manifest.dev_dependencies == nil and manifest.peer_dependencies == nil then
+		return text
+	end
+
+	local separator = if string.sub(text, -1) == "\n" then "" else "\n"
+	table.insert(fixes, "indices")
+
+	return text .. separator .. `\n[indices]\ndefault = "{DEFAULT_INDEX}"\n`
+end
+
+--- Repair an existing manifest in place, keeping every unrelated line.
+---
+--- Older sherpa builds wrote a name with a newline in it and never declared an index, which makes
+--- pesde reject the whole project. Returns the text and the list of applied fixes (`"name"`,
+--- `"indices"`).
+function Pesde.repair(text: string, config: types.SherpaConfig): (string, { string })
+	local fixes: { string } = {}
+	local repaired = fixName(text, config, fixes)
+	repaired = fixIndices(repaired, fixes)
+
+	return repaired, fixes
 end
 
 return table.freeze(Pesde)

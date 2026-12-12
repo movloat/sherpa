@@ -200,6 +200,14 @@ target = "game"
 		assert.eq(pesdeGenerator.packageName("!!!"), "package/package")
 	end)
 
+	suite:case("declares the default index", function(assert)
+		local ctx = helpers.project("pesde-index", ROBLOX_CONFIG)
+		local generated = pesdeGenerator.generate(ctx.config)
+		assert.strContains(generated, "[indices]")
+		assert.strContains(generated, 'default = "https://github.com/pesde-pkg/index"')
+		helpers.cleanup(ctx.root)
+	end)
+
 	suite:case("repairs an invalid name and keeps the rest of the manifest", function(assert)
 		local ctx = helpers.project("pesde-repair", ROBLOX_CONFIG)
 		local before = [=[
@@ -210,20 +218,60 @@ version = "0.1.0"
 [dependencies]
 ]=]
 
-		local after, changed = pesdeGenerator.repair(before, ctx.config)
-		assert.eq(changed, true)
+		local after, fixes = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(#fixes, 2)
+		assert.eq(fixes[1], "name")
+		assert.eq(fixes[2], "indices")
 		assert.strContains(after, 'name = "demo/demo"')
 		assert.strContains(after, 'version = "0.1.0"')
 		assert.strContains(after, "[dependencies]")
 		helpers.cleanup(ctx.root)
 	end)
 
-	suite:case("leaves a valid manifest untouched", function(assert)
-		local ctx = helpers.project("pesde-valid", ROBLOX_CONFIG)
+	suite:case("adds the default index to a manifest with dependencies", function(assert)
+		local ctx = helpers.project("pesde-indices-repair", ROBLOX_CONFIG)
+		local before = [=[
+name = "demo/demo"
+version = "0.1.0"
+
+[dependencies]
+sentinelnet = { name = "movloat/sentinelnet", version = "^3.0.0" }
+]=]
+
+		local after, fixes = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(#fixes, 1)
+		assert.eq(fixes[1], "indices")
+		assert.strContains(after, "[indices]")
+		assert.strContains(after, 'default = "https://github.com/pesde-pkg/index"')
+		assert.strContains(after, "movloat/sentinelnet")
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("does not add an index to a dependency-free manifest", function(assert)
+		local ctx = helpers.project("pesde-indices-skip", ROBLOX_CONFIG)
 		local before = 'name = "demo/demo"\nversion = "0.1.0"\n'
 
-		local after, changed = pesdeGenerator.repair(before, ctx.config)
-		assert.eq(changed, false)
+		local after, fixes = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(#fixes, 0)
+		assert.eq(after, before)
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("leaves a valid manifest untouched", function(assert)
+		local ctx = helpers.project("pesde-valid", ROBLOX_CONFIG)
+		local before = [=[
+name = "demo/demo"
+version = "0.1.0"
+
+[indices]
+default = "https://github.com/pesde-pkg/index"
+
+[dependencies]
+sentinelnet = { name = "movloat/sentinelnet", version = "^3.0.0" }
+]=]
+
+		local after, fixes = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(#fixes, 0)
 		assert.eq(after, before)
 		helpers.cleanup(ctx.root)
 	end)

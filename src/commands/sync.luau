@@ -113,12 +113,12 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 	if pesdeText == nil then
 		writeTracked(ctx, "pesde.toml", pesdeGenerator.generate(ctx.config), summary)
 	else
-		local repaired, repairedChanged = pesdeGenerator.repair(pesdeText, ctx.config)
-		if repairedChanged then
+		local repaired, fixes = pesdeGenerator.repair(pesdeText, ctx.config)
+		if #fixes > 0 then
 			fsExtra.writeFile(pesdePath, repaired)
 			table.insert(summary.changed, "pesde.toml")
 			if not opts.silent then
-				ui.warn("pesde.toml had a name pesde cannot accept; rewrote it from project.name")
+				ui.warn(`pesde.toml needed a fix for pesde ({table.concat(fixes, ", ")}); updated it`)
 			end
 		end
 	end

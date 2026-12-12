@@ -33,6 +33,11 @@
   project name to `a-z`, `0-9` and `_` (`My Game` -> `my_game/my_game`), `project.name` is trimmed
   and rejects control characters, and `sherpa sync` repairs an invalid name in an existing manifest
   without touching the rest of the file.
+* `pesde.toml` never declared an index, so the first dependency broke resolution:
+  `failed to build dependency graph / index named default not found in manifest`. pesde does not
+  assume a registry, so the generated manifest now carries
+  `[indices] default = "https://github.com/pesde-pkg/index"`, and `sherpa sync` appends that section
+  to an existing manifest that has dependencies but no indices.
 
 ## v0.1.0 — first working prototype
 
