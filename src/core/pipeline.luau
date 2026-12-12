@@ -124,9 +124,11 @@ function Pipeline.build(ctx: types.ProjectContext, profile: types.BuildProfile):
 		if runtime == "roblox" then
 			rojo.build(ctx, target)
 		elseif runtime == "lune" then
+			lune.ensure()
 			ui.warn("lune build cannot bundle require; use it only for single-file entrypoints")
 			runner.mustRun(lune.buildCommand(entry, target), { cwd = ctx.root }, "lune build")
 		else
+			lute.ensure()
 			runner.mustRun(lute.compileCommand(entry, target), { cwd = ctx.root }, "lute compile")
 		end
 
@@ -146,7 +148,14 @@ function Pipeline.runOnce(ctx: types.ProjectContext, extra: { string }?): number
 
 	-- Relative to the project root, for the same reason the compilers need it (see `build`).
 	local entry = ctx.config.project.entry
-	local argv = if runtime == "lune" then lune.runCommand(entry, extra) else lute.runCommand(entry, extra)
+	local argv: { string }
+	if runtime == "lune" then
+		lune.ensure()
+		argv = lune.runCommand(entry, extra)
+	else
+		lute.ensure()
+		argv = lute.runCommand(entry, extra)
+	end
 
 	return runner.runInherit(argv, { cwd = ctx.root })
 end
