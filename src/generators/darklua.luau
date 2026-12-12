@@ -1,5 +1,8 @@
 --!strict
--- Generators for `.sherpa/darklua.dev.json` and `.sherpa/darklua.prod.json`.
+-- Generators for `.sherpa/darklua.<profile>.json`.
+--
+-- `dev`, `prod` and every `[build.profiles.<name>]` produce one file each; the pipeline passes the
+-- profile name to `darklua -c`, so a custom profile is a first-class build, not a special case.
 
 local jsonx = require("@utils/jsonx")
 local types = require("@src/types")
@@ -33,48 +36,32 @@ local function extraRules(ctx: types.ProjectContext): { any }
 	return result
 end
 
-local function sortedDefine(ctx: types.ProjectContext): { string }
+local function sortedDefine(profile: types.BuildProfileConfig): { string }
 	local keys: { string } = {}
-	for key in ctx.config.build.prod.define do
+	for key in profile.define do
 		table.insert(keys, key)
 	end
 	table.sort(keys)
 	return keys
 end
 
---- Dev profile: require conversion only (+ custom rules).
-function Darklua.generateDev(ctx: types.ProjectContext): string
+--- Rules for one profile.
+function Darklua.generate(ctx: types.ProjectContext, profile: types.BuildProfileConfig): string
 	local rules: { any } = {}
 
 	if ctx.config.project.runtime == "roblox" then
 		table.insert(rules, convertRequireRule())
 	end
 
-	for _, rule in extraRules(ctx) do
-		table.insert(rules, rule)
-	end
-
-	return jsonx.encodePretty({ rules = rules }) .. "\n"
-end
-
---- Prod profile: require conversion, constants, inlining and minification.
-function Darklua.generateProd(ctx: types.ProjectContext): string
-	local rules: { any } = {}
-	local prod = ctx.config.build.prod
-
-	if ctx.config.project.runtime == "roblox" then
-		table.insert(rules, convertRequireRule())
-	end
-
-	for _, key in sortedDefine(ctx) do
+	for _, key in sortedDefine(profile) do
 		table.insert(rules, {
 			rule = "inject_global_value",
 			identifier = key,
-			value = prod.define[key],
+			value = profile.define[key],
 		})
 	end
 
-	if prod.inline_constants then
+	if profile.inline_constants then
 		for _, ruleName in
 			{
 				"compute_expression",
@@ -87,7 +74,7 @@ function Darklua.generateProd(ctx: types.ProjectContext): string
 		end
 	end
 
-	if prod.minify then
+	if profile.minify then
 		for _, ruleName in { "remove_comments", "remove_empty_do", "remove_spaces", "rename_variables" } do
 			table.insert(rules, ruleName)
 		end
@@ -98,6 +85,16 @@ function Darklua.generateProd(ctx: types.ProjectContext): string
 	end
 
 	return jsonx.encodePretty({ rules = rules }) .. "\n"
+end
+
+--- The `dev` profile of the project.
+function Darklua.generateDev(ctx: types.ProjectContext): string
+	return Darklua.generate(ctx, ctx.config.build.dev)
+end
+
+--- The `prod` profile of the project.
+function Darklua.generateProd(ctx: types.ProjectContext): string
+	return Darklua.generate(ctx, ctx.config.build.prod)
 end
 
 return table.freeze(Darklua)

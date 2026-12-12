@@ -9,6 +9,7 @@ local fsExtra = require("@utils/fs_extra")
 local state = require("@core/state")
 local stylua = require("@tools/stylua")
 local sync = require("@commands/sync")
+local tasks = require("@core/tasks")
 local types = require("@src/types")
 local ui = require("@utils/ui")
 
@@ -50,6 +51,11 @@ function Check.run(ctx: types.ProjectContext): number
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
 	end)
+
+	local hookCode = tasks.runHook(ctx, "pre_check")
+	if hookCode ~= 0 then
+		return hookCode
+	end
 
 	local rows: { Row } = {}
 	local src = ctx.config.project.src

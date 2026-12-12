@@ -19,6 +19,7 @@ Args.valueFlags = {
 	editor = true,
 	preset = true,
 	test = true,
+	profile = true,
 } :: { [string]: boolean }
 
 --- Whether a flag name expects a value.

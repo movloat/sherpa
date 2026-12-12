@@ -65,23 +65,47 @@ export type EditorConfig = {
 	tasks: boolean,
 }
 
---- `[build.dev]`
-export type BuildDevConfig = {
-	sourcemap: boolean,
-}
-
---- `[build.prod]`
-export type BuildProdConfig = {
+--- `[build.dev]`, `[build.prod]` and `[build.profiles.<name>]` all normalize to this shape.
+export type BuildProfileConfig = {
 	minify: boolean,
 	inline_constants: boolean,
+	sourcemap: boolean,
 	define: { [string]: TomlScalar },
 	output: string?,
 }
+
+--- `[build.dev]`
+export type BuildDevConfig = BuildProfileConfig
+
+--- `[build.prod]`
+export type BuildProdConfig = BuildProfileConfig
+
+--- `[build.profiles.<name>]`, already resolved against its `inherits` base.
+export type BuildProfilesConfig = { [string]: BuildProfileConfig }
 
 --- `[build]`
 export type BuildConfig = {
 	dev: BuildDevConfig,
 	prod: BuildProdConfig,
+	--- Named profiles only; `dev` and `prod` stay in their own fields.
+	profiles: BuildProfilesConfig,
+}
+
+--- One `[tasks]` entry: a command line, plus the globs that make `sherpa dev` rerun it.
+export type TaskConfig = {
+	cmd: string,
+	watch: { string },
+}
+
+--- `[tasks]`
+export type TasksConfig = { [string]: TaskConfig }
+
+--- `[hooks]`: task names per lifecycle point.
+export type HooksConfig = {
+	pre_build: { string },
+	post_build: { string },
+	pre_check: { string },
+	pre_test: { string },
 }
 
 --- `[test]`
@@ -104,6 +128,8 @@ export type SherpaConfig = {
 	aliases: { [string]: string },
 	editor: EditorConfig,
 	build: BuildConfig,
+	tasks: TasksConfig,
+	hooks: HooksConfig,
 	test: TestConfig?,
 	check: CheckConfig,
 	tools: ToolOverrides,
@@ -150,7 +176,7 @@ export type StateData = {
 	lastSync: number,
 }
 
---- Build profile name.
-export type BuildProfile = "dev" | "prod"
+--- Build profile name: `dev`, `prod`, or one from `[build.profiles.<name>]`.
+export type BuildProfile = string
 
 return table.freeze({})

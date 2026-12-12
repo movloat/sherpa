@@ -4,8 +4,10 @@
 local net = require("@std/net")
 local path = require("@std/path")
 
+local configModule = require("@core/config")
 local context = require("@core/context")
 local darkluaGenerator = require("@generators/darklua")
+local darkluaTool = require("@tools/darklua")
 local editors = require("@editors/editors")
 local fsExtra = require("@utils/fs_extra")
 local gitignoreGenerator = require("@generators/gitignore")
@@ -80,8 +82,11 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx, runtimeAliases), summary)
 	writeTracked(ctx, "stylua.toml", styluaGenerator.generate(ctx), summary)
-	writeTracked(ctx, ".sherpa/darklua.dev.json", darkluaGenerator.generateDev(ctx), summary)
-	writeTracked(ctx, ".sherpa/darklua.prod.json", darkluaGenerator.generateProd(ctx), summary)
+
+	for _, profileName in configModule.profileNames(ctx.config) do
+		local profile = configModule.buildProfile(ctx.config, profileName) :: types.BuildProfileConfig
+		writeTracked(ctx, darkluaTool.configPath(profileName), darkluaGenerator.generate(ctx, profile), summary)
+	end
 
 	if ctx.config.project.runtime == "roblox" then
 		local defaultProjectPath = context.pathOf(ctx, "default.project.json")

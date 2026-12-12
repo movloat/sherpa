@@ -604,3 +604,69 @@ it, and `editors.sync` returns the list of `.vscode/` files it changed.
 - [ ] `.vscode/settings.json`, `extensions.json` and `tasks.json` are written and merged, and a second
       `sync` changes nothing.
 - [ ] `doctor --fix` repairs a missing toolchain / missing typedefs, then reports.
+
+---
+
+## 12. v0.1.3 additions (tasks, build profiles, external commands)
+
+Authoritative where it disagrees with sections 4–11.
+
+### 12.1 New modules
+
+| Module | Responsibility |
+| :--- | :--- |
+| `src/core/tasks.luau` | `[tasks]` and `[hooks]`: command lines, hook lists, watch-glob matching, shell execution |
+| `src/core/external.luau` | `sherpa-<name>` discovery: candidate filenames per platform, `.sherpa/bin/` then `PATH`, plugin listing for `help` |
+| `src/utils/glob.luau` | dependency-free glob matcher for `watch` patterns: `*` (one segment), `?`, `**` (any depth), plus `staticPrefix` |
+| `src/commands/task.luau` | `sherpa task <name> [-- args]` and the task/hook listing |
+
+### 12.2 Config additions (`src/core/config.luau`, `src/types.luau`)
+
+* `[tasks] <name> = "command"` or `{ cmd = "...", watch = ["glob", ...] }`. Task names are restricted
+  to `[%w_%-%.]+`; an empty command is an error.
+* `[hooks]` with exactly `pre_build`, `post_build`, `pre_check`, `pre_test`. An unknown hook key, a
+  non-array value or a name that is not a declared task is a config error.
+* `[build.dev]`, `[build.prod]` and `[build.profiles.<name>]` all normalize to
+  `types.BuildProfileConfig` (`minify`, `inline_constants`, `sourcemap`, `define`, `output`). A named
+  profile takes `inherits` (default `prod`), its `define` merges **over** the parent, and cycle /
+  unknown-parent / reserved-name (`dev`, `prod`) cases are config errors.
+* `Config.profileNames(config)` (`dev`, `prod`, then named ones sorted), `Config.buildProfile`,
+  `Config.hasProfile`.
+* `types.BuildProfile` is now `string`.
+
+### 12.3 Commands
+
+* `sherpa task <name> [-- args...]` — runs the command line through the shell from the project root
+  (`Runner.shellArgv`: `%ComSpec% /d /s /c` on Windows, `sh -c` elsewhere). Forwarded arguments are
+  quoted when they contain anything outside `[%w%-%._/:=@%+]`.
+* Hooks: `build` runs `pre_build` before the pipeline and `post_build` after it, `dev` runs
+  `pre_build` at cold start, `check` runs `pre_check`, `test` runs `pre_test`. A non-zero hook exit
+  code becomes the command's exit code.
+* `sherpa build --profile=<name>` and `sherpa dev --profile=<name>`; `--dev` is the legacy alias for
+  `--profile=dev`. `Main.profile` validates the name against `Config.hasProfile`.
+* Unknown commands return `nil` from `Main.dispatch`; `Main.run` then looks for `sherpa-<name>` in
+  `.sherpa/bin/` and `PATH`, runs it with the raw argument tail and returns its exit code. Without a
+  plugin the command exits 2 with a single error line. `sherpa help` prints an `External commands:`
+  section when any plugin is discoverable.
+
+### 12.4 Pipeline
+
+* `sync` writes `.sherpa/darklua.<profile>.json` for every profile; `Pipeline.build` resolves the
+  profile and builds the artifact its `output` names (any profile, not just `prod`).
+* `core/watcher.luau` reports absolute paths in `Batch.files`; `dev` converts them to project-relative
+  paths, matches them against task globs, and adds `Tasks.watchRoots` (collapsed to the shallowest
+  prefix) to the watch set. Watched tasks run before the rebuild of the batch; on Lune/Lute the
+  entrypoint reruns only when a file under `src/` or the entrypoint itself changed.
+
+### 12.5 v0.1.3 acceptance criteria
+
+- [ ] `sherpa task <name>` runs a project command and propagates its exit code; bare `sherpa task`
+      lists tasks and hooks.
+- [ ] `pre_build`/`post_build`/`pre_check`/`pre_test` fire from `build`/`dev`/`check`/`test`, and a
+      failing hook fails the command.
+- [ ] A task with `watch` globs reruns in `sherpa dev` when a matching file changes, before the
+      rebuild, and its directory is watched automatically.
+- [ ] `sherpa build --profile=<name>` generates `.sherpa/darklua.<name>.json` and produces that
+      profile's `output`; an unknown profile exits 2 listing the available names.
+- [ ] `sherpa <unknown>` executes `sherpa-<unknown>` from `.sherpa/bin/` or `PATH` with verbatim
+      arguments and propagates the exit code; `sherpa help` lists discovered plugins.

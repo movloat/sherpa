@@ -120,7 +120,13 @@ port = 34872
   `init`, runtime typedefs (`lune setup` / `lute setup`) merged into `.luaurc`, `.vscode/`
   `extensions.json` + `tasks.json`, `sherpa run`, Lune/Lute dev and build pipelines, `lute check` /
   `lute lint` gates, `doctor --fix`, automatic `roblox_packages` linking.
+* **v0.1.3 (workflow):** `[tasks]` + `sherpa task` with lifecycle hooks (`pre_build`, `post_build`,
+  `pre_check`, `pre_test`), watched tasks inside `sherpa dev`, `[build.profiles.<name>]` with
+  `inherits` and per-profile artifacts, external subcommands (`sherpa-<name>`).
 * **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
   formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`.
-* **v0.3 (unified package layer):** a registry adapter (`wally` + `pesde` + `git`) and automatic
-  repair of exported types (`.d.luau`) on top of Lute's `@std/syntax`.
+* **v0.3 (workspaces):** a root `[workspace]` manifest with `members`, aggregated `check`/`test`/`ci`,
+  `-p <name>` targeting, and local package aliases wired into each member.
+* **v0.4 (unified package layer and caching):** a registry adapter (`wally` + `pesde` + `git`),
+  automatic repair of exported types (`.d.luau`) on top of Lute's `@std/syntax`, and incremental
+  check/build caching keyed by source hashes.

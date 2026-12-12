@@ -1,5 +1,52 @@
 # Changelog
 
+## v0.1.3 - custom tasks, build profiles and external commands
+
+Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+The gap to a Cargo-style workflow: project-specific steps and intermediate builds now live in
+`sherpa.toml` instead of a `Makefile`, and niche tools no longer have to be compiled into sherpa.
+
+### Added
+
+* **`[tasks]` and `sherpa task <name> [-- args]`.** A task is a command line run through the platform
+  shell (`cmd /c`, `sh -c`) from the project root: `assets = "asphalt sync"` or
+  `gen = { cmd = "lute run scripts/gen.luau", watch = ["data/**/*.json"] }`. `sherpa task` without a
+  name lists the tasks, their watch globs and the hooks that use them; forwarded arguments are
+  quoted when they need it.
+* **Lifecycle hooks.** `[hooks] pre_build`, `post_build`, `pre_check`, `pre_test` name tasks to run
+  around `sherpa build`, the `sherpa dev` cold start, `sherpa check` and `sherpa test`. A failing hook
+  stops the command with its exit code, so `sherpa ci` fails with it.
+* **Watched tasks in `sherpa dev`.** A task with `watch` globs runs before the rebuild of the batch
+  that touched its files, and the directories of those globs join the watcher (previously only `src/`
+  and `sherpa.toml` were watched). Glob syntax: `*` within a segment, `?`, and `**` for any depth.
+* **`[build.profiles.<name>]`.** Named build profiles with `inherits` (default `prod`), their own
+  `minify`/`inline_constants`/`sourcemap`, `define` (merged over the parent) and `output`.
+  `sherpa build --profile=<name>` and `sherpa dev --profile=<name>` use them; `sync` writes
+  `.sherpa/darklua.<name>.json` for every profile. `dev` and `prod` stay built in and `--dev` remains
+  an alias for `--profile=dev`.
+* **External subcommands.** `sherpa <name>` falls back to `sherpa-<name>` in `.sherpa/bin/` and then
+  on `PATH`, forwards its arguments verbatim, keeps stdio attached and propagates the exit code.
+  `sherpa help` lists what it found under `External commands:`.
+* `src/utils/glob.luau` — a dependency-free glob matcher (`*`, `?`, `**`), and
+  `@tools/runner.shellArgv` for shell command lines.
+
+### Changed
+
+* `[build.dev]` and `[build.prod]` normalize to one profile shape, so `sourcemap`, `minify`,
+  `inline_constants`, `define` and `output` are accepted in every profile, not just in `prod`.
+* `sherpa build` produces the artifact named by the selected profile's `output` instead of always
+  reading `[build.prod].output`; building the `dev` profile with an `output` set now works too.
+* The watcher reports absolute paths (`core/watcher.luau` `Batch.files`), because a task glob needs
+  the directory, not just the basename.
+* `sherpa dev` on Lune/Lute reruns the entrypoint only when a file under `src/` (or the entrypoint
+  itself) changed; a watched `data/` file now triggers its task without restarting the app.
+
+### Fixed
+
+* An unknown command exited through an uncaught `errors.usage` and printed a Lua stack trace instead
+  of a single error line; it now reports the command and exits 2 (or runs the `sherpa-<name>` plugin).
+
 ## v0.1.2 - zero-setup bootstrap and Lune/Lute parity
 
 Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

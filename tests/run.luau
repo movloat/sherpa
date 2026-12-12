@@ -13,5 +13,7 @@ require("./generators.test")
 require("./templates.test")
 require("./pipeline.test")
 require("./setup.test")
+require("./glob.test")
+require("./workflow.test")
 
 runner.runRegisteredTests()

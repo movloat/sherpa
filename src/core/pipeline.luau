@@ -3,8 +3,10 @@
 
 local path = require("@std/path")
 
+local config = require("@core/config")
 local context = require("@core/context")
 local darklua = require("@tools/darklua")
+local errors = require("@utils/errors")
 local fsExtra = require("@utils/fs_extra")
 local lune = require("@tools/lune")
 local lute = require("@tools/lute")
@@ -88,28 +90,36 @@ function Pipeline.coldStart(ctx: types.ProjectContext, profile: types.BuildProfi
 	return { durationMs = elapsedMs(startedAt), output = nil }
 end
 
---- One-shot build.
+--- One-shot build with a named profile.
 ---
---- Roblox: `rojo sourcemap` -> darklua -> `.sherpa/dist`, then `rojo build` when
---- `build.prod.output` is set. Lune and Lute have no require conversion or minification step:
---- their own compilers read the sources directly and emit the executable named by
---- `build.prod.output`.
-function Pipeline.build(ctx: types.ProjectContext, profile: types.BuildProfile): BuildResult
+--- Roblox: `rojo sourcemap` -> darklua (the profile's rules) -> `.sherpa/dist`, then `rojo build`
+--- into `build.profiles.<name>.output`. Lune and Lute have no require conversion or minification
+--- step: their own compilers read the sources directly and emit the executable named by the
+--- profile's `output`.
+function Pipeline.build(ctx: types.ProjectContext, profileName: types.BuildProfile): BuildResult
 	local startedAt = os.clock()
 	local runtime = ctx.config.project.runtime
+	local profile = config.buildProfile(ctx.config, profileName)
+
+	if profile == nil then
+		errors.config(
+			`unknown build profile "{profileName}" (available: {table.concat(config.profileNames(ctx.config), ", ")})`
+		)
+	end
+	local resolved = profile :: types.BuildProfileConfig
 
 	if runtime == "roblox" then
 		fsExtra.cleanDir(ctx.distDir)
 		Pipeline.refreshBuildProject(ctx)
 		rojo.sourcemap(ctx)
-		darklua.process(ctx, profile)
+		darklua.process(ctx, profileName)
 	end
 
 	local output: string? = nil
-	local configuredOutput = ctx.config.build.prod.output
+	local configuredOutput = resolved.output
 
-	if profile == "prod" and configuredOutput then
-		local target = configuredOutput :: string
+	if configuredOutput then
+		local target = configuredOutput
 		if not path.isAbsolute(target) then
 			target = context.pathOf(ctx, target)
 		end

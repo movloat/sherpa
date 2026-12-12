@@ -1,8 +1,8 @@
 # Release checklist
 
 Gate for a public release. Every item was executed on 2026-12-12 against the working tree that was
-pushed for 0.1.2 (the bootstrap / Lune / Lute parity release); commands are listed so the check
-can be repeated.
+pushed for v0.1.3 (the tasks / build profiles / external commands release); commands are listed so
+the check can be repeated.
 
 ## 1. Repository hygiene
 
@@ -34,7 +34,7 @@ can be repeated.
 | 3.1 | Type checking | `lute check src tests` | ✅ exit 0 |
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
-| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 111/111 |
+| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 143/143 |
 | 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.55 MB |
 | 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
@@ -51,6 +51,11 @@ can be repeated.
 | 3.18 | Lune and Lute builds produce a working artifact | `build.prod.output`, then run the binary | ✅ `lute compile` binary prints the greeting; `lune build` binary prints the greeting (single-file entrypoint) |
 | 3.19 | VS Code files are written and merged | `init --editor=vscode`, then a second `sync` | ✅ `settings.json`, `extensions.json`, `tasks.json`; the second `sync` reports no changes |
 | 3.20 | Space-separated flags work | `init --yes --preset lute-app --no-install --editor none` | ✅ no stray `lute/` directory; unknown values exit 2 with a message |
+| 3.21 | `[tasks]` run and list | `sherpa task` on a project with three tasks, then `sherpa task <name> -- args` | ✅ listing shows commands, watch globs and hooks; forwarded arguments arrive |
+| 3.22 | Lifecycle hooks fire | `sherpa build` with `pre_build` + `post_build` | ✅ both tasks ran around the artifact; a failing hook aborts the command with its exit code |
+| 3.23 | Watched task inside `sherpa dev` | `sherpa dev`, then touch `data/balance.json` | ✅ the watched task ran without restarting the entrypoint |
+| 3.24 | Build profiles | `sherpa build --profile=staging` | ✅ `.sherpa/darklua.staging.json` written (9 rules), `build/staging.exe` produced; `--profile=nope` exits 2 listing `dev, prod, staging` |
+| 3.25 | External subcommands | `.sherpa/bin/sherpa-hello.cmd`, then `sherpa hello a b` | ✅ plugin ran with both arguments, exit code 3 propagated, `sherpa help` listed it under `External commands:` |
 
 ## 4. CI/CD
 
@@ -77,11 +82,11 @@ Notes from the first release attempt (fixed in the repository):
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 5.1 | Version is `0.1.2` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
-| 5.2 | Git tag matches the release | ✅ `v0.1.2` |
+| 5.1 | Version is `0.1.3` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
+| 5.2 | Git tag matches the release | ✅ `v0.1.3` |
 | 5.3 | Repository metadata (description, topics) | ✅ set through `gh repo edit` |
-| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.2.md](release-notes/v0.1.2.md), published as the release body |
-| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.2> |
+| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.3.md](release-notes/v0.1.3.md), published as the release body |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.3> |
 
 ## 6. Known limitations (accepted for v0.1)
 
@@ -102,11 +107,16 @@ Notes from the first release attempt (fixed in the repository):
    blocks the watcher — `sherpa run` exists for those.
 9. **`pesde` is not pinned in `rokit.toml`**: rokit asks for trust per tool on install, so sherpa keeps
    the package manager a `PATH` tool (install it once with `rokit add pesde-pkg/pesde`).
+10. **`[tasks]` are shell command lines.** They run through `cmd /c` / `sh -c`, and forwarded
+    arguments are quoted only when they contain characters outside a conservative safe set — the same
+    contract as `npm run` / `cargo` wrappers. A task that calls `sherpa build` is not detected as
+    recursion.
 
 ## 7. Follow-ups after the release
 
 * Pin `sherpa` itself in `rokit.toml` (needs the release assets to be rokit-resolvable).
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
-* `sherpa logs` (v0.2 roadmap) and Zed/Neovim editor integrations.
+* `sherpa logs` and Zed/Neovim editor integrations (v0.2).
+* `[workspace]` support (v0.3) and incremental check/build caching (v0.4).
 * macOS binary once the runner capacity issue is gone.
 * Revisit `lune build` once Lune learns to bundle `require` in standalone builds.

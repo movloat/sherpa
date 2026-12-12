@@ -63,14 +63,14 @@ function Ci.run(ctx: types.ProjectContext): number
 	end
 
 	local buildCode = step("build", function()
-		local ok, err = pcall(function()
-			build.run(ctx, "prod")
+		local ok, result = pcall(function()
+			return build.run(ctx, "prod")
 		end)
 		if not ok then
-			ui.error(tostring(err))
+			ui.error(tostring(result))
 			return 1
 		end
-		return 0
+		return result or 0
 	end)
 
 	return buildCode

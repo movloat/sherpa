@@ -7,20 +7,45 @@ local args = require("@utils/args")
 local build = require("@commands/build")
 local check = require("@commands/check")
 local ci = require("@commands/ci")
+local config = require("@core/config")
 local context = require("@core/context")
 local create = require("@commands/create")
 local dev = require("@commands/dev")
 local doctor = require("@commands/doctor")
 local errors = require("@utils/errors")
+local external = require("@core/external")
 local hooks = require("@commands/hooks")
 local pkg = require("@commands/pkg")
 local run = require("@commands/run")
+local runner = require("@tools/runner")
 local sync = require("@commands/sync")
+local task = require("@commands/task")
 local test = require("@commands/test")
+local types = require("@src/types")
 local ui = require("@utils/ui")
 local version = require("@src/version")
 
 local Main = {}
+
+--- Directories searched for `sherpa-<name>` plugins, most specific first.
+local function externalDirs(): { string }
+	local root = context.findRoot()
+	if root == nil then
+		return {}
+	end
+
+	return { external.binDir(root) }
+end
+
+--- Index in `argv` of the subcommand token, so an external command gets its arguments verbatim.
+local function commandIndex(argv: { string }, command: string): number?
+	for index, token in argv do
+		if token == command then
+			return index
+		end
+	end
+	return nil
+end
 
 export type CommandDoc = {
 	--- Short syntax shown in the command list, without the `sherpa` prefix.
@@ -43,14 +68,19 @@ local COMMANDS: { [string]: CommandDoc } = {
 		details = "Regenerates `.luaurc` (with the runtime typedef aliases), `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries, `.vscode/settings.json`, `.vscode/extensions.json` and `.vscode/tasks.json` from `sherpa.toml`.",
 	},
 	dev = {
-		usage = "dev",
+		usage = "dev [--profile=<name>]",
 		summary = "dev mode: rojo serve + src/ watcher, or rerun the entrypoint",
-		details = "Roblox: clean rebuild, `rojo serve` and a `src/` watcher. Lune and Lute: the entrypoint runs and re-runs on every change. Stops on Ctrl+C.",
+		details = "Roblox: clean rebuild, `rojo serve` and a `src/` watcher. Lune and Lute: the entrypoint runs and re-runs on every change. `pre_build` hooks run at cold start, and tasks with `watch` globs run before the rebuild of the batch that touched their files. Stops on Ctrl+C.",
 	},
 	build = {
-		usage = "build [--dev]",
-		summary = "one-shot build (prod profile by default)",
-		details = "Runs darklua over `src/` into `.sherpa/dist`. The prod profile also produces `build.prod.output` with the runtime's own tool: `rojo build`, `lune build` or `lute compile`.",
+		usage = "build [--profile=<name>] [--dev]",
+		summary = "one-shot build with a build profile",
+		details = "Uses `prod` by default; `--profile=<name>` picks `dev`, `prod` or a `[build.profiles.<name>]`. Roblox: darklua over `src/` into `.sherpa/dist`, then `rojo build` into the profile's `output`. Lune and Lute: the profile's `output` is produced by `lune build` or `lute compile`.",
+	},
+	task = {
+		usage = "task <name> [-- args...]",
+		summary = "run a [tasks] entry, or list the tasks",
+		details = "Runs the command line of `[tasks].<name>` through the platform shell from the project root; everything after `--` is appended to it. Without a name it lists the tasks and the `[hooks]` that use them.",
 	},
 	run = {
 		usage = "run [-- args...]",
@@ -111,6 +141,7 @@ local COMMAND_ORDER = {
 	"dev",
 	"build",
 	"run",
+	"task",
 	"check",
 	"test",
 	"ci",
@@ -140,6 +171,7 @@ local FLAGS: { FlagDoc } = {
 	{ flag = "--test=<runner>", text = "for init: lute, lune, rocale or none" },
 	{ flag = "--editor=<editor>", text = "for init: vscode or none" },
 	{ flag = "--no-install", text = "for init: skip 'rokit install'" },
+	{ flag = "--profile=<name>", text = "for build/dev: dev, prod or a [build.profiles.<name>]" },
 	{ flag = "--fix", text = "for doctor: install the toolchain and re-sync first" },
 	{ flag = "--force-rojo", text = "for sync: regenerate default.project.json" },
 }
@@ -191,6 +223,20 @@ local function renderHelp(): string
 	for _, line in renderFlags() do
 		table.insert(lines, line)
 	end
+
+	local plugins = external.discover(externalDirs())
+	if #plugins > 0 then
+		table.insert(lines, "")
+		table.insert(lines, "External commands:")
+		local width = 0
+		for _, plugin in plugins do
+			width = math.max(width, #plugin.name)
+		end
+		for _, plugin in plugins do
+			table.insert(lines, `  {pad(plugin.name, width)}  {plugin.path}`)
+		end
+	end
+
 	table.insert(lines, "")
 	table.insert(lines, "Run 'sherpa help <command>' for details on a single command.")
 
@@ -243,7 +289,10 @@ local function runHooks(parsed: args.ParsedArgs): number
 end
 
 --- Run a subcommand and return its exit code.
-function Main.dispatch(parsed: args.ParsedArgs): number
+---
+--- Returns `nil` for a command sherpa does not know, so the caller can look for a
+--- `sherpa-<name>` plugin before reporting an error.
+function Main.dispatch(parsed: args.ParsedArgs): number?
 	local command = parsed.command
 
 	if command == "init" then
@@ -268,13 +317,14 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 	end
 
 	if command == "dev" then
-		dev.run(context.discover())
+		local project = context.discover()
+		dev.run(project, Main.profile(parsed, project.config, "dev"))
 		return 0
 	end
 
 	if command == "build" then
-		build.run(context.discover(), if args.isTrue(parsed, "dev") then "dev" else "prod")
-		return 0
+		local project = context.discover()
+		return build.run(project, Main.profile(parsed, project.config, "prod"))
 	end
 
 	if command == "run" then
@@ -287,6 +337,10 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 
 	if command == "test" then
 		return test.run(context.discover(), parsed.passthrough)
+	end
+
+	if command == "task" then
+		return task.run(context.discover(), parsed.positionals[1], parsed.passthrough)
 	end
 
 	if command == "ci" then
@@ -305,8 +359,47 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 		return pkg.run(context.discover(), command, parsed.positionals)
 	end
 
-	errors.usage(`unknown command "{tostring(command)}". Run 'sherpa help' to list commands.`)
-	return 2
+	-- Not built in: the caller tries `sherpa-<command>` before reporting an error.
+	return nil
+end
+
+--- Resolve `--profile=<name>` (with `--dev` as the legacy alias for `--profile=dev`).
+function Main.profile(parsed: args.ParsedArgs, projectConfig: types.SherpaConfig, fallback: string): string
+	local name = args.value(parsed, "profile")
+	if name == nil and args.isTrue(parsed, "dev") then
+		name = "dev"
+	end
+	if name == nil then
+		return fallback
+	end
+
+	if not config.hasProfile(projectConfig, name :: string) then
+		errors.usage(
+			`unknown build profile "{name}" (available: {table.concat(config.profileNames(projectConfig), ", ")})`
+		)
+	end
+
+	return name :: string
+end
+
+--- Run `sherpa-<name>` when the command is not built in. Returns `nil` when no plugin exists.
+local function runExternal(command: string, raw: { string }): number?
+	local plugin = external.locate(command, externalDirs())
+	if plugin == nil then
+		return nil
+	end
+
+	local argv: { string } = { plugin }
+	local index = commandIndex(raw, command)
+	if index then
+		for position = index + 1, #raw do
+			table.insert(argv, raw[position])
+		end
+	end
+
+	ui.info(`external command: {plugin}`)
+	local code = runner.runInherit(argv, { cwd = process.cwd() })
+	return code
 end
 
 --- Entry point: returns the exit code, never throws.
@@ -343,6 +436,17 @@ function Main.run(argv: { string }): number
 		local message, code = errors.describe(result)
 		ui.error(message)
 		return code
+	end
+
+	if result == nil then
+		-- An unknown command: hand it to `sherpa-<name>` before giving up.
+		local externalCode = runExternal(parsed.command :: string, argv)
+		if externalCode ~= nil then
+			return externalCode :: number
+		end
+
+		ui.error(`unknown command "{parsed.command}". Run 'sherpa help' to list commands.`)
+		return 2
 	end
 
 	return result or 0

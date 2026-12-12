@@ -117,6 +117,34 @@ function Runner.runInherit(argv: { string }, options: RunOptions?): number
 	return result.exitcode
 end
 
+--- Build the argv that runs a command line through the platform shell.
+---
+--- `[tasks]` entries are command lines ("asphalt sync"), not argument lists, so they need a
+--- shell. `isWindows` is a parameter instead of a lookup so the shape can be tested on any OS.
+function Runner.shellArgv(command: string, isWindows: boolean?): { string }
+	local windows = if isWindows == nil then Runner.isWindows() else isWindows
+
+	if windows then
+		local comspec = process.env.ComSpec
+		if comspec == nil or comspec == "" then
+			comspec = "cmd.exe"
+		end
+		return { comspec, "/d", "/s", "/c", command }
+	end
+
+	return { "sh", "-c", command }
+end
+
+--- Run a command line through the shell and collect its output.
+function Runner.shell(command: string, options: RunOptions?): types.RunResult
+	return Runner.run(Runner.shellArgv(command), options)
+end
+
+--- Run a command line through the shell with inherited stdio.
+function Runner.shellInherit(command: string, options: RunOptions?): number
+	return Runner.runInherit(Runner.shellArgv(command), options)
+end
+
 --- First non-empty output line - usually the tool version.
 --- `nil` if the tool does not respond (for example a rokit shim without a project manifest).
 function Runner.versionOf(name: string): string?

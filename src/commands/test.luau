@@ -5,6 +5,7 @@ local errors = require("@utils/errors")
 local runner = require("@tools/runner")
 local state = require("@core/state")
 local sync = require("@commands/sync")
+local tasks = require("@core/tasks")
 local types = require("@src/types")
 local ui = require("@utils/ui")
 
@@ -34,6 +35,11 @@ function Test.run(ctx: types.ProjectContext, extra: { string }): number
 	state.ensureSynced(ctx, function(project)
 		sync.run(project, { silent = true })
 	end)
+
+	local hookCode = tasks.runHook(ctx, "pre_test")
+	if hookCode ~= 0 then
+		return hookCode
+	end
 
 	local config = ctx.config.test
 	if config == nil then

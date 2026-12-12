@@ -15,6 +15,7 @@ local Watcher = {}
 export type Batch = {
 	changed: boolean,
 	renamed: boolean,
+	--- Absolute paths of the files that changed, sorted.
 	files: { string },
 }
 
@@ -66,7 +67,12 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 				pending.changed = true
 			end
 
-			pending.files[filename] = true
+			-- Absolute path: a task glob such as `data/**/*.json` needs the directory too, and a
+			-- bare basename cannot be matched against it.
+			local absolute = if filename == nil or filename == ""
+				then target
+				else path.format(path.join(target, filename))
+			pending.files[absolute] = true
 			schedule()
 		end)
 
