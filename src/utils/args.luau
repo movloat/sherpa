@@ -10,9 +10,30 @@ export type ParsedArgs = {
 
 local Args = {}
 
+--- Flags that take a value. `--flag value` is accepted as well as `--flag=value`, so
+--- `sherpa init --runtime lute` no longer reads `lute` as a directory name.
+Args.valueFlags = {
+	name = true,
+	runtime = true,
+	target = true,
+	editor = true,
+	preset = true,
+	test = true,
+} :: { [string]: boolean }
+
+--- Whether a flag name expects a value.
+function Args.takesValue(name: string): boolean
+	return Args.valueFlags[name] == true
+end
+
+local function isFlag(token: string): boolean
+	return string.sub(token, 1, 1) == "-" and #token > 1
+end
+
 --- Parse `process.args`.
 ---
---- Supported: `--name`, `--name=value`, `--` (everything after it goes verbatim into `passthrough`).
+--- Supported: `--name`, `--name=value`, `--name value` (for the flags in `Args.valueFlags`),
+--- `-x`, `--` (everything after it goes verbatim into `passthrough`).
 function Args.parse(argv: { string }): ParsedArgs
 	local parsed: ParsedArgs = {
 		command = nil,
@@ -38,7 +59,13 @@ function Args.parse(argv: { string }): ParsedArgs
 			if equals then
 				parsed.flags[string.sub(body, 1, equals - 1)] = string.sub(body, equals + 1)
 			else
-				parsed.flags[body] = "true"
+				local nextToken = argv[index + 1]
+				if Args.takesValue(body) and nextToken ~= nil and not isFlag(nextToken) then
+					parsed.flags[body] = nextToken
+					index += 1
+				else
+					parsed.flags[body] = "true"
+				end
 			end
 		elseif string.sub(token, 1, 1) == "-" and #token > 1 then
 			parsed.flags[string.sub(token, 2)] = "true"

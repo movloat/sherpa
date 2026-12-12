@@ -132,4 +132,40 @@ runtime = "lute"
 	end)
 end)
 
+test.suite("config.entry", function(suite)
+	suite:case("defaults to src/main.luau for lune and lute", function(assert)
+		assert.eq(parseOrFail(helpers.minimalConfig("lute", nil)).project.entry, "src/main.luau")
+		assert.eq(parseOrFail(helpers.minimalConfig("lune", nil)).project.entry, "src/main.luau")
+	end)
+
+	suite:case("defaults to src/main.server.luau for roblox", function(assert)
+		assert.eq(parseOrFail(helpers.minimalConfig("roblox", "game")).project.entry, "src/main.server.luau")
+	end)
+
+	suite:case("accepts a custom entrypoint", function(assert)
+		local parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. 'entry = "src/cli.luau"\n')
+		assert.eq(parsed.project.entry, "src/cli.luau")
+	end)
+
+	suite:case("rejects an absolute entrypoint", function(assert)
+		local message = expectConfigError(helpers.minimalConfig("lute", nil) .. 'entry = "/etc/passwd"\n')
+		assert.strContains(message, "project.entry")
+	end)
+
+	suite:case("reads the new editor and check switches", function(assert)
+		local parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
+
+[editor]
+type = "vscode"
+tasks = false
+
+[check]
+lute = false
+]])
+		assert.eq(parsed.editor.tasks, false)
+		assert.eq(parsed.editor.extensions, true)
+		assert.eq(parsed.check.lute, false)
+	end)
+end)
+
 return true

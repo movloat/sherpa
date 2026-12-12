@@ -35,6 +35,30 @@ test.suite("args.parse", function(suite)
 		assert.eq(args.has(parsed, "dev"), true)
 		assert.eq(args.isTrue(parsed, "dev"), false)
 	end)
+
+	suite:case("a value flag can be separated by a space", function(assert)
+		local parsed = args.parse({ "init", "--runtime", "lute", "--yes" })
+
+		assert.eq(parsed.command, "init")
+		assert.eq(args.value(parsed, "runtime"), "lute")
+		assert.eq(#parsed.positionals, 0)
+	end)
+
+	suite:case("a switch does not swallow the next token", function(assert)
+		local parsed = args.parse({ "init", "demo", "--yes", "--preset", "lute-app" })
+
+		assert.eq(parsed.positionals[1], "demo")
+		assert.eq(args.value(parsed, "preset"), "lute-app")
+		assert.eq(args.isTrue(parsed, "yes"), true)
+	end)
+
+	suite:case("a value flag never eats the next flag", function(assert)
+		local parsed = args.parse({ "init", "--runtime", "--yes" })
+
+		assert.eq(args.value(parsed, "runtime"), nil)
+		assert.eq(args.isTrue(parsed, "runtime"), true)
+		assert.eq(args.isTrue(parsed, "yes"), true)
+	end)
 end)
 
 return true

@@ -1,5 +1,69 @@
 # Changelog
 
+## v0.1.2 - zero-setup bootstrap and Lune/Lute parity
+
+Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+A new project now comes out of `sherpa init` ready to build, check and test on all three runtimes:
+the toolchain is installed for the preset, the editor types are wired, and the Lune and Lute
+pipelines do more than run darklua over the sources.
+
+### Added
+
+* **Presets.** `sherpa init` starts with one of seven presets — `roblox-game`, `roblox-plugin`,
+  `roblox-package`, `lune-app`, `lune-package`, `lute-app`, `lute-package` — selectable in the
+  wizard or with `--preset=<name>`. `lute-package` gained a real template (it reused `lute-general`).
+* **The toolchain installs itself.** `init` writes the preset-aware `rokit.toml`, runs
+  `rokit install --no-trust-check` (skip with `--no-install`) and reports what it installed.
+* **Runtime typedefs.** `sync` runs `lune setup` / `lute setup` in a scratch directory under
+  `.sherpa/` and merges the resulting aliases (`@lune`, `@std`, `@lute`, `@transform`, `@lint`) into
+  the generated `.luaurc`. A fresh Lute project no longer fails `sherpa check` with
+  `Unknown require: .../@lute/process.lua`.
+* **Test setup in the wizard.** `--test=lute|lune|rocale|none` (or the preset default) writes `[test]`
+  and scaffolds `tests/run.luau` with a starter test that passes on both Lune and Lute.
+* **VS Code out of the box.** `sync` writes `.vscode/extensions.json` (luau-lsp, Stylua, plus Rojo on
+  Roblox) and `.vscode/tasks.json` (`sherpa: dev`, `build`, `check`, `test`), both merged into
+  existing files instead of overwritten. Toggle with `[editor].extensions` / `[editor].tasks`.
+* **`sherpa run [-- args]`** — run the entrypoint once on Lune or Lute.
+* **Lune/Lute dev loop.** `sherpa dev` no longer starts a watcher that has nothing to do: it runs the
+  entrypoint and re-runs it on every change.
+* **Lune/Lute builds.** `build.prod.output` now produces a real artifact for every runtime:
+  `rojo build` (`.rbxl`), `lune build` (standalone executable) or `lute compile` (native binary).
+* **Lute gates in `sherpa check`.** `lute check` and `lute lint` run on the `lute` runtime
+  (`[check].lute`, default `true`), next to `stylua --check` and `luau-lsp analyze`.
+* **`sherpa doctor --fix`** — runs `rokit install` and `sync`, then reports. `doctor` also checks the
+  tools the preset actually needs, `rokit` itself, and whether the runtime typedef alias is present.
+* **`project.entry`** (`src/main.luau` by default) names the Lune/Lute entrypoint.
+
+### Changed
+
+* `rokit.toml` is generated per preset: `stylua` and `luau-lsp` everywhere, plus `rojo`/`darklua` on
+  Roblox, `lune` on Lune, `lute` on Lute, and the `[test]` runner when it has a pin. A pure Lune or
+  Lute project no longer installs Rojo.
+* A generated `rokit.toml` carries a `# sherpa-managed` marker and is regenerated on `sync`, so a
+  preset switch drops tools that are no longer needed. A hand-written file only gains the pins it is
+  missing — nothing of yours is removed.
+* `pesde` is no longer pinned in `rokit.toml` (rokit would ask for trust on every install); it stays
+  a `PATH` tool reported by `doctor`. `lune` and `lute` are pinned by version.
+* darklua is a Roblox-only step. Lune and Lute resolve `.luaurc` aliases themselves, so `sherpa dev`/
+  `build` hand the sources to the runtime and skip the `require` rewrite.
+* `sherpa add` / `sherpa install` / `sherpa sync` link `roblox_packages/` and
+  `roblox_server_packages/` into `default.project.json` themselves instead of telling you to run
+  `sherpa sync --force-rojo`.
+* `luau-lsp analyze` ignores the home-directory typedef stores (`**/.lune/**`, `**/.lute/**`);
+  otherwise it analysed Lute's own typedefs and failed a clean project with dozens of type errors.
+
+### Fixed
+
+* `sherpa check` on Lute projects reported `Unknown require: .../@lute/process.lua` — the typedefs
+  and the aliases that point at them were never generated.
+* `lute compile` with an absolute entry path produced a binary that died at startup with
+  `error requiring module "@lute/process": could not reset to requiring context`. The compilers now
+  receive the entry relative to the project root.
+* `sherpa init --runtime lute` (space-separated) was parsed as the flag `runtime=true` plus a
+  positional directory named `lute`, silently creating the project in a subdirectory. `init` now
+  reports an unknown runtime instead of guessing.
+
 ## v0.1.1 - English CLI, packages in Studio
 
 Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

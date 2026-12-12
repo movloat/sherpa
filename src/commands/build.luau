@@ -20,8 +20,12 @@ function Build.run(ctx: types.ProjectContext, profile: types.BuildProfile)
 
 	if result.output then
 		ui.ok(`built: {result.output} ({rendered})`)
-	else
+	elseif ctx.config.project.runtime == "roblox" then
 		ui.ok(`{profile} build is ready: .sherpa/dist ({rendered})`)
+	else
+		ui.info(
+			`nothing to pre-process for {ctx.config.project.runtime}: set build.prod.output to produce an executable`
+		)
 	end
 end
 

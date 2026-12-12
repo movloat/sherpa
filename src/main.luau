@@ -14,6 +14,7 @@ local doctor = require("@commands/doctor")
 local errors = require("@utils/errors")
 local hooks = require("@commands/hooks")
 local pkg = require("@commands/pkg")
+local run = require("@commands/run")
 local sync = require("@commands/sync")
 local test = require("@commands/test")
 local ui = require("@utils/ui")
@@ -33,28 +34,33 @@ export type CommandDoc = {
 local COMMANDS: { [string]: CommandDoc } = {
 	init = {
 		usage = "init [dir]",
-		summary = "create a project (interactive wizard)",
-		details = "Runs the wizard and writes `sherpa.toml`, the `src/` tree, configs and IDE settings. Pass `--yes` to skip every prompt and use defaults.",
+		summary = "create a project (presets or the interactive wizard)",
+		details = "Runs the wizard and writes `sherpa.toml`, the `src/` tree, the starter test, `rokit.toml`, configs and IDE settings, then installs the pinned toolchain with `rokit install`. Pass `--yes` to skip every prompt and use defaults, `--preset=<name>` to pick a ready-made layout, `--no-install` to leave installation to CI.",
 	},
 	sync = {
 		usage = "sync",
 		summary = "generate configs and IDE settings",
-		details = "Regenerates `.luaurc`, `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries and editor settings from `sherpa.toml`.",
+		details = "Regenerates `.luaurc` (with the runtime typedef aliases), `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries, `.vscode/settings.json`, `.vscode/extensions.json` and `.vscode/tasks.json` from `sherpa.toml`.",
 	},
 	dev = {
 		usage = "dev",
-		summary = "dev mode: cold start + rojo serve + src/ watcher",
-		details = "Does a clean rebuild, starts `rojo serve` and watches `src/`, re-running the pipeline on every change. Stops on Ctrl+C.",
+		summary = "dev mode: rojo serve + src/ watcher, or rerun the entrypoint",
+		details = "Roblox: clean rebuild, `rojo serve` and a `src/` watcher. Lune and Lute: the entrypoint runs and re-runs on every change. Stops on Ctrl+C.",
 	},
 	build = {
 		usage = "build [--dev]",
 		summary = "one-shot build (prod profile by default)",
-		details = "Runs darklua over `src/` into `.sherpa/dist`. With `--dev` it uses the dev profile; the prod profile also runs `rojo build` when `build.prod.output` is set.",
+		details = "Runs darklua over `src/` into `.sherpa/dist`. The prod profile also produces `build.prod.output` with the runtime's own tool: `rojo build`, `lune build` or `lute compile`.",
+	},
+	run = {
+		usage = "run [-- args...]",
+		summary = "run the entrypoint once (Lune and Lute)",
+		details = "Executes `project.entry` with `lune run` or `lute run`; everything after `--` is forwarded to the script.",
 	},
 	check = {
 		usage = "check",
-		summary = "stylua --check + luau-lsp analyze",
-		details = "Refreshes generated configs when needed, then runs the formatting and type-checking gates.",
+		summary = "stylua --check + luau-lsp analyze (+ lute check/lint)",
+		details = "Refreshes generated configs when needed, then runs the formatting and type-checking gates. On the `lute` runtime it also runs `lute check` and `lute lint` (`[check].lute`).",
 	},
 	["test"] = {
 		usage = "test [-- args...]",
@@ -67,9 +73,9 @@ local COMMANDS: { [string]: CommandDoc } = {
 		details = "Runs every stage in order and stops at the first failure; meant for CI jobs.",
 	},
 	doctor = {
-		usage = "doctor",
+		usage = "doctor [--fix]",
 		summary = "environment diagnostics",
-		details = "Checks the toolchain, the Rojo Studio plugin, generated configs and the project state hash, then prints a status table.",
+		details = "Checks the toolchain the preset needs, the Rojo Studio plugin, runtime typedefs, generated configs and the project state hash. `--fix` runs `rokit install` and `sync` first, then reports.",
 	},
 	hooks = {
 		usage = "hooks install|uninstall",
@@ -104,6 +110,7 @@ local COMMAND_ORDER = {
 	"sync",
 	"dev",
 	"build",
+	"run",
 	"check",
 	"test",
 	"ci",
@@ -126,10 +133,14 @@ local FLAGS: { FlagDoc } = {
 	{ flag = "--no-color", text = "disable ANSI colors (or set NO_COLOR)" },
 	{ flag = "--force", text = "for init: overwrite sherpa.toml" },
 	{ flag = "--yes", text = "for init: no prompts, use defaults" },
+	{ flag = "--preset=<name>", text = "for init: roblox-game, roblox-plugin, roblox-package, lune-app, ..." },
 	{ flag = "--name=<name>", text = "for init: project name" },
 	{ flag = "--runtime=<runtime>", text = "for init: roblox, lune or lute" },
 	{ flag = "--target=<target>", text = "for init: runtime-specific target" },
+	{ flag = "--test=<runner>", text = "for init: lute, lune, rocale or none" },
 	{ flag = "--editor=<editor>", text = "for init: vscode or none" },
+	{ flag = "--no-install", text = "for init: skip 'rokit install'" },
+	{ flag = "--fix", text = "for doctor: install the toolchain and re-sync first" },
 	{ flag = "--force-rojo", text = "for sync: regenerate default.project.json" },
 }
 
@@ -243,7 +254,10 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 			runtime = args.value(parsed, "runtime"),
 			target = args.value(parsed, "target"),
 			editor = args.value(parsed, "editor"),
+			preset = args.value(parsed, "preset"),
+			test = args.value(parsed, "test"),
 			yes = args.isTrue(parsed, "yes"),
+			noInstall = args.isTrue(parsed, "no-install"),
 		})
 		return 0
 	end
@@ -263,6 +277,10 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 		return 0
 	end
 
+	if command == "run" then
+		return run.run(context.discover(), parsed.passthrough)
+	end
+
 	if command == "check" then
 		return check.run(context.discover())
 	end
@@ -276,7 +294,7 @@ function Main.dispatch(parsed: args.ParsedArgs): number
 	end
 
 	if command == "doctor" then
-		return doctor.run(context.discover())
+		return doctor.run(context.discover(), { fix = args.isTrue(parsed, "fix") })
 	end
 
 	if command == "hooks" then

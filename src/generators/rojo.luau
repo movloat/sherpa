@@ -139,6 +139,53 @@ function Rojo.mapsPath(projectText: string, relative: string): boolean
 	return treeMapsPath(decoded, relative)
 end
 
+--- Where pesde package directories belong in a Rojo tree.
+Rojo.linkTargets = {
+	roblox_packages = { service = "ReplicatedStorage", node = "Packages" },
+	roblox_server_packages = { service = "ServerScriptService", node = "ServerPackages" },
+} :: { [string]: { service: string, node: string } }
+
+--- Insert the missing `$path` for a package directory into an existing project file.
+---
+--- `sync` leaves a hand-edited `default.project.json` alone, so a directory that appears after
+--- the first `pesde install` stays invisible to Rojo. Returns the new text, the original text
+--- when nothing was missing, or `nil` when the file cannot be parsed.
+function Rojo.linkPath(projectText: string, relative: string): string?
+	local target = Rojo.linkTargets[relative]
+	if target == nil then
+		return nil
+	end
+
+	local ok, decoded = pcall(jsonx.decode, projectText)
+	if not ok or typeof(decoded) ~= "table" then
+		return nil
+	end
+
+	local root = decoded :: { [string]: any }
+	local tree = root.tree
+	if typeof(tree) ~= "table" then
+		return nil
+	end
+
+	if treeMapsPath(tree, relative) then
+		return projectText
+	end
+
+	local treeTable = tree :: { [string]: any }
+	local parent = treeTable
+	if treeTable["$className"] == "DataModel" then
+		local service = treeTable[target.service]
+		if typeof(service) ~= "table" then
+			service = { ["$className"] = target.service }
+			treeTable[target.service] = service
+		end
+		parent = service :: { [string]: any }
+	end
+
+	parent[target.node] = { ["$path"] = relative }
+	return jsonx.encodePretty(root) .. "\n"
+end
+
 --- Generate `.sherpa/build.project.json` (or the dev variant) from `default.project.json`.
 ---
 --- `distFolder` names the directory inside `.sherpa/` the rewritten `$path`s point at:

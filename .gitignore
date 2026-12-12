@@ -15,6 +15,9 @@ sourcemap.json
 .agents/
 .env
 
+# Local notes, not part of the repository
+feature_request.md
+
 # OS noise
 .DS_Store
 Thumbs.db

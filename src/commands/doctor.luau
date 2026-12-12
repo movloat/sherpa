@@ -1,5 +1,8 @@
 --!strict
--- `sherpa doctor`: environment and config diagnostics. Changes nothing on disk.
+-- `sherpa doctor [--fix]`: environment and config diagnostics.
+--
+-- Without `--fix` nothing on disk changes. With it, the repairable rows are fixed first
+-- (`sync`, `rokit install`) and the report runs afterwards, so the output shows the result.
 
 local path = require("@std/path")
 local process = require("@lute/process")
@@ -7,22 +10,26 @@ local process = require("@lute/process")
 local context = require("@core/context")
 local editors = require("@editors/editors")
 local fsExtra = require("@utils/fs_extra")
+local jsonc = require("@utils/jsonc")
 local runner = require("@tools/runner")
 local rojoGenerator = require("@generators/rojo")
 local state = require("@core/state")
 local sync = require("@commands/sync")
+local toolchain = require("@src/toolchain")
 local types = require("@src/types")
 local ui = require("@utils/ui")
 
 local Doctor = {}
+
+export type Options = {
+	fix: boolean?,
+}
 
 export type ReportRow = {
 	label: string,
 	status: "pass" | "fail" | "skip" | "warn",
 	detail: string?,
 }
-
-local BASE_BINARIES: { string } = { "git", "pesde", "stylua", "luau-lsp", "darklua" }
 
 local function addRow(rows: { ReportRow }, label: string, status: "pass" | "fail" | "skip" | "warn", detail: string?)
 	local row: ReportRow = { label = label, status = status, detail = detail }
@@ -42,7 +49,7 @@ local function checkBinary(rows: { ReportRow }, name: string, required: boolean)
 			rows,
 			name,
 			"warn",
-			`does not respond to --version: {failure or "?"} (is rokit.toml required in the project?)`
+			`does not respond to --version: {failure or "?"} (run 'rokit install' in the project?)`
 		)
 		return
 	end
@@ -128,23 +135,106 @@ local function checkRojoPlugin(rows: { ReportRow })
 		rows,
 		"Rojo plugin",
 		"warn",
-		"not found; install Rojo in Studio (Creator Store -> Plugins) or as a local .rbxm"
+		"not found; install Rojo in Studio (Creator Store -> Plugins) or run 'rojo plugin install'"
 	)
 end
 
+--- Aliases the runtime typedef setup is expected to add to `.luaurc`.
+local RUNTIME_ALIAS: { [string]: string } = {
+	lune = "lune",
+	lute = "std",
+}
+
+local function checkRuntimeTypes(rows: { ReportRow }, ctx: types.ProjectContext)
+	local expected = RUNTIME_ALIAS[ctx.config.project.runtime]
+	if expected == nil then
+		return
+	end
+
+	local text = fsExtra.readFile(context.pathOf(ctx, ".luaurc"))
+	if text == nil then
+		addRow(rows, `{ctx.config.project.runtime} types`, "fail", ".luaurc is missing; run 'sherpa sync'")
+		return
+	end
+
+	local ok, decoded = pcall(jsonc.parse, text :: string)
+	if not ok or typeof(decoded) ~= "table" then
+		addRow(rows, `{ctx.config.project.runtime} types`, "fail", ".luaurc is not valid JSON")
+		return
+	end
+
+	local aliases = (decoded :: { [string]: any }).aliases
+	if typeof(aliases) ~= "table" or (aliases :: { [string]: any })[expected] == nil then
+		addRow(
+			rows,
+			`{ctx.config.project.runtime} types`,
+			"warn",
+			`no @{expected} alias; install {ctx.config.project.runtime} and run 'sherpa doctor --fix'`
+		)
+		return
+	end
+
+	addRow(rows, `{ctx.config.project.runtime} types`, "pass", `@{expected} is mapped in .luaurc`)
+end
+
+local function checkRokit(rows: { ReportRow }, ctx: types.ProjectContext)
+	local binary = runner.which("rokit")
+	if binary == nil then
+		addRow(rows, "rokit", "warn", "not found in PATH; 'sherpa doctor --fix' cannot install the toolchain")
+		return
+	end
+
+	if not fsExtra.isFile(context.pathOf(ctx, "rokit.toml")) then
+		addRow(rows, "rokit", "warn", "rokit.toml is missing; run 'sherpa sync'")
+		return
+	end
+
+	addRow(rows, "rokit", "pass", "rokit.toml present")
+end
+
+--- Repairs that `--fix` can perform. Returns a short description of everything it changed.
+function Doctor.fix(ctx: types.ProjectContext): { string }
+	local actions: { string } = {}
+
+	if runner.which("rokit") ~= nil and fsExtra.isFile(context.pathOf(ctx, "rokit.toml")) then
+		local code = runner.runInherit({ "rokit", "install", "--no-trust-check" }, { cwd = ctx.root })
+		table.insert(actions, if code == 0 then "rokit install" else `rokit install failed (code {code})`)
+	end
+
+	local summary = sync.run(ctx, { silent = true })
+	if #summary.changed > 0 then
+		table.insert(actions, `sync: {table.concat(summary.changed, ", ")}`)
+	end
+
+	return actions
+end
+
 --- Run the checks. Returns the exit code (1 if any `fail`).
-function Doctor.run(ctx: types.ProjectContext): number
+function Doctor.run(ctx: types.ProjectContext, options: Options?): number
+	local opts: Options = options or {}
+
+	if opts.fix then
+		ui.header("Repairing")
+		for _, action in Doctor.fix(ctx) do
+			ui.ok(action)
+		end
+	end
+
 	local rows: { ReportRow } = {}
 	local isRoblox = ctx.config.project.runtime == "roblox"
+	local tools = toolchain.doctorTools(ctx.config)
+	local reported: { [string]: boolean } = {}
 
 	addRow(rows, "sherpa.toml", "pass", ctx.configPath)
 
-	for _, name in BASE_BINARIES do
+	checkBinary(rows, "git", false)
+	for _, name in tools do
+		reported[name] = true
 		checkBinary(rows, name, true)
 	end
+	checkRokit(rows, ctx)
 
 	if isRoblox then
-		checkBinary(rows, "rojo", true)
 		checkRojoPlugin(rows)
 	else
 		addRow(rows, "rojo", "skip", `not needed for {ctx.config.project.runtime}`)
@@ -152,7 +242,11 @@ function Doctor.run(ctx: types.ProjectContext): number
 
 	local testConfig = ctx.config.test
 	if testConfig then
-		checkBinary(rows, if testConfig.runner == "rocale" then "rocale-cli" else testConfig.runner, true)
+		local binary = toolchain.runnerBinary(testConfig.runner)
+		-- The runtime a test runner needs is often already pinned and reported above.
+		if not reported[binary] then
+			checkBinary(rows, binary, true)
+		end
 	else
 		addRow(rows, "test runner", "skip", "[test] section is not configured")
 	end
@@ -162,6 +256,8 @@ function Doctor.run(ctx: types.ProjectContext): number
 	else
 		addRow(rows, ".luaurc", "fail", "run 'sherpa sync'")
 	end
+
+	checkRuntimeTypes(rows, ctx)
 
 	if isRoblox then
 		if fsExtra.isFile(ctx.globalTypesPath) then
@@ -177,7 +273,7 @@ function Doctor.run(ctx: types.ProjectContext): number
 			elseif rojoGenerator.mapsPath(projectText :: string, "roblox_packages") then
 				addRow(rows, "roblox packages", "pass", "linked in default.project.json")
 			else
-				addRow(rows, "roblox packages", "warn", "not linked; run 'sherpa sync --force-rojo'")
+				addRow(rows, "roblox packages", "warn", "not linked; run 'sherpa sync'")
 			end
 		end
 	end

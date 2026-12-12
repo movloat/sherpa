@@ -1,5 +1,9 @@
 --!strict
--- `sherpa dev`: cold start, watcher for `src/`, and `rojo serve`.
+-- `sherpa dev`: cold start plus a `src/` watcher.
+--
+-- Roblox: darklua -> `.sherpa/dist-dev` and `rojo serve` (Studio picks changes up live).
+-- Lune / Lute: the entrypoint is executed, then re-executed on every change. A long-running
+-- entrypoint blocks the watcher while it runs, which is why `sherpa run` exists for those.
 
 local process = require("@lute/process")
 local task = require("@lute/task")
@@ -61,15 +65,25 @@ function Dev.run(ctx: types.ProjectContext)
 		table.insert(roots, context.pathOf(ctx, "default.project.json"))
 	end
 
+	local function runEntrypoint()
+		local code = pipeline.runOnce(ctx)
+		if code ~= 0 then
+			ui.warn(`entrypoint exited with code {code}`)
+		end
+	end
+
 	local function rebuild(batch: watcherModule.Batch)
 		local rebuildStarted = os.clock()
+
+		if not isRoblox then
+			runEntrypoint()
+			return
+		end
 
 		local ok, err = pcall(function()
 			if batch.renamed then
 				pipeline.refreshDevProject(ctx)
-				if isRoblox then
-					rojo.sourcemap(ctx)
-				end
+				rojo.sourcemap(ctx)
 			end
 			darklua.process(ctx, "dev", pipeline.devDist)
 		end)
@@ -93,7 +107,8 @@ function Dev.run(ctx: types.ProjectContext)
 			shutdown(if code == 0 then 0 else 1)
 		end)
 	else
-		ui.info("rojo is not needed: runtime without Roblox")
+		ui.info(`watching {ctx.config.project.src}/; reruns on change (Ctrl+C to stop)`)
+		runEntrypoint()
 	end
 
 	while not stopped do

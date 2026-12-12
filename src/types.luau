@@ -53,12 +53,16 @@ export type ProjectConfig = {
 	runtime: Runtime,
 	target: Target,
 	src: string,
+	--- Entrypoint for `sherpa run`/`dev`/`build` on the `lune` and `lute` runtimes.
+	entry: string,
 }
 
 --- `[editor]`
 export type EditorConfig = {
 	type: EditorType,
 	nesting: boolean,
+	extensions: boolean,
+	tasks: boolean,
 }
 
 --- `[build.dev]`
@@ -90,6 +94,8 @@ export type TestConfig = {
 export type CheckConfig = {
 	strict: boolean,
 	format: boolean,
+	--- Run `lute check` and `lute lint` (only meaningful for the `lute` runtime).
+	lute: boolean,
 }
 
 --- Normalised `sherpa.toml`.

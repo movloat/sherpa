@@ -1,7 +1,8 @@
 --!strict
--- `sherpa check`: stylua --check + luau-lsp analyze.
+-- `sherpa check`: stylua --check + luau-lsp analyze, plus `lute check`/`lute lint` on Lute.
 
 local luauLsp = require("@tools/luau_lsp")
+local lute = require("@tools/lute")
 local rojo = require("@tools/rojo")
 local runner = require("@tools/runner")
 local fsExtra = require("@utils/fs_extra")
@@ -31,6 +32,17 @@ local function detailOf(result: types.RunResult): string?
 	end
 
 	return runner.tail(trimmed, 6)
+end
+
+--- Run one extra command and record it as a row.
+local function addRow(rows: { Row }, label: string, argv: { string }, root: string)
+	local result = runner.run(argv, { cwd = root })
+	local row: Row = {
+		label = label,
+		status = if result.ok then "pass" else "fail",
+		detail = detailOf(result),
+	}
+	table.insert(rows, row)
 end
 
 --- Run quality checks. Returns the exit code (1 if something failed).
@@ -66,6 +78,16 @@ function Check.run(ctx: types.ProjectContext): number
 		detail = detailOf(analyzed),
 	}
 	table.insert(rows, analyzeRow)
+
+	if ctx.config.project.runtime == "lute" and ctx.config.check.lute then
+		if lute.available() then
+			addRow(rows, "lute check", lute.checkCommand({ src }), ctx.root)
+			addRow(rows, "lute lint", lute.lintCommand({ src }), ctx.root)
+		else
+			local skipRow: Row = { label = "lute check", status = "skip", detail = "lute not found in PATH" }
+			table.insert(rows, skipRow)
+		end
+	end
 
 	local failed = 0
 	for _, row in rows do

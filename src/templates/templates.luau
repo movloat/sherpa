@@ -4,6 +4,7 @@
 local luneGeneral = require("./lune_general")
 local lunePackage = require("./lune_package")
 local luteGeneral = require("./lute_general")
+local lutePackage = require("./lute_package")
 local robloxGame = require("./roblox_game")
 local robloxPackage = require("./roblox_package")
 local robloxPlugin = require("./roblox_plugin")
@@ -20,7 +21,7 @@ local REGISTRY: { [string]: FileSet } = {
 	lune_general = luneGeneral.files,
 	lune_package = lunePackage.files,
 	lute_general = luteGeneral.files,
-	lute_package = luteGeneral.files,
+	lute_package = lutePackage.files,
 }
 
 --- Template for a runtime/target pair.

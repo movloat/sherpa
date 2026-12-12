@@ -22,6 +22,13 @@ local DEFAULT_TARGET: { [string]: string } = {
 	lute = "general",
 }
 
+--- Entrypoint used by `run`/`dev`/`build` when `project.entry` is not set.
+local DEFAULT_ENTRY: { [string]: string } = {
+	roblox = "src/main.server.luau",
+	lune = "src/main.luau",
+	lute = "src/main.luau",
+}
+
 local EDITOR_TYPES: { string } = { "vscode", "zed", "neovim", "none" }
 local TEST_RUNNERS: { string } = { "lune", "lute", "rocale" }
 
@@ -154,18 +161,24 @@ local function parseProject(raw: any): types.ProjectConfig
 
 	local src = optionalString(section.src, "project.src") or "src"
 
+	local entry = optionalString(section.entry, "project.entry") or DEFAULT_ENTRY[runtime] or "src/main.luau"
+	if string.sub(entry, 1, 1) == "/" or (entry):match("^%a:[/\\]") then
+		errors.config(`project.entry must be relative to the project root, got "{entry}"`)
+	end
+
 	return {
 		name = name,
 		runtime = runtime :: types.Runtime,
 		target = (target :: any) :: types.Target,
 		src = src,
+		entry = entry,
 	}
 end
 
 local function parseEditor(raw: any): types.EditorConfig
 	local section = optionalTable(raw, "editor")
 	if section == nil then
-		return { type = "none", nesting = true }
+		return { type = "none", nesting = true, extensions = true, tasks = true }
 	end
 
 	local editorType = optionalString(section.type, "editor.type") or "none"
@@ -176,6 +189,8 @@ local function parseEditor(raw: any): types.EditorConfig
 	return {
 		type = editorType :: types.EditorType,
 		nesting = expectBoolean(section.nesting, "editor.nesting", true),
+		extensions = expectBoolean(section.extensions, "editor.extensions", true),
+		tasks = expectBoolean(section.tasks, "editor.tasks", true),
 	}
 end
 
@@ -221,12 +236,13 @@ end
 local function parseCheck(raw: any): types.CheckConfig
 	local section = optionalTable(raw, "check")
 	if section == nil then
-		return { strict = true, format = true }
+		return { strict = true, format = true, lute = true }
 	end
 
 	return {
 		strict = expectBoolean(section.strict, "check.strict", true),
 		format = expectBoolean(section.format, "check.format", true),
+		lute = expectBoolean(section.lute, "check.lute", true),
 	}
 end
 

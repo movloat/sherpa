@@ -37,6 +37,10 @@ function LuauLsp.analyzeArgs(ctx: types.ProjectContext, paths: { string }): { st
 
 	table.insert(argv, "--ignore=**/*_packages/**")
 	table.insert(argv, "--ignore=**/.lute/**")
+	-- The Lune and Lute typedef stores live in the home directory, outside the project, but
+	-- luau-lsp still analyses every file reachable through an alias and reports errors that
+	-- come from the typedefs themselves rather than from the project.
+	table.insert(argv, "--ignore=**/.lune/**")
 
 	for _, item in paths do
 		table.insert(argv, item)

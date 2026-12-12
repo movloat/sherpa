@@ -8,6 +8,7 @@ local process = require("@lute/process")
 local context = require("@core/context")
 local fsExtra = require("@utils/fs_extra")
 local jsonc = require("@utils/jsonc")
+local jsonx = require("@utils/jsonx")
 local runner = require("@tools/runner")
 local types = require("@src/types")
 
@@ -98,8 +99,142 @@ local function existingPatterns(existingText: string): { [string]: any }
 	return copy
 end
 
+--- Extensions every project wants, plus the Roblox-only ones.
+function Vscode.recommendedExtensions(runtime: types.Runtime): { string }
+	local list: { string } = { "johnnymorganz.luau-lsp", "johnnymorganz.stylua" }
+	if runtime == "roblox" then
+		table.insert(list, "evaera.vscode-rojo")
+	end
+	return list
+end
+
+--- Task definitions for `.vscode/tasks.json`, so the sherpa commands are one click away.
+function Vscode.taskDefinitions(config: types.SherpaConfig): { any }
+	local tasks: { any } = {
+		{
+			label = "sherpa: dev",
+			type = "shell",
+			command = "sherpa dev",
+			problemMatcher = {},
+			isBackground = true,
+			group = "build",
+		},
+		{
+			label = "sherpa: build",
+			type = "shell",
+			command = "sherpa build",
+			problemMatcher = {},
+			group = { kind = "build", isDefault = true },
+		},
+		{
+			label = "sherpa: check",
+			type = "shell",
+			command = "sherpa check",
+			problemMatcher = {},
+			group = "test",
+		},
+	}
+
+	if config.test then
+		table.insert(tasks, {
+			label = "sherpa: test",
+			type = "shell",
+			command = "sherpa test",
+			problemMatcher = {},
+			group = { kind = "test", isDefault = true },
+		})
+	end
+
+	return tasks
+end
+
+local function readJsonTable(pathValue: string): { [string]: any }
+	local text = fsExtra.readFile(pathValue)
+	if text == nil then
+		return {}
+	end
+
+	local ok, decoded = pcall(jsonc.parse, text :: string)
+	if not ok or typeof(decoded) ~= "table" then
+		return {}
+	end
+
+	return decoded :: { [string]: any }
+end
+
+local function listOf(value: any): { any }
+	return if typeof(value) == "table" then value :: { any } else {}
+end
+
+--- Merge the recommended extensions into `.vscode/extensions.json`. Returns `true` if changed.
+function Vscode.syncExtensions(ctx: types.ProjectContext): boolean
+	local target = path.format(path.join(context.vscodeDir(ctx), "extensions.json"))
+	local existing = readJsonTable(target)
+	local recommendations = listOf(existing.recommendations)
+
+	local seen: { [string]: boolean } = {}
+	for _, entry in recommendations do
+		if type(entry) == "string" then
+			seen[string.lower(entry :: string)] = true
+		end
+	end
+
+	local added = false
+	for _, extension in Vscode.recommendedExtensions(ctx.config.project.runtime) do
+		if not seen[extension] then
+			table.insert(recommendations, extension)
+			seen[extension] = true
+			added = true
+		end
+	end
+
+	if not added then
+		return false
+	end
+
+	existing.recommendations = recommendations :: any
+	return fsExtra.writeIfChanged(target, jsonx.encodePretty(existing) .. "\n")
+end
+
+--- Merge the sherpa tasks into `.vscode/tasks.json`. Returns `true` if changed.
+function Vscode.syncTasks(ctx: types.ProjectContext): boolean
+	local target = path.format(path.join(context.vscodeDir(ctx), "tasks.json"))
+	local existing = readJsonTable(target)
+	local tasks = listOf(existing.tasks)
+
+	local labels: { [string]: boolean } = {}
+	for _, task in tasks do
+		if typeof(task) == "table" then
+			local label = (task :: { [string]: any }).label
+			if type(label) == "string" then
+				labels[label :: string] = true
+			end
+		end
+	end
+
+	local added = false
+	for _, task in Vscode.taskDefinitions(ctx.config) do
+		local label = task.label :: string
+		if not labels[label] then
+			table.insert(tasks, task)
+			labels[label] = true
+			added = true
+		end
+	end
+
+	if not added then
+		return false
+	end
+
+	if existing.version == nil then
+		existing.version = "2.0.0"
+	end
+	existing.tasks = tasks :: any
+	return fsExtra.writeIfChanged(target, jsonx.encodePretty(existing) .. "\n")
+end
+
 --- Patch `.vscode/settings.json`. Returns `true` if the file changed.
-function Vscode.sync(ctx: types.ProjectContext): boolean
+function Vscode.syncSettings(ctx: types.ProjectContext): boolean
 	local settingsPath = path.format(path.join(context.vscodeDir(ctx), "settings.json"))
 	local existing = fsExtra.readFile(settingsPath) or ""
 	local updates: { [string]: any } = {}
@@ -161,6 +296,25 @@ end
 --- Whether the project has a `.vscode/` directory.
 function Vscode.isConfigured(ctx: types.ProjectContext): boolean
 	return fs.exists(path.join(context.vscodeDir(ctx), "settings.json"))
+end
+
+--- Write every VS Code file for the project. Returns the relative paths that changed.
+function Vscode.sync(ctx: types.ProjectContext): { string }
+	local changed: { string } = {}
+
+	if Vscode.syncSettings(ctx) then
+		table.insert(changed, ".vscode/settings.json")
+	end
+
+	if ctx.config.editor.extensions and Vscode.syncExtensions(ctx) then
+		table.insert(changed, ".vscode/extensions.json")
+	end
+
+	if ctx.config.editor.tasks and Vscode.syncTasks(ctx) then
+		table.insert(changed, ".vscode/tasks.json")
+	end
+
+	return changed
 end
 
 return table.freeze(Vscode)

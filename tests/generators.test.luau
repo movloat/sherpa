@@ -51,6 +51,31 @@ test.suite("generator.luaurc", function(suite)
 		assert.eq(aliases.roblox_packages, nil)
 		helpers.cleanup(ctx.root)
 	end)
+
+	suite:case("merges the runtime typedef aliases verbatim", function(assert)
+		local ctx = helpers.project("luaurc-types", helpers.minimalConfig("lute", nil))
+		local generated = luaurcGenerator.generate(ctx, {
+			std = "~/.lute/typedefs/1.0.1/std",
+			lute = "~/.lute/typedefs/1.0.1/lute",
+		})
+		local aliases = asTable(asTable(jsonx.decode(generated)).aliases)
+
+		-- A home-relative path must not be turned into a project-relative one.
+		assert.eq(aliases.std, "~/.lute/typedefs/1.0.1/std")
+		assert.eq(aliases.lute, "~/.lute/typedefs/1.0.1/lute")
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("a user alias wins over a runtime typedef alias", function(assert)
+		local text = helpers.minimalConfig("lute", nil) .. '\n[aliases]\nstd = "src/std"\n'
+		local ctx = helpers.project("luaurc-types-conflict", text)
+
+		local generated = luaurcGenerator.generate(ctx, { std = "~/.lute/typedefs/1.0.1/std" })
+		local aliases = asTable(asTable(jsonx.decode(generated)).aliases)
+
+		assert.eq(aliases.std, "./src/std")
+		helpers.cleanup(ctx.root)
+	end)
 end)
 
 test.suite("generator.stylua", function(suite)
@@ -185,6 +210,52 @@ test.suite("generator.rojo", function(suite)
 		assert.eq(asTable(replicated.Shared)["$path"], "dist/shared")
 		assert.eq(asTable(replicated.Packages)["$path"], "../roblox_packages")
 		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("linkPath adds the missing package node under the service", function(assert)
+		local source = jsonx.encodePretty({
+			name = "demo",
+			tree = {
+				["$className"] = "DataModel",
+				ServerScriptService = { ["$className"] = "ServerScriptService" },
+			},
+		})
+
+		local linked = rojoGenerator.linkPath(source, "roblox_packages") :: string
+		local replicated = asTable(asTable(asTable(jsonx.decode(linked)).tree).ReplicatedStorage)
+
+		assert.eq(asTable(replicated.Packages)["$path"], "roblox_packages")
+		assert.eq(asTable(replicated)["$className"], "ReplicatedStorage")
+		-- Second run is a no-op.
+		assert.eq(rojoGenerator.linkPath(linked, "roblox_packages"), linked)
+	end)
+
+	suite:case("linkPath puts server packages next to the server scripts", function(assert)
+		local source = jsonx.encodePretty({
+			name = "demo",
+			tree = {
+				["$className"] = "DataModel",
+				ServerScriptService = { ["$className"] = "ServerScriptService" },
+			},
+		})
+
+		local linked = rojoGenerator.linkPath(source, "roblox_server_packages") :: string
+		local server = asTable(asTable(asTable(jsonx.decode(linked)).tree).ServerScriptService)
+
+		assert.eq(asTable(server.ServerPackages)["$path"], "roblox_server_packages")
+		assert.eq(rojoGenerator.mapsPath(linked, "roblox_server_packages"), true)
+	end)
+
+	suite:case("linkPath handles a non-DataModel tree and bad input", function(assert)
+		local source = jsonx.encodePretty({
+			name = "demo",
+			tree = { ["$path"] = "src" },
+		})
+
+		local linked = rojoGenerator.linkPath(source, "roblox_packages") :: string
+		assert.eq(asTable(asTable(jsonx.decode(linked)).tree).Packages["$path"], "roblox_packages")
+		assert.eq(rojoGenerator.linkPath("not json", "roblox_packages"), nil)
+		assert.eq(rojoGenerator.linkPath(source, "luau_packages"), nil)
 	end)
 end)
 

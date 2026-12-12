@@ -15,6 +15,7 @@ local pesdeGenerator = require("@generators/pesde")
 local rokitGenerator = require("@generators/rokit")
 local state = require("@core/state")
 local styluaGenerator = require("@generators/stylua")
+local typedefs = require("@core/typedefs")
 local types = require("@src/types")
 local ui = require("@utils/ui")
 
@@ -75,7 +76,9 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 	fsExtra.ensureDir(ctx.sherpaDir)
 
-	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx), summary)
+	local runtimeAliases = typedefs.aliases(ctx, opts.silent)
+
+	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx, runtimeAliases), summary)
 	writeTracked(ctx, "stylua.toml", styluaGenerator.generate(ctx), summary)
 	writeTracked(ctx, ".sherpa/darklua.dev.json", darkluaGenerator.generateDev(ctx), summary)
 	writeTracked(ctx, ".sherpa/darklua.prod.json", darkluaGenerator.generateProd(ctx), summary)
@@ -96,27 +99,34 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 			table.insert(summary.unchanged, "default.project.json")
 		end
 
+		-- Link package directories that appeared after the file was written, before the
+		-- build/dev variants are derived from it.
+		for relative in rojoGenerator.linkTargets do
+			if fsExtra.isDir(context.pathOf(ctx, relative)) then
+				local linked = rojoGenerator.linkPath(existing :: string, relative)
+				if linked ~= nil and linked ~= existing then
+					fsExtra.writeFile(defaultProjectPath, linked :: string)
+					existing = linked
+					table.insert(summary.changed, "default.project.json")
+					if not opts.silent then
+						ui.info(`linked {relative}/ into default.project.json`)
+					end
+				end
+			end
+		end
+
 		local buildProject = rojoGenerator.generateBuildProject(ctx, existing :: string)
 		writeTracked(ctx, ".sherpa/build.project.json", buildProject, summary)
 
 		local devProject = rojoGenerator.generateBuildProject(ctx, existing :: string, "dist-dev")
 		writeTracked(ctx, ".sherpa/dev.project.json", devProject, summary)
-
-		if
-			not opts.silent
-			and fsExtra.isDir(context.pathOf(ctx, "roblox_packages"))
-			and not rojoGenerator.mapsPath(existing :: string, "roblox_packages")
-		then
-			ui.warn("roblox_packages/ exists but default.project.json does not link it; run 'sherpa sync --force-rojo'")
-		end
 	end
 
 	local gitignoreText = fsExtra.readFile(context.pathOf(ctx, ".gitignore"))
 	writeTracked(ctx, ".gitignore", gitignoreGenerator.generate(gitignoreText), summary)
 
-	if not fsExtra.isFile(context.pathOf(ctx, "rokit.toml")) then
-		writeTracked(ctx, "rokit.toml", rokitGenerator.generate(), summary)
-	end
+	local rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
+	writeTracked(ctx, rokitGenerator.fileName, rokitGenerator.update(fsExtra.readFile(rokitPath), ctx.config), summary)
 
 	local pesdePath = context.pathOf(ctx, "pesde.toml")
 	local pesdeText = fsExtra.readFile(pesdePath)
@@ -136,8 +146,8 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 	ensureGlobalTypes(ctx, summary)
 
-	if editors.sync(ctx) then
-		table.insert(summary.changed, ".vscode/settings.json")
+	for _, relative in editors.sync(ctx) do
+		table.insert(summary.changed, relative)
 	end
 
 	state.markSynced(ctx)

@@ -523,3 +523,84 @@ Implement in stages, verifying each stage before moving to the next:
   only on structural changes and never allows parallel `darklua` runs.
 - [ ] `lute compile` builds the project into a standalone executable with no external dependency on
   the `src/templates/` folder.
+
+---
+
+## 11. v0.1.2 additions (presets, bootstrap, Lune/Lute parity)
+
+This section is authoritative where it disagrees with sections 4–8, which describe v0.1.1.
+
+### 11.1 New modules
+
+| Module | Responsibility |
+| :--- | :--- |
+| `src/core/presets.luau` | the seven built-in presets (`roblox-game`, `roblox-plugin`, `roblox-package`, `lune-app`, `lune-package`, `lute-app`, `lute-package`): runtime, target, description, default `[test]` runner |
+| `src/core/typedefs.luau` | runs `lune setup` / `lute setup` in `.sherpa/typedefs/`, harvests the `.luaurc` aliases it writes, caches them per runtime, removes the scratch directory |
+| `src/tools/lune.luau`, `src/tools/lute.luau` | argv builders for `lune run`/`build` and `lute check`/`lint`/`run`/`compile`; `available()` helpers |
+| `src/commands/run.luau` | `sherpa run [-- args...]` |
+
+### 11.2 Config additions (`src/core/config.luau`)
+
+* `[project].entry` — entrypoint for `run`/`dev`/`build`; defaults to `src/main.luau` (`lune`, `lute`)
+  and `src/main.server.luau` (`roblox`). An absolute path is a config error.
+* `[editor].extensions`, `[editor].tasks` — write `.vscode/extensions.json` / `.vscode/tasks.json`
+  (both default `true`).
+* `[check].lute` — run `lute check` + `lute lint` on the `lute` runtime (default `true`).
+
+### 11.3 Toolchain and `rokit.toml`
+
+* `src/toolchain.luau` holds every pin and the per-runtime sets: core `stylua`, `luau-lsp`; plus
+  `rojo` + `darklua` (roblox), `lune` (lune), `lute` (lute), plus the `[test]` runner when sherpa knows
+  a pin for it. `pesde` is deliberately unpinned (rokit would require a trust prompt per tool);
+  `Toolchain.doctorTools` is the set `doctor` expects on `PATH`.
+* `src/generators/rokit.luau`:
+  * `generate(config)` — a managed file, carrying `# sherpa-managed`;
+  * `update(existing, config)` — a managed file is regenerated (a preset switch drops stale tools); a
+    hand-written file only gains the pins it is missing, appended inside `[tools]`.
+* `init` writes `rokit.toml` before `sync`, then runs `rokit install --no-trust-check`
+  (`--no-install` skips it). `sync` re-runs `Rokit.update` on every invocation.
+
+### 11.4 `sherpa init`
+
+Order: resolve preset/runtime/target/test runner → write `sherpa.toml` → scaffold the template →
+scaffold `tests/run.luau` when a runner is configured → write `rokit.toml` → `rokit install` →
+`sync` → `git init` + first commit. `--preset` wins over `--runtime`; the interactive flow starts
+with a preset menu whose last entry is `custom` (the runtime/target prompts).
+
+### 11.5 `sherpa sync`
+
+`.luaurc` now receives the runtime typedef aliases from `core/typedefs` (user aliases win, the
+home-relative paths are not normalized). `roblox_packages` / `roblox_server_packages` are linked into
+an existing `default.project.json` through `Rojo.linkPath` before the build/dev trees are derived from
+it, and `editors.sync` returns the list of `.vscode/` files it changed.
+
+### 11.6 Pipelines
+
+* `dev`: roblox unchanged (darklua → `.sherpa/dist-dev` + `rojo serve`); lune/lute run the entrypoint
+  once and re-run it on every change (synchronously — `run` exists for long-running entrypoints).
+* `build`: darklua runs for `roblox` only. With `profile == "prod"` and `build.prod.output` set, the
+  artifact comes from `rojo build`, `lune build` or `lute compile`. The compilers receive the entry
+  **relative to the project root**: an absolute entry makes `lute compile` emit a binary that fails
+  with `could not reset to requiring context`.
+* `check`: `stylua --check`, `luau-lsp analyze`, and on `lute` also `lute check` + `lute lint`.
+  `luau-lsp analyze` ignores `**/.lute/**` and `**/.lune/**`: those directories hold the runtime's own
+  typedefs, and analysing them fails an otherwise clean project.
+* `doctor`: reports the tools `Toolchain.doctorTools` names, `rokit`, the runtime typedef alias and
+  the linked package directories; `--fix` runs `rokit install --no-trust-check` and `sync` first.
+
+### 11.7 CLI parsing
+
+`--flag value` is accepted for the value flags in `Args.valueFlags` (`name`, `runtime`, `target`,
+`editor`, `preset`, `test`), next to `--flag=value`. Switches never consume the following token, so
+`init demo --yes --preset lute-app` keeps both the directory and the preset.
+
+### 11.8 v0.1.2 acceptance criteria
+
+- [ ] `sherpa init` for any preset leaves `doctor`, `check`, `test` and `build` green with no manual
+      edits; a pure Lune/Lute project never installs `rojo`.
+- [ ] `.luaurc` carries the runtime typedef aliases, and `luau-lsp analyze` does not analyse the
+      global typedef stores.
+- [ ] `[test].runner` adds its runtime to `rokit.toml` in a Roblox project.
+- [ ] `.vscode/settings.json`, `extensions.json` and `tasks.json` are written and merged, and a second
+      `sync` changes nothing.
+- [ ] `doctor --fix` repairs a missing toolchain / missing typedefs, then reports.

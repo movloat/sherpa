@@ -32,8 +32,8 @@ function Editors.detect(ctx: types.ProjectContext): types.EditorType
 	return "none"
 end
 
---- Apply the editor settings. Returns `true` if anything changed.
-function Editors.sync(ctx: types.ProjectContext): boolean
+--- Apply the editor settings. Returns the relative paths that changed.
+function Editors.sync(ctx: types.ProjectContext): { string }
 	local editorType = Editors.detect(ctx)
 
 	if editorType == "vscode" then
@@ -41,10 +41,10 @@ function Editors.sync(ctx: types.ProjectContext): boolean
 	end
 
 	if editorType == "zed" or editorType == "neovim" then
-		ui.warn(`editor setup for "{editorType}" arrives in v0.2, skipping`)
+		ui.warn(`editor setup for "{editorType}" is not supported yet, skipping`)
 	end
 
-	return false
+	return {}
 end
 
 --- Validate the editor settings (for `doctor`).

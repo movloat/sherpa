@@ -12,5 +12,6 @@ require("./config.test")
 require("./generators.test")
 require("./templates.test")
 require("./pipeline.test")
+require("./setup.test")
 
 runner.runRegisteredTests()

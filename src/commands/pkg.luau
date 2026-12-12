@@ -35,13 +35,27 @@ function Pkg.run(ctx: types.ProjectContext, subcommand: string, args: { string }
 	end)
 
 	if ctx.config.project.runtime == "roblox" then
-		local projectText = fsExtra.readFile(context.pathOf(ctx, "default.project.json"))
-		if
-			projectText ~= nil
-			and fsExtra.isDir(context.pathOf(ctx, "roblox_packages"))
-			and not rojoGenerator.mapsPath(projectText :: string, "roblox_packages")
-		then
-			ui.warn("roblox_packages/ is not linked in default.project.json; run 'sherpa sync --force-rojo'")
+		local projectPath = context.pathOf(ctx, "default.project.json")
+		local projectText = fsExtra.readFile(projectPath)
+
+		if projectText ~= nil then
+			local linkedAny = false
+			local current = projectText :: string
+
+			for relative in rojoGenerator.linkTargets do
+				if fsExtra.isDir(context.pathOf(ctx, relative)) then
+					local linked = rojoGenerator.linkPath(current, relative)
+					if linked ~= nil and linked ~= current then
+						current = linked
+						linkedAny = true
+						ui.ok(`linked {relative}/ into default.project.json`)
+					end
+				end
+			end
+
+			if linkedAny then
+				fsExtra.writeFile(projectPath, current)
+			end
 		end
 
 		local ok = pcall(rojo.sourcemap, ctx)

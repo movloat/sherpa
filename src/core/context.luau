@@ -73,6 +73,11 @@ function Context.srcPath(ctx: types.ProjectContext): string
 	return Context.pathOf(ctx, ctx.config.project.src)
 end
 
+--- Absolute path to the runtime entrypoint (`project.entry`, `src/main.luau` by default).
+function Context.entryPath(ctx: types.ProjectContext): string
+	return Context.pathOf(ctx, ctx.config.project.entry)
+end
+
 --- Absolute path to the `.vscode` directory.
 function Context.vscodeDir(ctx: types.ProjectContext): string
 	return Context.pathOf(ctx, ".vscode")

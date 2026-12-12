@@ -116,7 +116,11 @@ port = 34872
 
 * **v0.1 (MVP prototype):** `sherpa.toml`, `init`, `sync` (including the VS Code JSONC patcher and
   fileNesting), `dev`, `build`, `check`, `test`, `ci`, `doctor`, `hooks`, `pesde` forwarding.
+* **v0.1.2 (bootstrap and runtime parity):** presets for all three runtimes, `rokit install` from
+  `init`, runtime typedefs (`lune setup` / `lute setup`) merged into `.luaurc`, `.vscode/`
+  `extensions.json` + `tasks.json`, `sherpa run`, Lune/Lute dev and build pipelines, `lute check` /
+  `lute lint` gates, `doctor --fix`, automatic `roblox_packages` linking.
 * **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
-  formatting Roblox Studio logs), toolchain version management (integration with `rokit`/`foreman`).
+  formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`.
 * **v0.3 (unified package layer):** a registry adapter (`wally` + `pesde` + `git`) and automatic
   repair of exported types (`.d.luau`) on top of Lute's `@std/syntax`.

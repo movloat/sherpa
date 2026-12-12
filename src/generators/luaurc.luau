@@ -21,7 +21,13 @@ function Luaurc.normalizeAliasPath(value: string): string
 end
 
 --- Generate the contents of `.luaurc`.
-function Luaurc.generate(ctx: types.ProjectContext): string
+---
+--- `runtimeAliases` come from `core/typedefs`: `lune`/`lute` typedef generators expect their
+--- libraries to be importable as `@lune/*` and `@std/*`, and those aliases point at a
+--- home-relative typedef directory (`~/.lute/typedefs/<version>/std`). They are added verbatim:
+--- normalizing them would turn a home path into a project-relative one. A user alias of the same
+--- name wins.
+function Luaurc.generate(ctx: types.ProjectContext, runtimeAliases: { [string]: string }?): string
 	local aliases: { [string]: string } = {}
 
 	for name, target in ctx.config.aliases do
@@ -31,6 +37,14 @@ function Luaurc.generate(ctx: types.ProjectContext): string
 	for _, directory in Luaurc.packageDirs do
 		if aliases[directory] == nil and fs.exists(path.join(ctx.root, directory)) then
 			aliases[directory] = `./{directory}`
+		end
+	end
+
+	if runtimeAliases then
+		for name, target in runtimeAliases do
+			if aliases[name] == nil then
+				aliases[name] = target
+			end
 		end
 	end
 

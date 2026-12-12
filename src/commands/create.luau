@@ -1,5 +1,5 @@
 --!strict
--- `sherpa init`: interactive project creation wizard.
+-- `sherpa init`: project creation wizard.
 
 local path = require("@std/path")
 local process = require("@lute/process")
@@ -8,8 +8,8 @@ local context = require("@core/context")
 local errors = require("@utils/errors")
 local fsExtra = require("@utils/fs_extra")
 local git = require("@tools/git")
+local presets = require("@core/presets")
 local runner = require("@tools/runner")
-local pesdeGenerator = require("@generators/pesde")
 local rokitGenerator = require("@generators/rokit")
 local sync = require("@commands/sync")
 local templates = require("@templates/templates")
@@ -26,7 +26,10 @@ export type Options = {
 	runtime: string?,
 	target: string?,
 	editor: string?,
+	preset: string?,
+	test: string?,
 	yes: boolean?,
+	noInstall: boolean?,
 }
 
 local RUNTIME_LABELS: { string } = {
@@ -36,6 +39,16 @@ local RUNTIME_LABELS: { string } = {
 }
 
 local RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
+
+--- Test runner choices; the empty string means "no [test] section".
+local TEST_CHOICES: { string } = { "lute", "lune", "rocale", "none" }
+
+--- Runner picked for `--yes` when the user did not choose one.
+local DEFAULT_RUNNER: { [string]: string } = {
+	roblox = "lute",
+	lune = "lune",
+	lute = "lute",
+}
 
 local function targetsFor(runtime: types.Runtime): { types.Target }
 	if runtime == "roblox" then
@@ -56,7 +69,8 @@ local function configTable(
 	name: string,
 	runtime: types.Runtime,
 	target: types.Target,
-	editorType: string
+	editorType: string,
+	testRunner: string?
 ): { [string]: types.TomlValue }
 	local aliases: { [string]: types.TomlValue } = {}
 	if runtime == "roblox" then
@@ -67,7 +81,7 @@ local function configTable(
 		end
 	end
 
-	return {
+	local config: { [string]: any } = {
 		project = {
 			name = name,
 			runtime = runtime,
@@ -78,6 +92,8 @@ local function configTable(
 		editor = {
 			type = editorType,
 			nesting = true,
+			extensions = true,
+			tasks = true,
 		},
 		build = {
 			dev = { sourcemap = true },
@@ -90,8 +106,15 @@ local function configTable(
 		check = {
 			strict = true,
 			format = true,
+			lute = true,
 		},
 	}
+
+	if testRunner then
+		config.test = { runner = testRunner, entrypoint = "tests/run.luau" }
+	end
+
+	return config :: { [string]: types.TomlValue }
 end
 
 local function defaultName(root: string): string
@@ -115,25 +138,29 @@ local function scaffold(ctx: types.ProjectContext, runtime: types.Runtime, targe
 	return written
 end
 
-local function ensurePesde(ctx: types.ProjectContext): boolean
-	local target = context.pathOf(ctx, "pesde.toml")
-	if fsExtra.isFile(target) then
-		return false
+--- Starter test the configured runner can execute right away.
+local STARTER_TEST = [[
+--!strict
+-- Starter test: `sherpa test` runs this file with the runner from sherpa.toml.
+
+local checks = 0
+
+local function expect(condition: boolean, message: string)
+	if not condition then
+		error(`check failed: {message}`, 0)
 	end
-
-	fsExtra.writeFile(target, pesdeGenerator.generate(ctx.config))
-
-	return true
+	checks += 1
 end
 
-local function ensureRokit(ctx: types.ProjectContext): boolean
-	local target = context.pathOf(ctx, "rokit.toml")
-	if fsExtra.isFile(target) then
-		return false
-	end
+expect(1 + 1 == 2, "math still works")
+expect(#("sherpa") == 6, "string length survives")
 
-	fsExtra.writeFile(target, rokitGenerator.generate())
-	return true
+print(`ok - {checks} checks passed`)
+]]
+
+local function scaffoldTest(ctx: types.ProjectContext): string
+	fsExtra.writeFile(context.pathOf(ctx, "tests/run.luau"), STARTER_TEST)
+	return "tests/run.luau"
 end
 
 local function initGit(ctx: types.ProjectContext)
@@ -153,6 +180,28 @@ local function initGit(ctx: types.ProjectContext)
 
 	git.addAll(ctx.root)
 	git.commit(ctx.root, "chore: init project with sherpa")
+end
+
+--- Install the pinned toolchain.
+---
+--- `rokit` asks for trust the first time it installs a tool; sherpa pins exact versions from the
+--- official registry, so the prompt is skipped and the decision is printed instead. Without that,
+--- "install everything for me" would mean answering a prompt per tool.
+local function installToolchain(ctx: types.ProjectContext): boolean
+	if runner.which("rokit") == nil then
+		ui.warn("rokit not found in PATH - run 'rokit install' yourself after installing rokit")
+		return false
+	end
+
+	ui.info("installing pinned tools (rokit install --no-trust-check)")
+
+	local code = runner.runInherit({ "rokit", "install", "--no-trust-check" }, { cwd = ctx.root })
+	if code ~= 0 then
+		ui.warn(`rokit install exited with code {code}; run 'rokit install' manually to finish the setup`)
+		return false
+	end
+
+	return true
 end
 
 local function runtimeFrom(value: string?): types.Runtime?
@@ -179,10 +228,85 @@ local function targetFrom(runtime: types.Runtime, value: string?): types.Target?
 	return nil
 end
 
+type Choice = {
+	runtime: types.Runtime,
+	target: types.Target,
+	testRunner: string?,
+}
+
+--- Resolve runtime/target/test runner from flags, the preset, or the wizard prompts.
+local function choose(opts: Options): Choice
+	local explicitRuntime = runtimeFrom(opts.runtime)
+	if opts.runtime ~= nil and explicitRuntime == nil then
+		errors.usage(`init: unknown runtime "{opts.runtime}"`)
+	end
+
+	local preset = if opts.preset then presets.get(opts.preset :: string) else nil
+	if opts.preset ~= nil and preset == nil then
+		errors.usage(`init: unknown preset "{opts.preset}" (available: {table.concat(presets.names(), ", ")})`)
+	end
+
+	local runtime = explicitRuntime
+	local target: types.Target? = nil
+	local testRunner: string? = nil
+
+	if preset then
+		if runtime == nil then
+			runtime = preset.runtime
+		end
+		target = targetFrom(runtime :: types.Runtime, opts.target) or preset.target
+		testRunner = preset.testRunner
+	elseif runtime then
+		target = targetFrom(runtime :: types.Runtime, opts.target)
+		if opts.target ~= nil and target == nil then
+			errors.usage(`init: target "{opts.target}" is not available for runtime "{runtime}"`)
+		end
+	elseif not opts.yes then
+		local labels = presets.labels()
+		table.insert(labels, "custom - choose runtime and target yourself")
+		local index = ui.select("Preset", labels, 1)
+		local chosen = presets.list[index]
+
+		if chosen then
+			runtime = chosen.runtime
+			target = chosen.target
+			testRunner = chosen.testRunner
+		end
+	end
+
+	if runtime == nil then
+		runtime = if opts.yes then "roblox" else RUNTIMES[ui.select("Runtime", RUNTIME_LABELS, 1)]
+	end
+	local selectedRuntime = runtime :: types.Runtime
+
+	if target == nil then
+		target = if opts.yes
+			then targetsFor(selectedRuntime)[1]
+			else targetsFor(selectedRuntime)[ui.select("Target", targetLabels(selectedRuntime), 1)]
+	end
+	local selectedTarget = target :: types.Target
+
+	if opts.test ~= nil then
+		if opts.test == "none" then
+			testRunner = nil
+		elseif table.find(TEST_CHOICES, opts.test :: string) then
+			testRunner = opts.test
+		else
+			errors.usage(`init: unknown test runner "{opts.test}" (available: {table.concat(TEST_CHOICES, ", ")})`)
+		end
+	elseif not opts.yes and not preset then
+		local defaultIndex = table.find(TEST_CHOICES, DEFAULT_RUNNER[selectedRuntime]) or 1
+		local index = ui.select("Test runner", TEST_CHOICES, defaultIndex)
+		testRunner = if TEST_CHOICES[index] == "none" then nil else TEST_CHOICES[index]
+	end
+
+	return { runtime = selectedRuntime, target = selectedTarget, testRunner = testRunner }
+end
+
 --- Run the wizard.
 function Init.run(options: Options?)
 	local opts: Options = options or {}
-	local directory = if options and options.directory then options.directory else process.cwd()
+	local directory = if opts.directory then opts.directory else process.cwd()
 	local root = path.format(path.resolve(directory))
 
 	fsExtra.ensureDir(root)
@@ -207,33 +331,7 @@ function Init.run(options: Options?)
 		end
 	end
 
-	local runtime = runtimeFrom(opts.runtime)
-	if runtime == nil then
-		if opts.runtime ~= nil then
-			errors.usage(`init: unknown runtime "{opts.runtime}"`)
-		end
-
-		if opts.yes then
-			runtime = "roblox"
-		else
-			runtime = RUNTIMES[ui.select("Runtime", RUNTIME_LABELS, 1)]
-		end
-	end
-	local selectedRuntime = runtime :: types.Runtime
-
-	local target = targetFrom(selectedRuntime, opts.target)
-	if target == nil then
-		if opts.target ~= nil then
-			errors.usage(`init: target "{opts.target}" is not available for runtime "{selectedRuntime}"`)
-		end
-
-		if opts.yes then
-			target = targetsFor(selectedRuntime)[1]
-		else
-			target = targetsFor(selectedRuntime)[ui.select("Target", targetLabels(selectedRuntime), 1)]
-		end
-	end
-	local selectedTarget = target :: types.Target
+	local choice = choose(opts)
 
 	local editorType = opts.editor
 	if editorType == nil then
@@ -247,30 +345,38 @@ function Init.run(options: Options?)
 		end
 	end
 
-	fsExtra.writeFile(
-		configPath,
-		tomlWriter.encode(configTable(name :: string, selectedRuntime, selectedTarget, editorType :: string))
-	)
+	local generated =
+		configTable(name :: string, choice.runtime, choice.target, editorType :: string, choice.testRunner)
+	fsExtra.writeFile(configPath, tomlWriter.encode(generated))
 
 	local ctx = context.create(root)
-	local written = scaffold(ctx, selectedRuntime, selectedTarget)
+	local written = scaffold(ctx, choice.runtime, choice.target)
 
-	if ensurePesde(ctx) then
-		table.insert(written, "pesde.toml")
+	if choice.testRunner then
+		table.insert(written, scaffoldTest(ctx))
 	end
 
-	if ensureRokit(ctx) then
-		table.insert(written, "rokit.toml")
+	-- `rokit install` needs the manifest, so write it before syncing the rest.
+	local rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
+	if not fsExtra.isFile(rokitPath) then
+		fsExtra.writeFile(rokitPath, rokitGenerator.generate(ctx.config))
+		table.insert(written, rokitGenerator.fileName)
 	end
 
 	ui.ok(`created files: {table.concat(written, ", ")}`)
+
+	if not opts.noInstall then
+		installToolchain(ctx)
+	end
 
 	sync.run(ctx, { silent = false })
 
 	initGit(ctx)
 
 	ui.newline()
-	ui.ok(`project "{name}" is ready (runtime: {selectedRuntime}, target: {selectedTarget})`)
+	ui.ok(
+		`project "{name}" is ready (runtime: {choice.runtime}, target: {choice.target}, tests: {choice.testRunner or "off"})`
+	)
 end
 
 return table.freeze(Init)

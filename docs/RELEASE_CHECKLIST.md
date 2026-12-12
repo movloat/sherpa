@@ -1,7 +1,8 @@
 # Release checklist
 
 Gate for a public release. Every item was executed on 2026-12-12 against the working tree that was
-pushed, and re-run after the English CLI pass; commands are listed so the check can be repeated.
+pushed for 0.1.2 (the bootstrap / Lune / Lute parity release); commands are listed so the check
+can be repeated.
 
 ## 1. Repository hygiene
 
@@ -24,6 +25,7 @@ pushed, and re-run after the English CLI pass; commands are listed so the check 
 | 2.4 | CHANGELOG has a `v0.1.0` section | ✅ |
 | 2.5 | Specification is current | ✅ `docs/AGENT_SPEC.md` |
 | 2.6 | CLI output is in English | ✅ all user-facing strings in `src/` and `tests/` are English; no Cyrillic left outside vendored code |
+| 2.7 | README documents presets, the bootstrap steps and every config key | ✅ preset table, "what `init` does" list, `sherpa.toml` example and key table include `project.entry`, `[editor].extensions/tasks`, `[check].lute` |
 
 ## 3. Build and quality
 
@@ -32,7 +34,7 @@ pushed, and re-run after the English CLI pass; commands are listed so the check 
 | 3.1 | Type checking | `lute check src tests` | ✅ exit 0 |
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
-| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 73/73 |
+| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 111/111 |
 | 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa` | ✅ 8.14 MB |
 | 3.6 | Binary smoke in a clean directory | `sherpa --version`, `sherpa help`, `sherpa help build`, `init --yes`, `sync`, `build --dev`, `check`, `doctor` | ✅ all exit 0; `help nope` exits 2 with a message |
 | 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
@@ -42,6 +44,13 @@ pushed, and re-run after the English CLI pass; commands are listed so the check 
 | 3.11 | pesde accepts the generated manifest | `pesde install` in a scaffolded project, then `sherpa add movloat/sentinelnet` and `sherpa install` | ✅ exit 0, dependency downloaded |
 | 3.12 | pesde packages reach the DataModel | `sherpa dev`, connect the Rojo plugin in Studio, inspect `ReplicatedStorage.Packages` | ✅ `.pesde` folder and `sentinelnet` ModuleScript; `require` returns a table |
 | 3.13 | `sherpa build` does not disturb `sherpa dev` | run `build` and `check` while `dev` serves, then save a file under `src/` | ✅ Rojo keeps serving, the live edit arrives in Studio |
+| 3.14 | Every preset creates a project that passes its own gates | `init --yes --preset=<name>`, then `check`, `test`, `run`, `build`, `doctor` | ✅ `roblox-game`, `lune-app`, `lute-app` end-to-end; all seven presets have a template |
+| 3.15 | `rokit.toml` follows the preset | read back after `init` | ✅ Lute: `lute`, `luau-lsp`, `stylua`; Lune: `lune` instead of `lute`; Roblox: `rojo` + `darklua` + the `[test]` runner; no `rojo` outside Roblox |
+| 3.16 | The toolchain installs itself | `init` without `--no-install` in an empty directory | ✅ `rokit install --no-trust-check` resolved the pinned tools; `--no-install` skips the step |
+| 3.17 | Runtime typedefs land in `.luaurc` | `init --preset=lute-app`, then read `.luaurc` and run `lute check` | ✅ `std`/`lute`/`transform`/`lint` aliases point at `~/.lute/typedefs/<version>`; `lute check` exit 0 |
+| 3.18 | Lune and Lute builds produce a working artifact | `build.prod.output`, then run the binary | ✅ `lute compile` binary prints the greeting; `lune build` binary prints the greeting (single-file entrypoint) |
+| 3.19 | VS Code files are written and merged | `init --editor=vscode`, then a second `sync` | ✅ `settings.json`, `extensions.json`, `tasks.json`; the second `sync` reports no changes |
+| 3.20 | Space-separated flags work | `init --yes --preset lute-app --no-install --editor none` | ✅ no stray `lute/` directory; unknown values exit 2 with a message |
 
 ## 4. CI/CD
 
@@ -68,11 +77,11 @@ Notes from the first release attempt (fixed in the repository):
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 5.1 | Version is `0.1.1` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
-| 5.2 | Git tag matches the release | ✅ `v0.1.1` |
+| 5.1 | Version is `0.1.2` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
+| 5.2 | Git tag matches the release | ✅ `v0.1.2` |
 | 5.3 | Repository metadata (description, topics) | ✅ set through `gh repo edit` |
-| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.1.md](release-notes/v0.1.1.md), published as the release body |
-| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.1> |
+| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.2.md](release-notes/v0.1.2.md), published as the release body |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.2> |
 
 ## 6. Known limitations (accepted for v0.1)
 
