@@ -107,8 +107,20 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 		writeTracked(ctx, "rokit.toml", rokitGenerator.generate(), summary)
 	end
 
-	if not fsExtra.isFile(context.pathOf(ctx, "pesde.toml")) then
+	local pesdePath = context.pathOf(ctx, "pesde.toml")
+	local pesdeText = fsExtra.readFile(pesdePath)
+
+	if pesdeText == nil then
 		writeTracked(ctx, "pesde.toml", pesdeGenerator.generate(ctx.config), summary)
+	else
+		local repaired, repairedChanged = pesdeGenerator.repair(pesdeText, ctx.config)
+		if repairedChanged then
+			fsExtra.writeFile(pesdePath, repaired)
+			table.insert(summary.changed, "pesde.toml")
+			if not opts.silent then
+				ui.warn("pesde.toml had a name pesde cannot accept; rewrote it from project.name")
+			end
+		end
 	end
 
 	ensureGlobalTypes(ctx, summary)

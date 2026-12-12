@@ -335,7 +335,9 @@ can be tested without the file system.
      (`general` / `package`), for `lute` — skip (use `general`).
    * Editor: show the detected editors + a `skip (none)` entry.
 3. Create the files from `templates/<runtime>_<target>.luau`, write `sherpa.toml`, a minimal
-   `pesde.toml` (if missing), and update `.gitignore`.
+   `pesde.toml` (if missing), and update `.gitignore`. The `pesde.toml` name is `scope/name` with
+   both halves slugified from `project.name` to `a-z`, `0-9` and `_` (`My Game` -> `my_game/my_game`),
+   because pesde rejects anything else and then cannot load the project at all.
 4. Call `commands/sync.run(ctx)`.
 5. If `.git` is missing, run `git init`. Check `git config user.name` and `git config user.email`. If
    both are non-empty, run `git add -A` and `git commit -m "chore: init project with sherpa"`.

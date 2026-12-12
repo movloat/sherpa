@@ -127,9 +127,12 @@ end
 
 local function parseProject(raw: any): types.ProjectConfig
 	local section = expectTable(raw, "project")
-	local name = expectString(section.name, "project.name")
+	local name = string.match(expectString(section.name, "project.name"), "^%s*(.-)%s*$") or ""
 	if name == "" then
 		errors.config("project.name must not be empty")
+	end
+	if string.find(name, "%c") ~= nil then
+		errors.config("project.name must not contain newlines or other control characters")
 	end
 
 	local runtime = expectString(section.runtime, "project.runtime")

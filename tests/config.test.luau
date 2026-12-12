@@ -108,6 +108,24 @@ runtime = "lute"
 		assert.strContains(message, "project.name")
 	end)
 
+	suite:case("trims whitespace and line endings from project.name", function(assert)
+		local parsed = config.parse([[
+[project]
+name = "  demo\n"
+runtime = "lute"
+]])
+		assert.eq(parsed.project.name, "demo")
+	end)
+
+	suite:case("errors on a newline inside project.name", function(assert)
+		local message = expectConfigError([[
+[project]
+name = "de\nmo"
+runtime = "lute"
+]])
+		assert.strContains(message, "project.name")
+	end)
+
 	suite:case("errors without a project section", function(assert)
 		local message = expectConfigError('[aliases]\nfoo = "bar"\n')
 		assert.strContains(message, "project")

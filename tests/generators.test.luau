@@ -6,6 +6,7 @@ local darkluaGenerator = require("@generators/darklua")
 local gitignoreGenerator = require("@generators/gitignore")
 local jsonx = require("@utils/jsonx")
 local luaurcGenerator = require("@generators/luaurc")
+local pesdeGenerator = require("@generators/pesde")
 local rojoGenerator = require("@generators/rojo")
 local styluaGenerator = require("@generators/stylua")
 local fsExtra = require("@utils/fs_extra")
@@ -172,6 +173,59 @@ test.suite("generator.gitignore", function(suite)
 		assert.eq(second, first)
 		assert.strContains(second, "node_modules/")
 		assert.strContains(second, "build/")
+	end)
+end)
+
+test.suite("generator.pesde", function(suite)
+	suite:case("slugifies the project name into scope/name", function(assert)
+		local ctx = helpers.project(
+			"pesde-slug",
+			[[
+[project]
+name = "My Game"
+runtime = "roblox"
+target = "game"
+]]
+		)
+		assert.eq(pesdeGenerator.packageName("My Game"), "my_game/my_game")
+		assert.strContains(pesdeGenerator.generate(ctx.config), 'name = "my_game/my_game"')
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("drops a newline left by a prompt answer", function(assert)
+		assert.eq(pesdeGenerator.packageName("sherpatest\n"), "sherpatest/sherpatest")
+	end)
+
+	suite:case("falls back to package when nothing usable is left", function(assert)
+		assert.eq(pesdeGenerator.packageName("!!!"), "package/package")
+	end)
+
+	suite:case("repairs an invalid name and keeps the rest of the manifest", function(assert)
+		local ctx = helpers.project("pesde-repair", ROBLOX_CONFIG)
+		local before = [=[
+# scope/name: replace the scope with your own if you plan to publish the package.
+name = "sherpatest\n/sherpatest\n"
+version = "0.1.0"
+
+[dependencies]
+]=]
+
+		local after, changed = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(changed, true)
+		assert.strContains(after, 'name = "demo/demo"')
+		assert.strContains(after, 'version = "0.1.0"')
+		assert.strContains(after, "[dependencies]")
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("leaves a valid manifest untouched", function(assert)
+		local ctx = helpers.project("pesde-valid", ROBLOX_CONFIG)
+		local before = 'name = "demo/demo"\nversion = "0.1.0"\n'
+
+		local after, changed = pesdeGenerator.repair(before, ctx.config)
+		assert.eq(changed, false)
+		assert.eq(after, before)
+		helpers.cleanup(ctx.root)
 	end)
 end)
 

@@ -27,6 +27,12 @@
   `io.read` returns the line together with its terminator, so `"y\r\n"` was never equal to `"y"`.
   Answers are now split, trimmed and compared case-insensitively, and answers read from a pipe are
   buffered, so `printf 'y\ndemo\n1\n1\n2\n' | sherpa init .` drives the wizard.
+* `sherpa init` could write `pesde.toml` with a newline inside the package name
+  (`name = "demo\n/demo\n"`), after which pesde refused to load the project
+  (`package scope ... contains characters outside a-z, 0-9, and _`). The generator now slugifies the
+  project name to `a-z`, `0-9` and `_` (`My Game` -> `my_game/my_game`), `project.name` is trimmed
+  and rejects control characters, and `sherpa sync` repairs an invalid name in an existing manifest
+  without touching the rest of the file.
 
 ## v0.1.0 — first working prototype
 
