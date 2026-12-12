@@ -26,9 +26,13 @@ function External.binDir(root: string): string
 end
 
 --- Filename candidates for a plugin on this platform.
-function External.candidates(name: string): { string }
+---
+--- `isWindows` is a parameter instead of a lookup so the shape can be tested on any OS.
+function External.candidates(name: string, isWindows: boolean?): { string }
 	local base = External.prefix .. name
-	if runner.isWindows() then
+	local windows = if isWindows == nil then runner.isWindows() else isWindows
+
+	if windows then
 		return { base .. ".exe", base .. ".cmd", base .. ".bat", base .. ".com", base }
 	end
 	return { base }

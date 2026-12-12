@@ -246,8 +246,13 @@ end)
 
 test.suite("external", function(suite)
 	suite:case("builds the candidate names per platform", function(assert)
-		assert.eq(external.candidates("deploy")[1], "sherpa-deploy.exe")
-		assert.eq(external.candidates("deploy")[5], "sherpa-deploy")
+		local windows = external.candidates("deploy", true)
+		assert.eq(windows[1], "sherpa-deploy.exe")
+		assert.eq(windows[5], "sherpa-deploy")
+
+		local unix = external.candidates("deploy", false)
+		assert.eq(#unix, 1)
+		assert.eq(unix[1], "sherpa-deploy")
 	end)
 
 	suite:case("finds a plugin in an explicit directory", function(assert)
