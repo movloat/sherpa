@@ -68,11 +68,11 @@ Notes from the first release attempt (fixed in the repository):
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 5.1 | Version is `0.1.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
-| 5.2 | Git tag matches the release | ✅ `v0.1.0` |
+| 5.1 | Version is `0.1.1` everywhere | ✅ `src/version.luau`, `CHANGELOG.md` |
+| 5.2 | Git tag matches the release | ✅ `v0.1.1` |
 | 5.3 | Repository metadata (description, topics) | ✅ set through `gh repo edit` |
-| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.0.md](release-notes/v0.1.0.md), published as the release body |
-| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.0> |
+| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.1.md](release-notes/v0.1.1.md), published as the release body |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.1> |
 
 ## 6. Known limitations (accepted for v0.1)
 
@@ -84,7 +84,7 @@ Notes from the first release attempt (fixed in the repository):
 5. **No Windows code signing / notarisation.** Binaries are unsigned.
 6. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v0.1.
-7. **macOS binary is not shipped in v0.1.0.** The build job was dropped from the release matrix because
+7. **macOS binary is not shipped.** The build job was dropped from the release matrix because
    GitHub's `macos-latest` (arm64) runners were capacity-limited and blocked publishing. Build from
    source on macOS (`lute compile src/main.luau --output build/sherpa`) until the follow-up lands.
 

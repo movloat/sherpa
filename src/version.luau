@@ -3,7 +3,7 @@
 
 local Version = {
 	name = "sherpa",
-	version = "0.1.0",
+	version = "0.1.1",
 }
 
 return table.freeze(Version)

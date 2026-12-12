@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## v0.1.1 - English CLI, packages in Studio
+
+Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
 
 ### Added
 
