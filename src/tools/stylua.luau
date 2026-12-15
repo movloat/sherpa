@@ -1,14 +1,13 @@
---!strict
 -- stylua calls: format checking.
 
-local errors = require("@utils/errors")
-local runner = require("@tools/runner")
-local types = require("@src/types")
+const errors = require("@utils/errors")
+const runner = require("@tools/runner")
+const types = require("@src/types")
 
-local Stylua = {}
+const Stylua = {}
 
-local function binary(): string
-	local found = runner.which("stylua")
+const function binary(): string
+	const found = runner.which("stylua")
 	if found == nil then
 		errors.tool("stylua", "not found in PATH")
 	end
@@ -22,7 +21,7 @@ end
 
 --- Check formatting of the given paths. Returns the process result.
 function Stylua.check(ctx: types.ProjectContext, paths: { string }): types.RunResult
-	local argv: { string } = { binary(), "--check" }
+	const argv: { string } = { binary(), "--check" }
 	for _, item in paths do
 		table.insert(argv, item)
 	end

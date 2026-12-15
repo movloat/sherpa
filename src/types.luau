@@ -1,4 +1,3 @@
---!strict
 -- Shared sherpa types. No logic here, only data contracts.
 
 --- Project runtime.
@@ -40,11 +39,27 @@ export type RojoOptions = {
 	port: number?,
 }
 
+--- `[tools.rocale]`: Open Cloud settings used by `sherpa test` when `[test].runner = "rocale"`.
+export type RocaleOptions = {
+	universe_id: number?,
+	place_id: number?,
+	load_project: string?,
+	load_place: string?,
+	load_version: number?,
+	output: string?,
+	timeout: number?,
+	poll_interval: number?,
+	lua_globals: { [string]: TomlScalar }?,
+	binary_output: string?,
+	verbose: boolean?,
+}
+
 --- The whole `[tools.*]` section (escape hatches).
 export type ToolOverrides = {
 	stylua: StyluaOptions?,
 	darklua: DarkluaOptions?,
 	rojo: RojoOptions?,
+	rocale: RocaleOptions?,
 }
 
 --- `[project]`

@@ -1,4 +1,3 @@
---!strict
 -- Tool versions that sherpa pins in `rokit.toml`, and which preset needs which tool.
 --
 -- The pin set follows the project preset: a Lune or Lute project must not pull `rojo` into the
@@ -8,9 +7,9 @@
 -- package manager is a user-level tool that also works outside a project (`pesde self install`).
 -- sherpa expects it on PATH and reports it in `sherpa doctor`.
 
-local types = require("@src/types")
+const types = require("@src/types")
 
-local Toolchain = {}
+const Toolchain = {}
 
 --- Every version sherpa knows about. One line per tool, so an upgrade touches this table only.
 Toolchain.versions = {
@@ -21,6 +20,7 @@ Toolchain.versions = {
 	pesde = "pesde-pkg/pesde@0.7.6",
 	lune = "lune-org/lune@0.10.5",
 	lute = "luau-lang/lute@1.0.1-nightly.20261210",
+	["rocale-cli"] = "Roblox/rocale-cli@0.1.3",
 } :: { [string]: string }
 
 --- Tools every project pins, whatever the runtime.
@@ -47,13 +47,10 @@ end
 
 --- Rokit pin for a binary name, when sherpa knows the tool.
 function Toolchain.pinFor(binary: string): string?
-	if binary == "rocale-cli" then
-		return nil
-	end
 	return Toolchain.versions[binary]
 end
 
-local function addMissing(target: { string }, seen: { [string]: boolean }, names: { string })
+const function addMissing(target: { string }, seen: { [string]: boolean }, names: { string })
 	for _, name in names do
 		if not seen[name] then
 			seen[name] = true
@@ -64,14 +61,14 @@ end
 
 --- Ordered list of tool names the given config pins in `rokit.toml`.
 function Toolchain.namesFor(config: types.SherpaConfig): { string }
-	local result: { string } = {}
-	local seen: { [string]: boolean } = {}
+	const result: { string } = {}
+	const seen: { [string]: boolean } = {}
 
 	addMissing(result, seen, Toolchain.core)
 	addMissing(result, seen, Toolchain.byRuntime[config.project.runtime] or {})
 
 	if config.test then
-		local binary = Toolchain.runnerBinary(config.test.runner)
+		const binary = Toolchain.runnerBinary(config.test.runner)
 		if Toolchain.versions[binary] then
 			addMissing(result, seen, { binary })
 		end
@@ -82,9 +79,9 @@ end
 
 --- `name -> pin` map for the given config.
 function Toolchain.pinsFor(config: types.SherpaConfig): { [string]: string }
-	local pins: { [string]: string } = {}
+	const pins: { [string]: string } = {}
 	for _, name in Toolchain.namesFor(config) do
-		local pin = Toolchain.versions[name]
+		const pin = Toolchain.versions[name]
 		if pin then
 			pins[name] = pin
 		end
@@ -94,8 +91,8 @@ end
 
 --- Binaries `sherpa doctor` expects: pinned tools plus the user-level ones.
 function Toolchain.doctorTools(config: types.SherpaConfig): { string }
-	local result: { string } = {}
-	local seen: { [string]: boolean } = {}
+	const result: { string } = {}
+	const seen: { [string]: boolean } = {}
 
 	addMissing(result, seen, Toolchain.namesFor(config))
 	addMissing(result, seen, Toolchain.userTools)

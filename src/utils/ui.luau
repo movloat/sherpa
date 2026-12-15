@@ -1,4 +1,3 @@
---!strict
 -- Styled output, prompts and reports for the CLI.
 --
 -- Everything printed here is ASCII on purpose. Windows consoles still default to an OEM
@@ -6,14 +5,14 @@
 -- code page, so characters like U+2014 (em dash), U+2192 (arrow) or U+2714 (check mark)
 -- come out as mojibake. ANSI colors are ASCII escape sequences, so they keep working.
 
-local richterm = require("@batteries/richterm")
-local io = require("@lute/io")
+const richterm = require("@batteries/richterm")
+const io = require("@lute/io")
 
-local Ui = {}
+const Ui = {}
 
 local colorEnabled = true
 
-local function paint(text: string, style: (string, boolean?) -> string): string
+const function paint(text: string, style: (string, boolean?) -> string): string
 	return style(text, not colorEnabled)
 end
 
@@ -69,7 +68,7 @@ end
 --- surrounding whitespace. Lute hands back the terminator (`\r\n` on Windows), so
 --- comparing the raw line never matched a plain "y".
 function Ui.normalizeAnswer(raw: string): string
-	local withoutEol = (string.gsub(raw, "[\r\n]+$", ""))
+	const withoutEol = (string.gsub(raw, "[\r\n]+$", ""))
 	return string.match(withoutEol, "^%s*(.-)%s*$") or ""
 end
 
@@ -77,11 +76,11 @@ end
 --- `y` and a piped `y\n` behave the same; with piped input the remaining lines are kept
 --- for the following prompts.
 function Ui.splitAnswers(raw: string): { string }
-	local lines: { string } = {}
+	const lines: { string } = {}
 	local start = 1
 
 	while true do
-		local index = string.find(raw, "\n", start, true)
+		const index = string.find(raw, "\n", start, true)
 		if index == nil then
 			table.insert(lines, string.sub(raw, start))
 			break
@@ -94,7 +93,7 @@ function Ui.splitAnswers(raw: string): { string }
 		table.remove(lines)
 	end
 
-	local answers: { string } = {}
+	const answers: { string } = {}
 	for _, line in lines do
 		table.insert(answers, Ui.normalizeAnswer(line))
 	end
@@ -102,14 +101,14 @@ function Ui.splitAnswers(raw: string): { string }
 	return answers
 end
 
-local pendingAnswers: { string } = {}
+const pendingAnswers: { string } = {}
 
 --- Ask a question and read an answer. An empty string is a valid answer.
 function Ui.question(prompt: string): string
 	io.write(prompt)
 
 	if #pendingAnswers == 0 then
-		local ok, raw = pcall(io.read)
+		const ok, raw = pcall(io.read)
 		if not ok or type(raw) ~= "string" then
 			return ""
 		end
@@ -126,8 +125,8 @@ end
 
 --- Yes/no confirmation.
 function Ui.confirm(prompt: string, defaultYes: boolean): boolean
-	local hint = if defaultYes then "[Y/n]" else "[y/N]"
-	local answer = string.lower(Ui.question(`{prompt} {hint}: `))
+	const hint = if defaultYes then "[Y/n]" else "[y/N]"
+	const answer = string.lower(Ui.question(`{prompt} {hint}: `))
 
 	if answer == "" then
 		return defaultYes
@@ -148,16 +147,16 @@ function Ui.select(prompt: string, options: { string }, defaultIndex: number): n
 	Ui.header(prompt)
 
 	for index, option in options do
-		local marker = if index == defaultIndex then paint("  (default)", richterm.dim) else ""
+		const marker = if index == defaultIndex then paint("  (default)", richterm.dim) else ""
 		print(`  {index}) {option}{marker}`)
 	end
 
-	local answer = Ui.question(`choice [{defaultIndex}]: `)
+	const answer = Ui.question(`choice [{defaultIndex}]: `)
 	if answer == "" then
 		return defaultIndex
 	end
 
-	local parsed = tonumber(answer)
+	const parsed = tonumber(answer)
 	if parsed == nil or parsed < 1 or parsed > #options then
 		Ui.warn(`invalid choice "{answer}", using {defaultIndex}`)
 		return defaultIndex
@@ -172,7 +171,7 @@ export type ReportRow = {
 	detail: string?,
 }
 
-local statusLabel = {
+const statusLabel = {
 	pass = function(text: string): string
 		return paint(text, richterm.green)
 	end,
@@ -187,7 +186,7 @@ local statusLabel = {
 	end,
 }
 
-local statusTag = {
+const statusTag = {
 	pass = "[PASS]",
 	fail = "[FAIL]",
 	warn = "[WARN]",
@@ -197,7 +196,7 @@ local statusTag = {
 --- Print a summary table of statuses.
 function Ui.report(rows: { ReportRow })
 	for _, row in rows do
-		local tag = statusTag[row.status]
+		const tag = statusTag[row.status]
 		local line = `{statusLabel[row.status](tag)} {row.label}`
 		if row.detail and row.detail ~= "" then
 			line ..= paint(` - {row.detail}`, richterm.gray)
@@ -208,8 +207,8 @@ end
 
 --- Print the duration of a step.
 function Ui.ms(message: string, startedAt: number): string
-	local elapsed = (os.clock() - startedAt) * 1000
-	local rendered = string.format("%.0fms", elapsed)
+	const elapsed = (os.clock() - startedAt) * 1000
+	const rendered = string.format("%.0fms", elapsed)
 	print(Ui.label() .. message .. paint(` ({rendered})`, richterm.gray))
 	return rendered
 end

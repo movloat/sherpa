@@ -40,7 +40,7 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 | :--- | :--- | :--- |
 | `roblox` | `game`, `plugin`, `package` | Rojo (`sourcemap`, `serve`, `build`), Darklua (`convert_require` into the DataModel), `globalTypes.d.luau` |
 | `lune` | `general`, `package` | direct execution via `lune`, `.luaurc` aliases, optional `darklua` for builds |
-| `lute` | optional (`general`, later `package`) | native execution via `lute`, `.luaurc` aliases |
+| `lute` | `general`, `package` | native execution via `lute`, `.luaurc` aliases |
 
 ---
 
@@ -54,10 +54,13 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 | `sherpa build [--dev]` | one-shot build. Defaults to the `prod` profile (minification, constant inlining, `.rbxl`/`.rbxm` output). |
 | `sherpa check` | static quality gate: `stylua --check` + `luau-lsp analyze` (with `sourcemap.json` and `globalTypes.d.luau`). |
 | `sherpa test [-- args]` | run tests through the configured runner (`lune`, `lute`, `rocale`). |
+| `sherpa run [-- args]` | run the Lune/Lute entrypoint once. |
+| `sherpa task [<name>] [-- args]` | run a `[tasks]` command, or list tasks and hooks. |
 | `sherpa ci` | strict fail-fast pipeline for CI: `pesde install --locked` → `sync` → `check` → `test` → `build`. |
 | `sherpa doctor` | environment diagnostics: binaries and versions, config validity, the Rojo plugin in Studio, IDE settings conflicts. |
 | `sherpa hooks install` | safe installation of a Git `pre-commit` hook (runs `sherpa check`) with support for existing hooks and `uninstall`. |
 | `sherpa add / install / upgrade` | pass-through to `pesde` keeping the TTY, with a post-hook that refreshes `.luaurc` and `sourcemap.json`. |
+| `sherpa <name>` | external subcommand: `sherpa-<name>` from `.sherpa/bin/` or `PATH`. |
 | `sherpa help [command]` | the command list, or syntax and a description for a single command; `--help` prints the same overview. |
 
 ---
@@ -123,6 +126,9 @@ port = 34872
 * **v0.1.3 (workflow):** `[tasks]` + `sherpa task` with lifecycle hooks (`pre_build`, `post_build`,
   `pre_check`, `pre_test`), watched tasks inside `sherpa dev`, `[build.profiles.<name>]` with
   `inherits` and per-profile artifacts, external subcommands (`sherpa-<name>`).
+* **v0.1.4 (modern Luau and docs):** modern `const`/`unknown` syntax, split configuration and command
+  references (`docs/CONFIG.md`, `docs/COMMANDS.md`), `[tools.rocale]` settings, and a preset/toolchain
+  audit (`pesde` paths, Roblox package build files, safer git initialization).
 * **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
   formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`.
 * **v0.3 (workspaces):** a root `[workspace]` manifest with `members`, aggregated `check`/`test`/`ci`,

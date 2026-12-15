@@ -1,14 +1,13 @@
---!strict
 -- Rojo calls: sourcemap, build, serve.
 
-local errors = require("@utils/errors")
-local runner = require("@tools/runner")
-local types = require("@src/types")
+const errors = require("@utils/errors")
+const runner = require("@tools/runner")
+const types = require("@src/types")
 
-local Rojo = {}
+const Rojo = {}
 
-local function binary(): string
-	local found = runner.which("rojo")
+const function binary(): string
+	const found = runner.which("rojo")
 	if found == nil then
 		errors.tool("rojo", "not found in PATH")
 	end

@@ -1,4 +1,3 @@
---!strict
 -- Generator for `rokit.toml`: without a project manifest, rokit shims cannot find the tools.
 --
 -- The pin set follows the preset (see `src/toolchain.luau`): a Lune or Lute project must not
@@ -6,10 +5,10 @@
 -- generated carries a marker comment and is regenerated from scratch; a hand-written file is
 -- only extended with the pins it is missing, so nobody loses tools they added themselves.
 
-local toolchain = require("@src/toolchain")
-local types = require("@src/types")
+const toolchain = require("@src/toolchain")
+const types = require("@src/types")
 
-local Rokit = {}
+const Rokit = {}
 
 Rokit.header = "# Project tools. Managed by rokit: https://github.com/rojo-rbx/rokit"
 Rokit.warning = "# Versions are chosen by sherpa; override them deliberately."
@@ -18,8 +17,8 @@ Rokit.pesdeNote =
 Rokit.marker = "# sherpa-managed: regenerated from sherpa.toml by 'sherpa sync'."
 Rokit.fileName = "rokit.toml"
 
-local function sortedKeys(pins: { [string]: string }): { string }
-	local keys: { string } = {}
+const function sortedKeys(pins: { [string]: string }): { string }
+	const keys: { string } = {}
 	for name in pins do
 		table.insert(keys, name)
 	end
@@ -34,8 +33,8 @@ end
 
 --- Generate a fresh, managed `rokit.toml` for the config.
 function Rokit.generate(config: types.SherpaConfig): string
-	local pins = toolchain.pinsFor(config)
-	local lines: { string } = {
+	const pins = toolchain.pinsFor(config)
+	const lines: { string } = {
 		Rokit.header,
 		Rokit.warning,
 		Rokit.pesdeNote,
@@ -51,16 +50,16 @@ end
 
 --- Tool names already listed in a `[tools]` section.
 function Rokit.readTools(text: string): { [string]: boolean }
-	local present: { [string]: boolean } = {}
+	const present: { [string]: boolean } = {}
 	local inTools = false
 
 	for line in string.gmatch(text, "[^\r\n]+") do
-		local trimmed = string.match(line, "^%s*(.-)%s*$") or ""
-		local section = string.match(trimmed, "^%[(.-)%]$")
+		const trimmed = string.match(line, "^%s*(.-)%s*$") or ""
+		const section = string.match(trimmed, "^%[(.-)%]$")
 		if section then
 			inTools = section == "tools"
 		elseif inTools and not string.match(trimmed, "^#") then
-			local key = string.match(trimmed, "^([%w_%-%.]+)%s*=")
+			const key = string.match(trimmed, "^([%w_%-%.]+)%s*=")
 			if key then
 				present[key] = true
 			end
@@ -72,13 +71,13 @@ end
 
 --- Add the missing pins to a hand-written manifest, leaving every existing line alone.
 function Rokit.merge(existing: string, config: types.SherpaConfig): string
-	local wanted = toolchain.pinsFor(config)
-	local present = Rokit.readTools(existing)
+	const wanted = toolchain.pinsFor(config)
+	const present = Rokit.readTools(existing)
 
-	local missing: { string } = {}
+	const missing: { string } = {}
 	for _, name in sortedKeys(wanted) do
 		if not present[name] then
-			local pin = wanted[name]
+			const pin = wanted[name]
 			table.insert(missing, `{name} = "{pin}"`)
 		end
 	end
@@ -97,7 +96,7 @@ function Rokit.merge(existing: string, config: types.SherpaConfig): string
 	end
 
 	-- Insert before the next section header (or at the end of the file).
-	local lines: { string } = {}
+	const lines: { string } = {}
 	for line in string.gmatch(text, "[^\r\n]*\n") do
 		table.insert(lines, line)
 	end
@@ -135,7 +134,7 @@ function Rokit.update(existing: string?, config: types.SherpaConfig): string
 		return Rokit.generate(config)
 	end
 
-	local text = existing :: string
+	const text = existing :: string
 	if Rokit.isManaged(text) then
 		return Rokit.generate(config)
 	end

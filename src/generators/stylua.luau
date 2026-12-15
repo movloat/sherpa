@@ -1,10 +1,9 @@
---!strict
 -- Generator for `stylua.toml`: defaults + `[tools.stylua]`.
 
-local tomlWriter = require("@utils/toml_writer")
-local types = require("@src/types")
+const tomlWriter = require("@utils/toml_writer")
+const types = require("@src/types")
 
-local Stylua = {}
+const Stylua = {}
 
 --- Default formatting settings.
 Stylua.defaults = {
@@ -18,7 +17,7 @@ Stylua.defaults = {
 	collapse_simple_statement = "Never",
 } :: { [string]: types.TomlValue }
 
-local OVERRIDE_KEYS = {
+const OVERRIDE_KEYS = {
 	"column_width",
 	"line_endings",
 	"indent_type",
@@ -30,17 +29,17 @@ local OVERRIDE_KEYS = {
 
 --- Generate the contents of `stylua.toml`.
 function Stylua.generate(ctx: types.ProjectContext): string
-	local values: { [string]: types.TomlValue } = {}
+	const values: { [string]: types.TomlValue } = {}
 
 	for key, value in Stylua.defaults do
 		values[key] = value :: types.TomlValue
 	end
 
-	local overrides = ctx.config.tools.stylua
+	const overrides = ctx.config.tools.stylua
 	if overrides then
-		local source = overrides :: { [string]: any }
+		const source = overrides :: { [string]: any }
 		for _, key in OVERRIDE_KEYS do
-			local value = source[key]
+			const value = source[key]
 			if type(value) == "string" or type(value) == "number" or type(value) == "boolean" then
 				values[key] = value :: types.TomlValue
 			end

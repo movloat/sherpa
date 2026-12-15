@@ -1,16 +1,21 @@
---!strict
 -- Generator for `.luaurc`: project aliases + pesde package directories + languageMode.
 
-local fs = require("@std/fs")
-local path = require("@std/path")
+const fs = require("@std/fs")
+const path = require("@std/path")
 
-local jsonx = require("@utils/jsonx")
-local types = require("@src/types")
+const jsonx = require("@utils/jsonx")
+const types = require("@src/types")
 
-local Luaurc = {}
+const Luaurc = {}
 
 --- Directories that pesde creates in the project root.
 Luaurc.packageDirs = { "roblox_packages", "roblox_server_packages", "luau_packages" }
+
+--- Short aliases for the Roblox package directories: `@pkg/*` and `@spkg/*`.
+Luaurc.packageAliases = {
+	roblox_packages = "pkg",
+	roblox_server_packages = "spkg",
+} :: { [string]: string }
 
 --- Normalize an alias path to the `./src/...` form with forward slashes.
 function Luaurc.normalizeAliasPath(value: string): string
@@ -28,7 +33,7 @@ end
 --- normalizing them would turn a home path into a project-relative one. A user alias of the same
 --- name wins.
 function Luaurc.generate(ctx: types.ProjectContext, runtimeAliases: { [string]: string }?): string
-	local aliases: { [string]: string } = {}
+	const aliases: { [string]: string } = {}
 
 	for name, target in ctx.config.aliases do
 		aliases[name] = Luaurc.normalizeAliasPath(target)
@@ -40,6 +45,16 @@ function Luaurc.generate(ctx: types.ProjectContext, runtimeAliases: { [string]: 
 		end
 	end
 
+	-- Roblox code imports packages through the short `@pkg`/`@spkg` names; a user alias with the
+	-- same name always wins.
+	if ctx.config.project.runtime == "roblox" then
+		for directory, shortName in Luaurc.packageAliases do
+			if aliases[shortName] == nil and fs.exists(path.join(ctx.root, directory)) then
+				aliases[shortName] = `./{directory}`
+			end
+		end
+	end
+
 	if runtimeAliases then
 		for name, target in runtimeAliases do
 			if aliases[name] == nil then
@@ -48,7 +63,7 @@ function Luaurc.generate(ctx: types.ProjectContext, runtimeAliases: { [string]: 
 		end
 	end
 
-	local payload: { [string]: any } = { aliases = aliases }
+	const payload: { [string]: unknown } = { aliases = aliases }
 	if ctx.config.check.strict then
 		payload.languageMode = "strict"
 	end

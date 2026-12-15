@@ -1,10 +1,9 @@
---!strict
 -- Filesystem operations on top of @std/fs: idempotent writes, recursive cleanup and traversal.
 
-local fs = require("@std/fs")
-local path = require("@std/path")
+const fs = require("@std/fs")
+const path = require("@std/path")
 
-local FsExtra = {}
+const FsExtra = {}
 
 --- Whether a path exists.
 function FsExtra.exists(target: string): boolean
@@ -17,7 +16,7 @@ function FsExtra.typeOf(target: string): string?
 		return nil
 	end
 
-	local ok, kind = pcall(fs.type, target)
+	const ok, kind = pcall(fs.type, target)
 	if not ok then
 		return nil
 	end
@@ -39,7 +38,7 @@ function FsExtra.readFile(target: string): string?
 		return nil
 	end
 
-	local ok, contents = pcall(fs.readFileToString, target)
+	const ok, contents = pcall(fs.readFileToString, target)
 	if not ok then
 		return nil
 	end
@@ -49,7 +48,7 @@ end
 
 --- Read a file, raising an error if it does not exist.
 function FsExtra.readFileOrFail(target: string): string
-	local contents = FsExtra.readFile(target)
+	const contents = FsExtra.readFile(target)
 	if contents == nil then
 		error(`file not found: {target}`, 0)
 	end
@@ -64,7 +63,7 @@ end
 
 --- Write only if the contents changed. `true` - the file was rewritten.
 function FsExtra.writeIfChanged(target: string, contents: string): boolean
-	local current = FsExtra.readFile(target)
+	const current = FsExtra.readFile(target)
 	if current == contents then
 		return false
 	end
@@ -83,7 +82,7 @@ end
 
 --- Create the file's parent directory.
 function FsExtra.ensureParent(target: string)
-	local parent = path.dirname(target)
+	const parent = path.dirname(target)
 	if parent ~= "" and parent ~= "." then
 		FsExtra.ensureDir(parent)
 	end
@@ -99,7 +98,7 @@ end
 
 --- Remove a file or directory if it exists.
 function FsExtra.remove(target: string)
-	local kind = FsExtra.typeOf(target)
+	const kind = FsExtra.typeOf(target)
 	if kind == nil then
 		return
 	end
@@ -112,13 +111,13 @@ end
 
 --- All files inside a directory (recursively), as absolute paths in a stable order.
 function FsExtra.listFilesRecursive(target: string): { string }
-	local result: { string } = {}
+	const result: { string } = {}
 	if not FsExtra.isDir(target) then
 		return result
 	end
 
 	for entry in fs.walk(target, { recursive = true }) do
-		local entryPath = path.format(entry)
+		const entryPath = path.format(entry)
 		if FsExtra.isFile(entryPath) then
 			table.insert(result, entryPath)
 		end
@@ -130,7 +129,7 @@ end
 
 --- File names in a directory (non-recursive), sorted.
 function FsExtra.listNames(target: string): { string }
-	local names: { string } = {}
+	const names: { string } = {}
 	if not FsExtra.isDir(target) then
 		return names
 	end

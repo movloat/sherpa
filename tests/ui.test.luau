@@ -1,7 +1,6 @@
---!strict
-local test = require("@std/test")
+const test = require("@std/test")
 
-local ui = require("@utils/ui")
+const ui = require("@utils/ui")
 
 test.suite("ui.normalizeAnswer", function(suite)
 	suite:case("strips the CRLF that Lute keeps on Windows", function(assert)
@@ -28,13 +27,13 @@ end)
 
 test.suite("ui.splitAnswers", function(suite)
 	suite:case("a typed answer with a newline yields one answer", function(assert)
-		local answers = ui.splitAnswers("y\n")
+		const answers = ui.splitAnswers("y\n")
 		assert.eq(#answers, 1)
 		assert.eq(answers[1], "y")
 	end)
 
 	suite:case("a piped script yields one answer per line", function(assert)
-		local answers = ui.splitAnswers("y\r\ndemo project\r\n1\r\n")
+		const answers = ui.splitAnswers("y\r\ndemo project\r\n1\r\n")
 		assert.eq(#answers, 3)
 		assert.eq(answers[1], "y")
 		assert.eq(answers[2], "demo project")
@@ -42,13 +41,13 @@ test.suite("ui.splitAnswers", function(suite)
 	end)
 
 	suite:case("a blank line is kept as an empty answer", function(assert)
-		local answers = ui.splitAnswers("y\r\n\r\n1\r\n")
+		const answers = ui.splitAnswers("y\r\n\r\n1\r\n")
 		assert.eq(#answers, 3)
 		assert.eq(answers[2], "")
 	end)
 
 	suite:case("an answer without a trailing newline is kept", function(assert)
-		local answers = ui.splitAnswers("demo")
+		const answers = ui.splitAnswers("demo")
 		assert.eq(#answers, 1)
 		assert.eq(answers[1], "demo")
 	end)

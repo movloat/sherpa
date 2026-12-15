@@ -1,4 +1,3 @@
---!strict
 -- Generator for `pesde.toml`: the minimal manifest that pesde 0.7 accepts.
 --
 -- Two rules drive this file:
@@ -8,19 +7,19 @@
 --   `[indices] default` entry every `pesde install` fails with `index named default not found in
 --   manifest`. The official index is written here; point it at a private one when needed.
 
-local toml = require("@batteries/toml")
-local tomlWriter = require("@utils/toml_writer")
-local types = require("@src/types")
+const toml = require("@batteries/toml")
+const tomlWriter = require("@utils/toml_writer")
+const types = require("@src/types")
 
-local Pesde = {}
+const Pesde = {}
 
-local VALID_NAME = "^[a-z0-9_]+/[a-z0-9_]+$"
-local DEFAULT_INDEX = "https://github.com/pesde-pkg/index"
+const VALID_NAME = "^[a-z0-9_]+/[a-z0-9_]+$"
+const DEFAULT_INDEX = "https://github.com/pesde-pkg/index"
 
 --- Turn a project name into the characters pesde accepts.
 function Pesde.slug(value: string): string
-	local lowered = string.lower(value)
-	local replaced = string.gsub(lowered, "[^a-z0-9_]+", "_")
+	const lowered = string.lower(value)
+	const replaced = string.gsub(lowered, "[^a-z0-9_]+", "_")
 	local trimmed = string.gsub(replaced, "^_+", "")
 	trimmed = string.gsub(trimmed, "_+$", "")
 
@@ -33,7 +32,7 @@ end
 
 --- `scope/name` for the project, always valid for pesde.
 function Pesde.packageName(projectName: string): string
-	local name = Pesde.slug(projectName)
+	const name = Pesde.slug(projectName)
 	return `{name}/{name}`
 end
 
@@ -44,7 +43,7 @@ end
 
 --- pesde environment for a sherpa target.
 function Pesde.environment(config: types.SherpaConfig): string
-	local runtime = config.project.runtime
+	const runtime = config.project.runtime
 
 	if runtime == "roblox" then
 		return "roblox"
@@ -58,12 +57,17 @@ end
 
 --- Generate `pesde.toml` for the project.
 function Pesde.generate(config: types.SherpaConfig): string
-	local target: { [string]: types.TomlValue } = { environment = Pesde.environment(config) }
+	const target: { [string]: types.TomlValue } = { environment = Pesde.environment(config) }
+	const src = config.project.src
 
 	if config.project.target == "package" then
-		target.lib = "src/init.luau"
+		target.lib = `{src}/init.luau`
+		if config.project.runtime == "roblox" then
+			const buildFiles: { types.TomlValue } = { src }
+			target.build_files = buildFiles
+		end
 	elseif config.project.runtime == "lune" or config.project.runtime == "lute" then
-		target.bin = "src/main.luau"
+		target.bin = config.project.entry
 	end
 
 	return "# scope/name: replace the scope with your own if you plan to publish the package.\n"
@@ -76,19 +80,19 @@ function Pesde.generate(config: types.SherpaConfig): string
 		})
 end
 
-local function decode(text: string): { [string]: any }?
-	local ok, decoded = pcall(toml.deserialize, text)
+const function decode(text: string): { [string]: unknown }?
+	const ok, decoded = pcall(toml.deserialize, text)
 	if not ok or typeof(decoded) ~= "table" then
 		return nil
 	end
-	return decoded :: { [string]: any }
+	return decoded :: { [string]: unknown }
 end
 
-local function fixName(text: string, config: types.SherpaConfig, fixes: { string }): string
-	local lines = string.split(text, "\n")
+const function fixName(text: string, config: types.SherpaConfig, fixes: { string }): string
+	const lines = string.split(text, "\n")
 
 	for index, line in lines do
-		local prefix, value, suffix = string.match(line, '^(%s*name%s*=%s*")([^"]*)(".*)$')
+		const prefix, value, suffix = string.match(line, '^(%s*name%s*=%s*")([^"]*)(".*)$')
 		if prefix ~= nil and value ~= nil and suffix ~= nil then
 			if Pesde.isValidName(value) then
 				return text
@@ -103,8 +107,8 @@ local function fixName(text: string, config: types.SherpaConfig, fixes: { string
 	return text
 end
 
-local function fixIndices(text: string, fixes: { string }): string
-	local manifest = decode(text)
+const function fixIndices(text: string, fixes: { string }): string
+	const manifest = decode(text)
 	if manifest == nil or manifest.indices ~= nil then
 		return text
 	end
@@ -113,7 +117,7 @@ local function fixIndices(text: string, fixes: { string }): string
 		return text
 	end
 
-	local separator = if string.sub(text, -1) == "\n" then "" else "\n"
+	const separator = if string.sub(text, -1) == "\n" then "" else "\n"
 	table.insert(fixes, "indices")
 
 	return text .. separator .. `\n[indices]\ndefault = "{DEFAULT_INDEX}"\n`
@@ -125,7 +129,7 @@ end
 --- pesde reject the whole project. Returns the text and the list of applied fixes (`"name"`,
 --- `"indices"`).
 function Pesde.repair(text: string, config: types.SherpaConfig): (string, { string })
-	local fixes: { string } = {}
+	const fixes: { string } = {}
 	local repaired = fixName(text, config, fixes)
 	repaired = fixIndices(repaired, fixes)
 

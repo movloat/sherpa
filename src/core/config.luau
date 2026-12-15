@@ -1,38 +1,44 @@
---!strict
 -- Parsing, validation, and normalization of `sherpa.toml`.
 
-local toml = require("@batteries/toml")
-local errors = require("@utils/errors")
-local fsExtra = require("@utils/fs_extra")
-local types = require("@src/types")
+const toml = require("@batteries/toml")
+const errors = require("@utils/errors")
+const fsExtra = require("@utils/fs_extra")
+const types = require("@src/types")
 
-local Config = {}
+const Config = {}
 
-export type Raw = { [string]: any }
+export type Raw = { [string]: unknown }
 
-local RUNTIME_TARGETS: { [string]: { string } } = {
+const RUNTIME_TARGETS: { [string]: { string } } = {
 	roblox = { "game", "plugin", "package" },
 	lune = { "general", "package" },
 	lute = { "general", "package" },
 }
 
-local DEFAULT_TARGET: { [string]: string } = {
+const DEFAULT_TARGET: { [string]: string } = {
 	roblox = "game",
 	lune = "general",
 	lute = "general",
 }
 
 --- Entrypoint used by `run`/`dev`/`build` when `project.entry` is not set.
-local DEFAULT_ENTRY: { [string]: string } = {
+const DEFAULT_ENTRY: { [string]: string } = {
 	roblox = "src/main.server.luau",
 	lune = "src/main.luau",
 	lute = "src/main.luau",
 }
 
-local EDITOR_TYPES: { string } = { "vscode", "zed", "neovim", "none" }
-local TEST_RUNNERS: { string } = { "lune", "lute", "rocale" }
+const function defaultEntry(runtime: string, target: string): string
+	if target == "package" then
+		return "src/init.luau"
+	end
+	return DEFAULT_ENTRY[runtime] or "src/main.luau"
+end
 
-local function contains(list: { string }, value: string): boolean
+const EDITOR_TYPES: { string } = { "vscode", "zed", "neovim", "none" }
+const TEST_RUNNERS: { string } = { "lune", "lute", "rocale" }
+
+const function contains(list: { string }, value: string): boolean
 	for _, item in list do
 		if item == value then
 			return true
@@ -41,14 +47,14 @@ local function contains(list: { string }, value: string): boolean
 	return false
 end
 
-local function expectTable(value: any, path: string): Raw
+const function expectTable(value: unknown, path: string): Raw
 	if typeof(value) ~= "table" then
 		errors.config(`section [{path}] must be a table`)
 	end
 	return value :: Raw
 end
 
-local function optionalTable(value: any, path: string): Raw?
+const function optionalTable(value: unknown, path: string): Raw?
 	if value == nil then
 		return nil
 	end
@@ -58,21 +64,21 @@ local function optionalTable(value: any, path: string): Raw?
 	return value :: Raw
 end
 
-local function expectString(value: any, path: string): string
+const function expectString(value: unknown, path: string): string
 	if type(value) ~= "string" then
 		errors.config(`field {path} must be a string`)
 	end
 	return value :: string
 end
 
-local function optionalString(value: any, path: string): string?
+const function optionalString(value: unknown, path: string): string?
 	if value == nil then
 		return nil
 	end
 	return expectString(value, path)
 end
 
-local function optionalNumber(value: any, path: string): number?
+const function optionalNumber(value: unknown, path: string): number?
 	if value == nil then
 		return nil
 	end
@@ -82,7 +88,7 @@ local function optionalNumber(value: any, path: string): number?
 	return value :: number
 end
 
-local function expectBoolean(value: any, path: string, default: boolean): boolean
+const function expectBoolean(value: unknown, path: string, default: boolean): boolean
 	if value == nil then
 		return default
 	end
@@ -92,9 +98,9 @@ local function expectBoolean(value: any, path: string, default: boolean): boolea
 	return value :: boolean
 end
 
-local function parseAliases(raw: any): { [string]: string }
-	local result: { [string]: string } = {}
-	local section = optionalTable(raw, "aliases")
+const function parseAliases(raw: unknown): { [string]: string }
+	const result: { [string]: string } = {}
+	const section = optionalTable(raw, "aliases")
 	if section == nil then
 		return result
 	end
@@ -114,15 +120,15 @@ local function parseAliases(raw: any): { [string]: string }
 	return result
 end
 
-local function parseDefine(raw: any, path: string): { [string]: types.TomlScalar }
-	local result: { [string]: types.TomlScalar } = {}
-	local section = optionalTable(raw, path)
+const function parseDefine(raw: unknown, path: string): { [string]: types.TomlScalar }
+	const result: { [string]: types.TomlScalar } = {}
+	const section = optionalTable(raw, path)
 	if section == nil then
 		return result
 	end
 
 	for key, value in section do
-		local kind = type(value)
+		const kind = type(value)
 		if kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
 			errors.config(`{path}.{key}: only string, number or boolean values are allowed`)
 		end
@@ -133,8 +139,8 @@ local function parseDefine(raw: any, path: string): { [string]: types.TomlScalar
 end
 
 --- Copy a define table (the parser must never hand out the defaults' own table).
-local function copyDefine(source: { [string]: types.TomlScalar }): { [string]: types.TomlScalar }
-	local result: { [string]: types.TomlScalar } = {}
+const function copyDefine(source: { [string]: types.TomlScalar }): { [string]: types.TomlScalar }
+	const result: { [string]: types.TomlScalar } = {}
 	for key, value in source do
 		result[key] = value
 	end
@@ -142,20 +148,20 @@ local function copyDefine(source: { [string]: types.TomlScalar }): { [string]: t
 end
 
 --- Merge `override` over `base` (a profile's `define` only replaces the keys it names).
-local function mergeDefine(
+const function mergeDefine(
 	base: { [string]: types.TomlScalar },
 	override: { [string]: types.TomlScalar }
 ): { [string]: types.TomlScalar }
-	local result = copyDefine(base)
+	const result = copyDefine(base)
 	for key, value in override do
 		result[key] = value
 	end
 	return result
 end
 
-local function parseProject(raw: any): types.ProjectConfig
-	local section = expectTable(raw, "project")
-	local name = string.match(expectString(section.name, "project.name"), "^%s*(.-)%s*$") or ""
+const function parseProject(raw: unknown): types.ProjectConfig
+	const section = expectTable(raw, "project")
+	const name = string.match(expectString(section.name, "project.name"), "^%s*(.-)%s*$") or ""
 	if name == "" then
 		errors.config("project.name must not be empty")
 	end
@@ -163,12 +169,12 @@ local function parseProject(raw: any): types.ProjectConfig
 		errors.config("project.name must not contain newlines or other control characters")
 	end
 
-	local runtime = expectString(section.runtime, "project.runtime")
+	const runtime = expectString(section.runtime, "project.runtime")
 	if not contains({ "roblox", "lune", "lute" }, runtime) then
 		errors.config(`project.runtime: invalid value "{runtime}" (expected roblox, lune or lute)`)
 	end
 
-	local allowed = RUNTIME_TARGETS[runtime]
+	const allowed = RUNTIME_TARGETS[runtime]
 	local target = optionalString(section.target, "project.target")
 	if target == nil then
 		target = DEFAULT_TARGET[runtime]
@@ -180,9 +186,9 @@ local function parseProject(raw: any): types.ProjectConfig
 		)
 	end
 
-	local src = optionalString(section.src, "project.src") or "src"
+	const src = optionalString(section.src, "project.src") or "src"
 
-	local entry = optionalString(section.entry, "project.entry") or DEFAULT_ENTRY[runtime] or "src/main.luau"
+	const entry = optionalString(section.entry, "project.entry") or defaultEntry(runtime, target :: string)
 	if string.sub(entry, 1, 1) == "/" or (entry):match("^%a:[/\\]") then
 		errors.config(`project.entry must be relative to the project root, got "{entry}"`)
 	end
@@ -190,19 +196,19 @@ local function parseProject(raw: any): types.ProjectConfig
 	return {
 		name = name,
 		runtime = runtime :: types.Runtime,
-		target = (target :: any) :: types.Target,
+		target = target :: types.Target,
 		src = src,
 		entry = entry,
 	}
 end
 
-local function parseEditor(raw: any): types.EditorConfig
-	local section = optionalTable(raw, "editor")
+const function parseEditor(raw: unknown): types.EditorConfig
+	const section = optionalTable(raw, "editor")
 	if section == nil then
 		return { type = "none", nesting = true, extensions = true, tasks = true }
 	end
 
-	local editorType = optionalString(section.type, "editor.type") or "none"
+	const editorType = optionalString(section.type, "editor.type") or "none"
 	if not contains(EDITOR_TYPES, editorType) then
 		errors.config(`editor.type: expected one of {table.concat(EDITOR_TYPES, ", ")}, got "{editorType}"`)
 	end
@@ -216,7 +222,7 @@ local function parseEditor(raw: any): types.EditorConfig
 end
 
 --- Defaults of the two built-in profiles.
-local DEV_DEFAULTS: types.BuildProfileConfig = {
+const DEV_DEFAULTS: types.BuildProfileConfig = {
 	minify = false,
 	inline_constants = false,
 	sourcemap = true,
@@ -224,7 +230,7 @@ local DEV_DEFAULTS: types.BuildProfileConfig = {
 	output = nil,
 }
 
-local PROD_DEFAULTS: types.BuildProfileConfig = {
+const PROD_DEFAULTS: types.BuildProfileConfig = {
 	minify = true,
 	inline_constants = true,
 	sourcemap = false,
@@ -233,9 +239,9 @@ local PROD_DEFAULTS: types.BuildProfileConfig = {
 }
 
 --- Overlay one `[build.*]` section on a base profile.
-local function overlayProfile(raw: any, path: string, base: types.BuildProfileConfig): types.BuildProfileConfig
-	local section = optionalTable(raw, path)
-	local result: types.BuildProfileConfig = {
+const function overlayProfile(raw: unknown, path: string, base: types.BuildProfileConfig): types.BuildProfileConfig
+	const section = optionalTable(raw, path)
+	const result: types.BuildProfileConfig = {
 		minify = base.minify,
 		inline_constants = base.inline_constants,
 		sourcemap = base.sourcemap,
@@ -252,7 +258,7 @@ local function overlayProfile(raw: any, path: string, base: types.BuildProfileCo
 	result.sourcemap = expectBoolean(section.sourcemap, `{path}.sourcemap`, base.sourcemap)
 	result.define = mergeDefine(base.define, parseDefine(section.define, `{path}.define`))
 
-	local output = optionalString(section.output, `{path}.output`)
+	const output = optionalString(section.output, `{path}.output`)
 	if output ~= nil then
 		result.output = output
 	end
@@ -261,30 +267,30 @@ local function overlayProfile(raw: any, path: string, base: types.BuildProfileCo
 end
 
 --- Reserved names: they already exist as `[build.dev]` and `[build.prod]`.
-local RESERVED_PROFILES = { dev = true, prod = true }
+const RESERVED_PROFILES = { dev = true, prod = true }
 
-local function parseBuild(raw: any): types.BuildConfig
-	local section = optionalTable(raw, "build")
-	local devRaw = if section then section.dev else nil
-	local prodRaw = if section then section.prod else nil
-	local profilesRaw = optionalTable(if section then section.profiles else nil, "build.profiles")
+const function parseBuild(raw: unknown): types.BuildConfig
+	const section = optionalTable(raw, "build")
+	const devRaw = if section then section.dev else nil
+	const prodRaw = if section then section.prod else nil
+	const profilesRaw = optionalTable(if section then section.profiles else nil, "build.profiles")
 
-	local dev = overlayProfile(devRaw, "build.dev", DEV_DEFAULTS)
-	local prod = overlayProfile(prodRaw, "build.prod", PROD_DEFAULTS)
-	local profiles: types.BuildProfilesConfig = {}
+	const dev = overlayProfile(devRaw, "build.dev", DEV_DEFAULTS)
+	const prod = overlayProfile(prodRaw, "build.prod", PROD_DEFAULTS)
+	const profiles: types.BuildProfilesConfig = {}
 
 	if profilesRaw == nil then
 		return { dev = dev, prod = prod, profiles = profiles }
 	end
 
-	local definitions: { [string]: { [string]: any } } = {}
+	const definitions: { [string]: Raw } = {}
 
 	for name, value in profilesRaw do
 		if type(name) ~= "string" then
 			errors.config("build.profiles: profile names must be strings")
 		end
 
-		local profileName = name :: string
+		const profileName = name :: string
 		if string.match(profileName, "^[%w_%-]+$") == nil then
 			errors.config(`build.profiles."{profileName}": use letters, digits, "_" or "-" only`)
 		end
@@ -295,10 +301,10 @@ local function parseBuild(raw: any): types.BuildConfig
 		definitions[profileName] = expectTable(value, `build.profiles.{profileName}`)
 	end
 
-	local visited: { [string]: boolean } = {}
+	const visited: { [string]: boolean } = {}
 
-	local function availableNames(): string
-		local names: { string } = { "dev", "prod" }
+	const function availableNames(): string
+		const names: { string } = { "dev", "prod" }
 		for name in definitions do
 			table.insert(names, name :: string)
 		end
@@ -307,7 +313,7 @@ local function parseBuild(raw: any): types.BuildConfig
 	end
 
 	local function resolve(name: string): types.BuildProfileConfig
-		local cached = profiles[name]
+		const cached = profiles[name]
 		if cached then
 			return cached
 		end
@@ -316,14 +322,14 @@ local function parseBuild(raw: any): types.BuildConfig
 			errors.config(`build.profiles.{name}: inherits cycle`)
 		end
 
-		local definition = definitions[name]
+		const definition = definitions[name]
 		if definition == nil then
 			errors.config(`build.profiles.{name}: unknown profile (available: {availableNames()})`)
 		end
 
 		visited[name] = true
 
-		local parent = optionalString(definition.inherits, `build.profiles.{name}.inherits`) or "prod"
+		const parent = optionalString(definition.inherits, `build.profiles.{name}.inherits`) or "prod"
 		local base: types.BuildProfileConfig
 		if parent == "dev" then
 			base = dev
@@ -335,7 +341,7 @@ local function parseBuild(raw: any): types.BuildConfig
 			base = resolve(parent)
 		end
 
-		local resolved = overlayProfile(definition, `build.profiles.{name}`, base)
+		const resolved = overlayProfile(definition, `build.profiles.{name}`, base)
 		profiles[name] = resolved
 		visited[name] = nil
 
@@ -349,13 +355,13 @@ local function parseBuild(raw: any): types.BuildConfig
 	return { dev = dev, prod = prod, profiles = profiles }
 end
 
-local function parseTest(raw: any): types.TestConfig?
-	local section = optionalTable(raw, "test")
+const function parseTest(raw: unknown): types.TestConfig?
+	const section = optionalTable(raw, "test")
 	if section == nil then
 		return nil
 	end
 
-	local runner = expectString(section.runner, "test.runner")
+	const runner = expectString(section.runner, "test.runner")
 	if not contains(TEST_RUNNERS, runner) then
 		errors.config(`test.runner: expected one of {table.concat(TEST_RUNNERS, ", ")}, got "{runner}"`)
 	end
@@ -366,8 +372,8 @@ local function parseTest(raw: any): types.TestConfig?
 	}
 end
 
-local function parseCheck(raw: any): types.CheckConfig
-	local section = optionalTable(raw, "check")
+const function parseCheck(raw: unknown): types.CheckConfig
+	const section = optionalTable(raw, "check")
 	if section == nil then
 		return { strict = true, format = true, lute = true }
 	end
@@ -379,8 +385,8 @@ local function parseCheck(raw: any): types.CheckConfig
 	}
 end
 
-local function parseStringList(value: any, path: string): { string }
-	local result: { string } = {}
+const function parseStringList(value: unknown, path: string): { string }
+	const result: { string } = {}
 	if value == nil then
 		return result
 	end
@@ -389,7 +395,7 @@ local function parseStringList(value: any, path: string): { string }
 		errors.config(`{path} must be an array of strings`)
 	end
 
-	for _, item in value :: { any } do
+	for _, item in value :: { unknown } do
 		if type(item) ~= "string" then
 			errors.config(`{path} must contain strings only`)
 		end
@@ -399,10 +405,102 @@ local function parseStringList(value: any, path: string): { string }
 	return result
 end
 
+const function positiveInteger(value: unknown, path: string): number?
+	const number = optionalNumber(value, path)
+	if number == nil then
+		return nil
+	end
+	if number <= 0 or math.floor(number) ~= number then
+		errors.config(`field {path} must be a positive integer`)
+	end
+	return number
+end
+
+const function nonNegativeInteger(value: unknown, path: string): number?
+	const number = optionalNumber(value, path)
+	if number == nil then
+		return nil
+	end
+	if number < 0 or math.floor(number) ~= number then
+		errors.config(`field {path} must be a non-negative integer`)
+	end
+	return number
+end
+
+const function positiveNumber(value: unknown, path: string): number?
+	const number = optionalNumber(value, path)
+	if number == nil then
+		return nil
+	end
+	if number <= 0 then
+		errors.config(`field {path} must be greater than zero`)
+	end
+	return number
+end
+
+const function parseLuaGlobals(raw: unknown): { [string]: types.TomlScalar }
+	const section = expectTable(raw, "tools.rocale.lua_globals")
+	const result: { [string]: types.TomlScalar } = {}
+
+	for key, value in section do
+		if type(key) ~= "string" then
+			errors.config("tools.rocale.lua_globals: keys must be strings")
+		end
+		const kind = type(value)
+		if kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
+			errors.config(`tools.rocale.lua_globals.{key}: only string, number or boolean values are allowed`)
+		end
+
+		const text = tostring(value)
+		if string.find(key, ",", 1, true) or string.find(key, "=", 1, true) then
+			errors.config(`tools.rocale.lua_globals.{key}: keys must not contain "," or "="`)
+		end
+		if string.find(text, ",", 1, true) then
+			errors.config(`tools.rocale.lua_globals.{key}: values must not contain ","`)
+		end
+
+		result[key] = value :: types.TomlScalar
+	end
+
+	return result
+end
+
+--- `[tools.rocale]`: Open Cloud options forwarded to `rocale-cli run`.
+const function parseRocale(raw: unknown): types.RocaleOptions
+	const section = expectTable(raw, "tools.rocale")
+	const options: types.RocaleOptions = {}
+
+	options.universe_id = positiveInteger(section.universe_id, "tools.rocale.universe_id")
+	options.place_id = positiveInteger(section.place_id, "tools.rocale.place_id")
+	options.load_project = optionalString(section.load_project, "tools.rocale.load_project")
+	options.load_place = optionalString(section.load_place, "tools.rocale.load_place")
+	options.load_version = nonNegativeInteger(section.load_version, "tools.rocale.load_version")
+
+	const loadOptions = (if options.load_project then 1 else 0)
+		+ (if options.load_place then 1 else 0)
+		+ (if options.load_version then 1 else 0)
+	if loadOptions > 1 then
+		errors.config("tools.rocale: set only one of load_project, load_place or load_version")
+	end
+
+	options.output = optionalString(section.output, "tools.rocale.output")
+	options.timeout = positiveNumber(section.timeout, "tools.rocale.timeout")
+	options.poll_interval = positiveNumber(section.poll_interval, "tools.rocale.poll_interval")
+	options.binary_output = optionalString(section.binary_output, "tools.rocale.binary_output")
+	if section.lua_globals ~= nil then
+		options.lua_globals = parseLuaGlobals(section.lua_globals)
+	end
+	if section.verbose ~= nil then
+		options.verbose = expectBoolean(section.verbose, "tools.rocale.verbose", false)
+	end
+
+	return options
+end
+
 --- `[tasks]`: `name = "command"` or `name = { cmd = "...", watch = ["..."] }`.
-local function parseTasks(raw: any): types.TasksConfig
-	local section = optionalTable(raw, "tasks")
-	local result: types.TasksConfig = {}
+const function parseTasks(raw: unknown): types.TasksConfig
+	const section = optionalTable(raw, "tasks")
+	const result: types.TasksConfig = {}
 	if section == nil then
 		return result
 	end
@@ -412,20 +510,20 @@ local function parseTasks(raw: any): types.TasksConfig
 			errors.config("tasks: task names must be strings")
 		end
 
-		local taskName = name :: string
+		const taskName = name :: string
 		if string.match(taskName, "^[%w_%-%.]+$") == nil then
 			errors.config(`tasks."{taskName}": use letters, digits, "_", "-" or "." only`)
 		end
 
 		if type(value) == "string" then
-			local cmd = string.match(value :: string, "^%s*(.-)%s*$") or ""
+			const cmd = string.match(value :: string, "^%s*(.-)%s*$") or ""
 			if cmd == "" then
 				errors.config(`tasks.{taskName}: the command must not be empty`)
 			end
 			result[taskName] = { cmd = cmd, watch = {} }
 		elseif typeof(value) == "table" then
-			local definition = value :: { [string]: any }
-			local cmd = expectString(definition.cmd, `tasks.{taskName}.cmd`)
+			const definition = value :: Raw
+			const cmd = expectString(definition.cmd, `tasks.{taskName}.cmd`)
 			if string.match(cmd, "^%s*$") ~= nil then
 				errors.config(`tasks.{taskName}.cmd: the command must not be empty`)
 			end
@@ -441,12 +539,12 @@ local function parseTasks(raw: any): types.TasksConfig
 	return result
 end
 
-local HOOK_NAMES = { "pre_build", "post_build", "pre_check", "pre_test" }
+const HOOK_NAMES = { "pre_build", "post_build", "pre_check", "pre_test" }
 
 --- `[hooks]`: task names to run around `build`, `check` and `test`.
-local function parseHooks(raw: any, tasks: types.TasksConfig): types.HooksConfig
-	local result: types.HooksConfig = { pre_build = {}, post_build = {}, pre_check = {}, pre_test = {} }
-	local section = optionalTable(raw, "hooks")
+const function parseHooks(raw: unknown, tasks: types.TasksConfig): types.HooksConfig
+	const result: types.HooksConfig = { pre_build = {}, post_build = {}, pre_check = {}, pre_test = {} }
+	const section = optionalTable(raw, "hooks")
 	if section == nil then
 		return result
 	end
@@ -456,10 +554,10 @@ local function parseHooks(raw: any, tasks: types.TasksConfig): types.HooksConfig
 			errors.config(`hooks: unknown hook "{tostring(key)}" (expected {table.concat(HOOK_NAMES, ", ")})`)
 		end
 
-		local names = parseStringList(value, `hooks.{key}`)
+		const names = parseStringList(value, `hooks.{key}`)
 		for _, taskName in names do
 			if tasks[taskName] == nil then
-				local available: { string } = {}
+				const available: { string } = {}
 				for name in tasks do
 					table.insert(available, name)
 				end
@@ -487,49 +585,52 @@ local function parseHooks(raw: any, tasks: types.TasksConfig): types.HooksConfig
 	return result
 end
 
-local function parseTools(raw: any): types.ToolOverrides
-	local section = optionalTable(raw, "tools")
+const function parseTools(raw: unknown, test: types.TestConfig?): types.ToolOverrides
+	const section = optionalTable(raw, "tools")
 	if section == nil then
+		if test ~= nil and test.runner == "rocale" then
+			errors.config('[test].runner = "rocale" requires a [tools.rocale] section')
+		end
 		return {}
 	end
 
-	local result: types.ToolOverrides = {}
+	const result: types.ToolOverrides = {}
 
-	local stylua = optionalTable(section.stylua, "tools.stylua")
+	const stylua = optionalTable(section.stylua, "tools.stylua")
 	if stylua then
-		local options: types.StyluaOptions = {}
+		const options: types.StyluaOptions = {}
 
-		local columnWidth = optionalNumber(stylua.column_width, "tools.stylua.column_width")
+		const columnWidth = optionalNumber(stylua.column_width, "tools.stylua.column_width")
 		if columnWidth then
 			options.column_width = columnWidth
 		end
 
-		local lineEndings = optionalString(stylua.line_endings, "tools.stylua.line_endings")
+		const lineEndings = optionalString(stylua.line_endings, "tools.stylua.line_endings")
 		if lineEndings then
 			options.line_endings = lineEndings
 		end
 
-		local indentType = optionalString(stylua.indent_type, "tools.stylua.indent_type")
+		const indentType = optionalString(stylua.indent_type, "tools.stylua.indent_type")
 		if indentType then
 			options.indent_type = indentType
 		end
 
-		local indentWidth = optionalNumber(stylua.indent_width, "tools.stylua.indent_width")
+		const indentWidth = optionalNumber(stylua.indent_width, "tools.stylua.indent_width")
 		if indentWidth then
 			options.indent_width = indentWidth
 		end
 
-		local quoteStyle = optionalString(stylua.quote_style, "tools.stylua.quote_style")
+		const quoteStyle = optionalString(stylua.quote_style, "tools.stylua.quote_style")
 		if quoteStyle then
 			options.quote_style = quoteStyle
 		end
 
-		local callParentheses = optionalString(stylua.call_parentheses, "tools.stylua.call_parentheses")
+		const callParentheses = optionalString(stylua.call_parentheses, "tools.stylua.call_parentheses")
 		if callParentheses then
 			options.call_parentheses = callParentheses
 		end
 
-		local collapseSimple =
+		const collapseSimple =
 			optionalString(stylua.collapse_simple_statement, "tools.stylua.collapse_simple_statement")
 		if collapseSimple then
 			options.collapse_simple_statement = collapseSimple
@@ -538,23 +639,33 @@ local function parseTools(raw: any): types.ToolOverrides
 		result.stylua = options
 	end
 
-	local darklua = optionalTable(section.darklua, "tools.darklua")
+	const darklua = optionalTable(section.darklua, "tools.darklua")
 	if darklua then
-		local extra: { types.TomlValue } = {}
+		const extra: { types.TomlValue } = {}
 		if darklua.extra_rules ~= nil then
 			if typeof(darklua.extra_rules) ~= "table" then
 				errors.config("tools.darklua.extra_rules must be an array")
 			end
-			for _, rule in darklua.extra_rules do
+			for _, rule in darklua.extra_rules :: { unknown } do
 				table.insert(extra, rule :: types.TomlValue)
 			end
 		end
 		result.darklua = { extra_rules = extra }
 	end
 
-	local rojo = optionalTable(section.rojo, "tools.rojo")
+	const rojo = optionalTable(section.rojo, "tools.rojo")
 	if rojo then
 		result.rojo = { port = optionalNumber(rojo.port, "tools.rojo.port") }
+	end
+
+	const rocale = section.rocale
+	if rocale ~= nil then
+		if test == nil or test.runner ~= "rocale" then
+			errors.config('[tools.rocale] requires [test] with runner = "rocale"')
+		end
+		result.rocale = parseRocale(rocale)
+	elseif test ~= nil and test.runner == "rocale" then
+		errors.config('[test].runner = "rocale" requires a [tools.rocale] section')
 	end
 
 	return result
@@ -562,7 +673,7 @@ end
 
 --- Parse the contents of `sherpa.toml`.
 function Config.parse(text: string): types.SherpaConfig
-	local ok, decoded = pcall(toml.deserialize, text)
+	const ok, decoded = pcall(toml.deserialize, text)
 	if not ok then
 		errors.config(`failed to parse sherpa.toml: {tostring(decoded)}`)
 	end
@@ -570,25 +681,31 @@ function Config.parse(text: string): types.SherpaConfig
 		errors.config("sherpa.toml is empty or contains no table")
 	end
 
-	local raw = decoded :: Raw
-	local tasks = parseTasks(raw.tasks)
+	const raw = decoded :: Raw
+	const tasks = parseTasks(raw.tasks)
+	const project = parseProject(raw.project)
+	const test = parseTest(raw.test)
+
+	if test ~= nil and test.runner == "rocale" and project.runtime ~= "roblox" then
+		errors.config('[test].runner = "rocale" is only supported for the roblox runtime')
+	end
 
 	return {
-		project = parseProject(raw.project),
+		project = project,
 		aliases = parseAliases(raw.aliases),
 		editor = parseEditor(raw.editor),
 		build = parseBuild(raw.build),
 		tasks = tasks,
 		hooks = parseHooks(raw.hooks, tasks),
-		test = parseTest(raw.test),
+		test = test,
 		check = parseCheck(raw.check),
-		tools = parseTools(raw.tools),
+		tools = parseTools(raw.tools, test),
 	}
 end
 
 --- Read and parse `sherpa.toml` at the given path.
 function Config.load(configPath: string): types.SherpaConfig
-	local text = fsExtra.readFile(configPath)
+	const text = fsExtra.readFile(configPath)
 	if text == nil then
 		errors.config(`sherpa.toml not found at {configPath}`)
 	end
@@ -605,9 +722,9 @@ end
 
 --- Every build profile name: `dev`, `prod`, then the named ones, sorted.
 function Config.profileNames(config: types.SherpaConfig): { string }
-	local names: { string } = { "dev", "prod" }
+	const names: { string } = { "dev", "prod" }
 
-	local custom: { string } = {}
+	const custom: { string } = {}
 	for name in config.build.profiles do
 		table.insert(custom, name)
 	end

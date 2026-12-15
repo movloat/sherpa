@@ -1,35 +1,34 @@
---!strict
 -- sherpa entry point: parses `process.args`, routes subcommands, funnels errors through one handler.
 
-local process = require("@lute/process")
+const process = require("@lute/process")
 
-local args = require("@utils/args")
-local build = require("@commands/build")
-local check = require("@commands/check")
-local ci = require("@commands/ci")
-local config = require("@core/config")
-local context = require("@core/context")
-local create = require("@commands/create")
-local dev = require("@commands/dev")
-local doctor = require("@commands/doctor")
-local errors = require("@utils/errors")
-local external = require("@core/external")
-local hooks = require("@commands/hooks")
-local pkg = require("@commands/pkg")
-local run = require("@commands/run")
-local runner = require("@tools/runner")
-local sync = require("@commands/sync")
-local task = require("@commands/task")
-local test = require("@commands/test")
-local types = require("@src/types")
-local ui = require("@utils/ui")
-local version = require("@src/version")
+const args = require("@utils/args")
+const build = require("@commands/build")
+const check = require("@commands/check")
+const ci = require("@commands/ci")
+const config = require("@core/config")
+const context = require("@core/context")
+const create = require("@commands/create")
+const dev = require("@commands/dev")
+const doctor = require("@commands/doctor")
+const errors = require("@utils/errors")
+const external = require("@core/external")
+const hooks = require("@commands/hooks")
+const pkg = require("@commands/pkg")
+const run = require("@commands/run")
+const runner = require("@tools/runner")
+const sync = require("@commands/sync")
+const task = require("@commands/task")
+const test = require("@commands/test")
+const types = require("@src/types")
+const ui = require("@utils/ui")
+const version = require("@src/version")
 
-local Main = {}
+const Main = {}
 
 --- Directories searched for `sherpa-<name>` plugins, most specific first.
-local function externalDirs(): { string }
-	local root = context.findRoot()
+const function externalDirs(): { string }
+	const root = context.findRoot()
 	if root == nil then
 		return {}
 	end
@@ -38,7 +37,7 @@ local function externalDirs(): { string }
 end
 
 --- Index in `argv` of the subcommand token, so an external command gets its arguments verbatim.
-local function commandIndex(argv: { string }, command: string): number?
+const function commandIndex(argv: { string }, command: string): number?
 	for index, token in argv do
 		if token == command then
 			return index
@@ -56,7 +55,7 @@ export type CommandDoc = {
 	details: string?,
 }
 
-local COMMANDS: { [string]: CommandDoc } = {
+const COMMANDS: { [string]: CommandDoc } = {
 	init = {
 		usage = "init [dir]",
 		summary = "create a project (presets or the interactive wizard)",
@@ -95,7 +94,7 @@ local COMMANDS: { [string]: CommandDoc } = {
 	["test"] = {
 		usage = "test [-- args...]",
 		summary = "run tests through the runner from sherpa.toml",
-		details = "Executes the `[test]` section entrypoint with the configured runner; everything after `--` is forwarded to it.",
+		details = "Executes the `[test]` section entrypoint with the configured runner. `rocale` uses Open Cloud through `rocale-cli`: its launch options come from `[tools.rocale]`, the API key from `ROBLOX_API_KEY` (or `--apiKey`), and everything after `--` is forwarded to the runner.",
 	},
 	ci = {
 		usage = "ci",
@@ -135,7 +134,7 @@ local COMMANDS: { [string]: CommandDoc } = {
 }
 
 --- Commands in the order they are listed by `sherpa help`.
-local COMMAND_ORDER = {
+const COMMAND_ORDER = {
 	"init",
 	"sync",
 	"dev",
@@ -158,7 +157,7 @@ type FlagDoc = {
 	text: string,
 }
 
-local FLAGS: { FlagDoc } = {
+const FLAGS: { FlagDoc } = {
 	{ flag = "--version", text = "print the version" },
 	{ flag = "--help", text = "print this help" },
 	{ flag = "--no-color", text = "disable ANSI colors (or set NO_COLOR)" },
@@ -168,7 +167,7 @@ local FLAGS: { FlagDoc } = {
 	{ flag = "--name=<name>", text = "for init: project name" },
 	{ flag = "--runtime=<runtime>", text = "for init: roblox, lune or lute" },
 	{ flag = "--target=<target>", text = "for init: runtime-specific target" },
-	{ flag = "--test=<runner>", text = "for init: lute, lune, rocale or none" },
+	{ flag = "--test=<runner>", text = "for init: lute, lune, rocale (roblox only) or none" },
 	{ flag = "--editor=<editor>", text = "for init: vscode or none" },
 	{ flag = "--no-install", text = "for init: skip 'rokit install'" },
 	{ flag = "--profile=<name>", text = "for build/dev: dev, prod or a [build.profiles.<name>]" },
@@ -176,27 +175,27 @@ local FLAGS: { FlagDoc } = {
 	{ flag = "--force-rojo", text = "for sync: regenerate default.project.json" },
 }
 
-local function pad(text: string, width: number): string
+const function pad(text: string, width: number): string
 	return text .. string.rep(" ", math.max(width - #text, 0))
 end
 
-local function renderCommands(): { string }
-	local lines = { "Commands:" }
+const function renderCommands(): { string }
+	const lines = { "Commands:" }
 	local width = 0
 	for _, command in COMMANDS do
 		width = math.max(width, #command.usage)
 	end
 
 	for _, name in COMMAND_ORDER do
-		local command = COMMANDS[name]
+		const command = COMMANDS[name]
 		table.insert(lines, `  {pad(command.usage, width)}  {command.summary}`)
 	end
 
 	return lines
 end
 
-local function renderFlags(): { string }
-	local lines = { "Flags:" }
+const function renderFlags(): { string }
+	const lines = { "Flags:" }
 	local width = 0
 	for _, flag in FLAGS do
 		width = math.max(width, #flag.flag)
@@ -209,8 +208,8 @@ local function renderFlags(): { string }
 	return lines
 end
 
-local function renderHelp(): string
-	local lines = {
+const function renderHelp(): string
+	const lines = {
 		`{version.name} {version.version} - a Luau/Roblox project orchestrator`,
 		"",
 		"Usage: sherpa <command> [arguments]",
@@ -224,7 +223,7 @@ local function renderHelp(): string
 		table.insert(lines, line)
 	end
 
-	local plugins = external.discover(externalDirs())
+	const plugins = external.discover(externalDirs())
 	if #plugins > 0 then
 		table.insert(lines, "")
 		table.insert(lines, "External commands:")
@@ -243,9 +242,9 @@ local function renderHelp(): string
 	return table.concat(lines, "\n")
 end
 
-local function renderTopic(name: string): string
-	local command = COMMANDS[name]
-	local lines = {
+const function renderTopic(name: string): string
+	const command = COMMANDS[name]
+	const lines = {
 		`sherpa {command.usage}`,
 		"",
 		command.details or command.summary,
@@ -270,9 +269,9 @@ function Main.help(topic: string?): number
 	return 0
 end
 
-local function runHooks(parsed: args.ParsedArgs): number
-	local action = parsed.positionals[1] or "install"
-	local project = context.discover()
+const function runHooks(parsed: args.ParsedArgs): number
+	const action = parsed.positionals[1] or "install"
+	const project = context.discover()
 
 	if action == "install" then
 		hooks.install(project)
@@ -293,7 +292,7 @@ end
 --- Returns `nil` for a command sherpa does not know, so the caller can look for a
 --- `sherpa-<name>` plugin before reporting an error.
 function Main.dispatch(parsed: args.ParsedArgs): number?
-	local command = parsed.command
+	const command = parsed.command
 
 	if command == "init" then
 		create.run({
@@ -317,13 +316,13 @@ function Main.dispatch(parsed: args.ParsedArgs): number?
 	end
 
 	if command == "dev" then
-		local project = context.discover()
+		const project = context.discover()
 		dev.run(project, Main.profile(parsed, project.config, "dev"))
 		return 0
 	end
 
 	if command == "build" then
-		local project = context.discover()
+		const project = context.discover()
 		return build.run(project, Main.profile(parsed, project.config, "prod"))
 	end
 
@@ -383,14 +382,14 @@ function Main.profile(parsed: args.ParsedArgs, projectConfig: types.SherpaConfig
 end
 
 --- Run `sherpa-<name>` when the command is not built in. Returns `nil` when no plugin exists.
-local function runExternal(command: string, raw: { string }): number?
-	local plugin = external.locate(command, externalDirs())
+const function runExternal(command: string, raw: { string }): number?
+	const plugin = external.locate(command, externalDirs())
 	if plugin == nil then
 		return nil
 	end
 
-	local argv: { string } = { plugin }
-	local index = commandIndex(raw, command)
+	const argv: { string } = { plugin }
+	const index = commandIndex(raw, command)
 	if index then
 		for position = index + 1, #raw do
 			table.insert(argv, raw[position])
@@ -398,7 +397,7 @@ local function runExternal(command: string, raw: { string }): number?
 	end
 
 	ui.info(`external command: {plugin}`)
-	local code = runner.runInherit(argv, { cwd = process.cwd() })
+	const code = runner.runInherit(argv, { cwd = process.cwd() })
 	return code
 end
 
@@ -406,7 +405,7 @@ end
 ---
 --- `argv` holds the arguments without the executable name.
 function Main.run(argv: { string }): number
-	local parsed = args.parse(argv)
+	const parsed = args.parse(argv)
 
 	if parsed.flags["no-color"] ~= nil or process.env.NO_COLOR ~= nil then
 		ui.setColor(false)
@@ -422,25 +421,25 @@ function Main.run(argv: { string }): number
 	end
 
 	if parsed.command == "help" or args.isTrue(parsed, "help") then
-		local topic = if parsed.command ~= "help" then parsed.command else parsed.positionals[1]
+		const topic = if parsed.command ~= "help" then parsed.command else parsed.positionals[1]
 		return Main.help(topic)
 	end
 
-	local ok, result = xpcall(function()
+	const ok, result = xpcall(function()
 		return Main.dispatch(parsed)
 	end, function(err)
 		return err
 	end)
 
 	if not ok then
-		local message, code = errors.describe(result)
+		const message, code = errors.describe(result)
 		ui.error(message)
 		return code
 	end
 
 	if result == nil then
 		-- An unknown command: hand it to `sherpa-<name>` before giving up.
-		local externalCode = runExternal(parsed.command :: string, argv)
+		const externalCode = runExternal(parsed.command :: string, argv)
 		if externalCode ~= nil then
 			return externalCode :: number
 		end
@@ -453,7 +452,7 @@ function Main.run(argv: { string }): number
 end
 
 process.exit(Main.run((function()
-	local argv = table.clone(process.args)
+	const argv = table.clone(process.args)
 	-- Lute puts the script/binary path first.
 	table.remove(argv, 1)
 	return argv

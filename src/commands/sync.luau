@@ -1,27 +1,26 @@
---!strict
 -- `sherpa sync`: generate configs, types, and editor settings.
 
-local net = require("@std/net")
-local path = require("@std/path")
+const net = require("@std/net")
+const path = require("@std/path")
 
-local configModule = require("@core/config")
-local context = require("@core/context")
-local darkluaGenerator = require("@generators/darklua")
-local darkluaTool = require("@tools/darklua")
-local editors = require("@editors/editors")
-local fsExtra = require("@utils/fs_extra")
-local gitignoreGenerator = require("@generators/gitignore")
-local luaurcGenerator = require("@generators/luaurc")
-local rojoGenerator = require("@generators/rojo")
-local pesdeGenerator = require("@generators/pesde")
-local rokitGenerator = require("@generators/rokit")
-local state = require("@core/state")
-local styluaGenerator = require("@generators/stylua")
-local typedefs = require("@core/typedefs")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const configModule = require("@core/config")
+const context = require("@core/context")
+const darkluaGenerator = require("@generators/darklua")
+const darkluaTool = require("@tools/darklua")
+const editors = require("@editors/editors")
+const fsExtra = require("@utils/fs_extra")
+const gitignoreGenerator = require("@generators/gitignore")
+const luaurcGenerator = require("@generators/luaurc")
+const rojoGenerator = require("@generators/rojo")
+const pesdeGenerator = require("@generators/pesde")
+const rokitGenerator = require("@generators/rokit")
+const state = require("@core/state")
+const styluaGenerator = require("@generators/stylua")
+const typedefs = require("@core/typedefs")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Sync = {}
+const Sync = {}
 
 export type Options = {
 	silent: boolean?,
@@ -34,11 +33,11 @@ export type Summary = {
 	skipped: { string },
 }
 
-local GLOBAL_TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
+const GLOBAL_TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.luau"
 
-local function writeTracked(ctx: types.ProjectContext, relative: string, content: string, summary: Summary): boolean
-	local target = context.pathOf(ctx, relative)
-	local changed = fsExtra.writeIfChanged(target, content)
+const function writeTracked(ctx: types.ProjectContext, relative: string, content: string, summary: Summary): boolean
+	const target = context.pathOf(ctx, relative)
+	const changed = fsExtra.writeIfChanged(target, content)
 
 	if changed then
 		table.insert(summary.changed, relative)
@@ -49,7 +48,7 @@ local function writeTracked(ctx: types.ProjectContext, relative: string, content
 	return changed
 end
 
-local function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
+const function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
 	if ctx.config.project.runtime ~= "roblox" then
 		return
 	end
@@ -58,7 +57,7 @@ local function ensureGlobalTypes(ctx: types.ProjectContext, summary: Summary)
 		return
 	end
 
-	local ok, response = pcall(function()
+	const ok, response = pcall(function()
 		return net.request(GLOBAL_TYPES_URL, { timeout = 10 })
 	end)
 
@@ -73,27 +72,27 @@ end
 
 --- Generate all configs and update state.
 function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
-	local opts: Options = options or {}
-	local summary: Summary = { changed = {}, unchanged = {}, skipped = {} }
+	const opts: Options = options or {}
+	const summary: Summary = { changed = {}, unchanged = {}, skipped = {} }
 
 	fsExtra.ensureDir(ctx.sherpaDir)
 
-	local runtimeAliases = typedefs.aliases(ctx, opts.silent)
+	const runtimeAliases = typedefs.aliases(ctx, opts.silent)
 
 	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx, runtimeAliases), summary)
 	writeTracked(ctx, "stylua.toml", styluaGenerator.generate(ctx), summary)
 
 	for _, profileName in configModule.profileNames(ctx.config) do
-		local profile = configModule.buildProfile(ctx.config, profileName) :: types.BuildProfileConfig
+		const profile = configModule.buildProfile(ctx.config, profileName) :: types.BuildProfileConfig
 		writeTracked(ctx, darkluaTool.configPath(profileName), darkluaGenerator.generate(ctx, profile), summary)
 	end
 
 	if ctx.config.project.runtime == "roblox" then
-		local defaultProjectPath = context.pathOf(ctx, "default.project.json")
+		const defaultProjectPath = context.pathOf(ctx, "default.project.json")
 		local existing = fsExtra.readFile(defaultProjectPath)
 
 		if existing == nil or opts.forceRojo then
-			local generated = rojoGenerator.generateProject(ctx)
+			const generated = rojoGenerator.generateProject(ctx)
 			if fsExtra.writeIfChanged(defaultProjectPath, generated) then
 				table.insert(summary.changed, "default.project.json")
 			else
@@ -108,7 +107,7 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 		-- build/dev variants are derived from it.
 		for relative in rojoGenerator.linkTargets do
 			if fsExtra.isDir(context.pathOf(ctx, relative)) then
-				local linked = rojoGenerator.linkPath(existing :: string, relative)
+				const linked = rojoGenerator.linkPath(existing :: string, relative)
 				if linked ~= nil and linked ~= existing then
 					fsExtra.writeFile(defaultProjectPath, linked :: string)
 					existing = linked
@@ -120,26 +119,26 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 			end
 		end
 
-		local buildProject = rojoGenerator.generateBuildProject(ctx, existing :: string)
+		const buildProject = rojoGenerator.generateBuildProject(ctx, existing :: string)
 		writeTracked(ctx, ".sherpa/build.project.json", buildProject, summary)
 
-		local devProject = rojoGenerator.generateBuildProject(ctx, existing :: string, "dist-dev")
+		const devProject = rojoGenerator.generateBuildProject(ctx, existing :: string, "dist-dev")
 		writeTracked(ctx, ".sherpa/dev.project.json", devProject, summary)
 	end
 
-	local gitignoreText = fsExtra.readFile(context.pathOf(ctx, ".gitignore"))
+	const gitignoreText = fsExtra.readFile(context.pathOf(ctx, ".gitignore"))
 	writeTracked(ctx, ".gitignore", gitignoreGenerator.generate(gitignoreText), summary)
 
-	local rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
+	const rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
 	writeTracked(ctx, rokitGenerator.fileName, rokitGenerator.update(fsExtra.readFile(rokitPath), ctx.config), summary)
 
-	local pesdePath = context.pathOf(ctx, "pesde.toml")
-	local pesdeText = fsExtra.readFile(pesdePath)
+	const pesdePath = context.pathOf(ctx, "pesde.toml")
+	const pesdeText = fsExtra.readFile(pesdePath)
 
 	if pesdeText == nil then
 		writeTracked(ctx, "pesde.toml", pesdeGenerator.generate(ctx.config), summary)
 	else
-		local repaired, fixes = pesdeGenerator.repair(pesdeText, ctx.config)
+		const repaired, fixes = pesdeGenerator.repair(pesdeText, ctx.config)
 		if #fixes > 0 then
 			fsExtra.writeFile(pesdePath, repaired)
 			table.insert(summary.changed, "pesde.toml")

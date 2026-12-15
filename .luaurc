@@ -6,10 +6,14 @@
     "core": "./src/core",
     "editors": "./src/editors",
     "generators": "./src/generators",
+    "lint": "@std/commands/lint/types",
+    "lute": "~/.lute/typedefs/1.0.1/lute",
     "src": "./src",
+    "std": "~/.lute/typedefs/1.0.1/std",
     "templates": "./src/templates",
     "tests": "./tests",
     "tools": "./src/tools",
+    "transform": "@std/commands/transform/types",
     "utils": "./src/utils"
   }
 }

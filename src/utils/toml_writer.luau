@@ -1,13 +1,12 @@
---!strict
 -- Luau table serializer for TOML. Deterministic key order so that
 -- `writeIfChanged` does not rewrite files without changes.
 
 export type TomlValue = string | number | boolean | { TomlValue } | { [string]: TomlValue }
 
-local TomlWriter = {}
+const TomlWriter = {}
 
 --- Escape a string for TOML.
-local function encodeString(value: string): string
+const function encodeString(value: string): string
 	local escaped = string.gsub(value, "\\", "\\\\")
 	escaped = string.gsub(escaped, '"', '\\"')
 	escaped = string.gsub(escaped, "\n", "\\n")
@@ -17,14 +16,14 @@ local function encodeString(value: string): string
 end
 
 --- Escape a part of a dotted key (`a.b` -> `"a.b"`).
-local function encodeKey(key: string): string
+const function encodeKey(key: string): string
 	if string.match(key, "^[%w_%-]+$") then
 		return key
 	end
 	return encodeString(key)
 end
 
-local function encodeNumber(value: number): string
+const function encodeNumber(value: number): string
 	if value ~= value then
 		return "nan"
 	end
@@ -41,7 +40,7 @@ local function encodeNumber(value: number): string
 end
 
 --- Check that a table is an array (a 1..n sequence).
-local function isArray(value: { [any]: any }): boolean
+const function isArray(value: { [any]: any }): boolean
 	local count = 0
 	for _ in value do
 		count += 1
@@ -54,8 +53,8 @@ local function isArray(value: { [any]: any }): boolean
 	return #value == count
 end
 
-local function encodeScalar(value: TomlValue): string?
-	local kind = type(value)
+const function encodeScalar(value: TomlValue): string?
+	const kind = type(value)
 
 	if kind == "string" then
 		return encodeString(value :: string)
@@ -69,14 +68,14 @@ local function encodeScalar(value: TomlValue): string?
 end
 
 local function encodeValue(value: TomlValue): string
-	local scalar = encodeScalar(value)
+	const scalar = encodeScalar(value)
 	if scalar then
 		return scalar
 	end
 
 	if typeof(value) == "table" then
-		local tableValue = value :: { [any]: any }
-		local items: { string } = {}
+		const tableValue = value :: { [any]: any }
+		const items: { string } = {}
 
 		for _, item in tableValue do
 			table.insert(items, encodeValue(item))
@@ -89,8 +88,8 @@ local function encodeValue(value: TomlValue): string
 end
 
 local function encodeTable(value: { [string]: TomlValue }, prefix: string, lines: { string }, isRoot: boolean)
-	local scalarKeys: { string } = {}
-	local tableKeys: { string } = {}
+	const scalarKeys: { string } = {}
+	const tableKeys: { string } = {}
 
 	for key, item in value do
 		if typeof(item) == "table" and not isArray(item :: { [any]: any }) then
@@ -111,7 +110,7 @@ local function encodeTable(value: { [string]: TomlValue }, prefix: string, lines
 	end
 
 	for _, key in tableKeys do
-		local sectionPath = if prefix == "" then encodeKey(key) else `{prefix}.{encodeKey(key)}`
+		const sectionPath = if prefix == "" then encodeKey(key) else `{prefix}.{encodeKey(key)}`
 		if #lines > 0 and (not isRoot or wroteHeader) then
 			table.insert(lines, "")
 		end
@@ -122,7 +121,7 @@ end
 
 --- Serialize a table into TOML text (with a trailing newline).
 function TomlWriter.encode(value: { [string]: TomlValue }): string
-	local lines: { string } = {}
+	const lines: { string } = {}
 	encodeTable(value, "", lines, true)
 	return table.concat(lines, "\n") .. "\n"
 end

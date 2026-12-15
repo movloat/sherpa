@@ -1,20 +1,19 @@
---!strict
 -- Preset, toolchain, typedef and runtime-argv behaviour.
-local test = require("@std/test")
+const test = require("@std/test")
 
-local config = require("@core/config")
-local helpers = require("@tests/helpers")
-local lune = require("@tools/lune")
-local lute = require("@tools/lute")
-local presets = require("@core/presets")
-local rokitGenerator = require("@generators/rokit")
-local templates = require("@templates/templates")
-local toolchain = require("@src/toolchain")
-local typedefs = require("@core/typedefs")
-local types = require("@src/types")
-local vscode = require("@editors/vscode")
+const config = require("@core/config")
+const helpers = require("@tests/helpers")
+const lune = require("@tools/lune")
+const lute = require("@tools/lute")
+const presets = require("@core/presets")
+const rokitGenerator = require("@generators/rokit")
+const templates = require("@templates/templates")
+const toolchain = require("@src/toolchain")
+const typedefs = require("@core/typedefs")
+const types = require("@src/types")
+const vscode = require("@editors/vscode")
 
-local function parse(text: string): types.SherpaConfig
+const function parse(text: string): types.SherpaConfig
 	return config.parse(text)
 end
 
@@ -31,7 +30,7 @@ test.suite("presets", function(suite)
 	end)
 
 	suite:case("looks up by name and reports the available ones", function(assert)
-		local preset = presets.get("lute-app")
+		const preset = presets.get("lute-app")
 		assert.eq(preset ~= nil, true)
 		assert.eq((preset :: any).runtime, "lute")
 		assert.eq((preset :: any).target, "general")
@@ -40,7 +39,7 @@ test.suite("presets", function(suite)
 	end)
 
 	suite:case("labels carry the name and the description", function(assert)
-		local labels = presets.labels()
+		const labels = presets.labels()
 		assert.eq(#labels, #presets.list)
 		assert.strContains(labels[1], "roblox-game - ")
 	end)
@@ -48,7 +47,7 @@ end)
 
 test.suite("toolchain", function(suite)
 	suite:case("a lute project pins no roblox tool", function(assert)
-		local pins = toolchain.pinsFor(parse(helpers.minimalConfig("lute", nil)))
+		const pins = toolchain.pinsFor(parse(helpers.minimalConfig("lute", nil)))
 
 		assert.eq(pins.rojo, nil)
 		assert.eq(pins.darklua, nil)
@@ -57,7 +56,7 @@ test.suite("toolchain", function(suite)
 	end)
 
 	suite:case("a lune project pins lune but not lute", function(assert)
-		local pins = toolchain.pinsFor(parse(helpers.minimalConfig("lune", nil)))
+		const pins = toolchain.pinsFor(parse(helpers.minimalConfig("lune", nil)))
 
 		assert.eq(pins.lune, toolchain.versions.lune)
 		assert.eq(pins.lute, nil)
@@ -65,7 +64,7 @@ test.suite("toolchain", function(suite)
 	end)
 
 	suite:case("a roblox project pins rojo and darklua", function(assert)
-		local pins = toolchain.pinsFor(parse(helpers.minimalConfig("roblox", "game")))
+		const pins = toolchain.pinsFor(parse(helpers.minimalConfig("roblox", "game")))
 
 		assert.eq(pins.rojo, toolchain.versions.rojo)
 		assert.eq(pins.darklua, toolchain.versions.darklua)
@@ -73,14 +72,14 @@ test.suite("toolchain", function(suite)
 	end)
 
 	suite:case("the test runner is pinned, once", function(assert)
-		local text = helpers.minimalConfig("roblox", "game")
+		const text = helpers.minimalConfig("roblox", "game")
 			.. [[
 
 [test]
 runner = "lute"
 entrypoint = "tests/run.luau"
 ]]
-		local names = toolchain.namesFor(parse(text))
+		const names = toolchain.namesFor(parse(text))
 		local occurrences = 0
 		for _, name in names do
 			if name == "lute" then
@@ -91,28 +90,64 @@ entrypoint = "tests/run.luau"
 		assert.eq(occurrences, 1)
 	end)
 
-	suite:case("rocale-cli is never pinned", function(assert)
-		local text = helpers.minimalConfig("lute", nil) .. [[
+	suite:case("rocale-cli is pinned when it is the test runner", function(assert)
+		const text = helpers.minimalConfig("roblox", "game")
+			.. [[
 
 [test]
 runner = "rocale"
 entrypoint = "tests/run.luau"
-]]
-		local pins = toolchain.pinsFor(parse(text))
 
-		assert.eq(pins["rocale-cli"], nil)
+[tools.rocale]
+universe_id = 123
+place_id = 456
+]]
+		const pins = toolchain.pinsFor(parse(text))
+
+		assert.eq(pins["rocale-cli"], toolchain.versions["rocale-cli"])
 		assert.eq(toolchain.runnerBinary("rocale"), "rocale-cli")
 	end)
 
+	suite:case("presets pin only the runtime, core and test runner tools", function(assert)
+		for _, preset in presets.list do
+			const text = helpers.minimalConfig(preset.runtime, preset.target)
+				.. `\n[test]\nrunner = "{preset.testRunner}"\nentrypoint = "tests/run.luau"\n`
+			const names = toolchain.namesFor(parse(text))
+			const expected: { [string]: boolean } = {}
+			const function add(list: { string })
+				for _, name in list do
+					expected[name] = true
+				end
+			end
+
+			add(toolchain.core)
+			add(toolchain.byRuntime[preset.runtime] or {})
+			add({ toolchain.runnerBinary(preset.testRunner :: types.TestRunner) })
+
+			const actual: { [string]: boolean } = {}
+			for _, name in names do
+				assert.eq(actual[name], nil, `{preset.name}: duplicate pin {name}`)
+				actual[name] = true
+			end
+
+			for name in expected do
+				assert.eq(actual[name], true, `{preset.name}: missing pin {name}`)
+			end
+			for name in actual do
+				assert.eq(expected[name], true, `{preset.name}: unexpected pin {name}`)
+			end
+		end
+	end)
+
 	suite:case("doctor also expects the user-level tools", function(assert)
-		local names = toolchain.doctorTools(parse(helpers.minimalConfig("lute", nil)))
+		const names = toolchain.doctorTools(parse(helpers.minimalConfig("lute", nil)))
 		assert.eq(table.find(names, "pesde") ~= nil, true)
 	end)
 end)
 
 test.suite("generator.rokit", function(suite)
 	suite:case("generates the pins of the preset and marks the file as managed", function(assert)
-		local text = rokitGenerator.generate(parse(helpers.minimalConfig("lute", nil)))
+		const text = rokitGenerator.generate(parse(helpers.minimalConfig("lute", nil)))
 
 		assert.eq(rokitGenerator.isManaged(text), true)
 		assert.strContains(text, 'lute = "luau-lang/lute@')
@@ -123,21 +158,21 @@ test.suite("generator.rokit", function(suite)
 	end)
 
 	suite:case("regenerates a managed file, dropping stale tools", function(assert)
-		local robloxText = rokitGenerator.generate(parse(helpers.minimalConfig("roblox", "game")))
-		local regenerated = rokitGenerator.update(robloxText, parse(helpers.minimalConfig("lute", nil)))
+		const robloxText = rokitGenerator.generate(parse(helpers.minimalConfig("roblox", "game")))
+		const regenerated = rokitGenerator.update(robloxText, parse(helpers.minimalConfig("lute", nil)))
 
 		assert.strContains(regenerated, "lute")
 		assert.strNotContains(regenerated, 'rojo = "')
 	end)
 
 	suite:case("only adds missing pins to a hand-written file", function(assert)
-		local handwritten = [[
+		const handwritten = [[
 # my own header
 [tools]
 rojo = "rojo-rbx/rojo@7.7.1"
 truffle = "custom/truffle@1.0.0"
 ]]
-		local merged = rokitGenerator.update(handwritten, parse(helpers.minimalConfig("lute", nil)))
+		const merged = rokitGenerator.update(handwritten, parse(helpers.minimalConfig("lute", nil)))
 
 		assert.strContains(merged, "# my own header")
 		assert.strContains(merged, "truffle")
@@ -148,33 +183,33 @@ truffle = "custom/truffle@1.0.0"
 	end)
 
 	suite:case("appends a [tools] section when the file has none", function(assert)
-		local merged = rokitGenerator.update("# nothing here\n", parse(helpers.minimalConfig("lune", nil)))
+		const merged = rokitGenerator.update("# nothing here\n", parse(helpers.minimalConfig("lune", nil)))
 
 		assert.strContains(merged, "[tools]")
 		assert.strContains(merged, "lune")
 	end)
 
 	suite:case("keeps the sections that follow [tools]", function(assert)
-		local handwritten = [[
+		const handwritten = [[
 [tools]
 truffle = "custom/truffle@1.0.0"
 
 [other]
 keep = true
 ]]
-		local merged = rokitGenerator.update(handwritten, parse(helpers.minimalConfig("lute", nil)))
-		local toolsIndex = string.find(merged, "[tools]", 1, true) :: number
-		local otherIndex = string.find(merged, "[other]", 1, true) :: number
+		const merged = rokitGenerator.update(handwritten, parse(helpers.minimalConfig("lute", nil)))
+		const toolsIndex = string.find(merged, "[tools]", 1, true) :: number
+		const otherIndex = string.find(merged, "[other]", 1, true) :: number
 
 		assert.eq(otherIndex > toolsIndex, true)
 		assert.eq(string.find(merged, "keep = true", 1, true) ~= nil, true)
 		-- The added pins stay inside `[tools]`.
-		local luteIndex = string.find(merged, "lute =", 1, true)
+		const luteIndex = string.find(merged, "lute =", 1, true)
 		assert.eq(luteIndex ~= nil and luteIndex < otherIndex, true)
 	end)
 
 	suite:case("reads the tool names of a section", function(assert)
-		local present = rokitGenerator.readTools('[tools]\na = "x"\nb = "y"\n\n[other]\nc = "z"\n')
+		const present = rokitGenerator.readTools('[tools]\na = "x"\nb = "y"\n\n[other]\nc = "z"\n')
 		assert.eq(present.a, true)
 		assert.eq(present.b, true)
 		assert.eq(present.c, nil)
@@ -189,7 +224,7 @@ test.suite("typedefs", function(suite)
 	end)
 
 	suite:case("parses the aliases out of a setup luaurc", function(assert)
-		local aliases = typedefs.parseAliases([[
+		const aliases = typedefs.parseAliases([[
 {
   "aliases": {
     "lune": "~/.lune/.typedefs/0.10.5/",
@@ -209,22 +244,22 @@ end)
 
 test.suite("runtime argv", function(suite)
 	suite:case("lute check and lint take the paths", function(assert)
-		local argv = lute.checkCommand({ "src" })
+		const argv = lute.checkCommand({ "src" })
 		assert.eq(argv[#argv], "src")
 		assert.eq(argv[#argv - 1], "check")
-		local lintArgv = lute.lintCommand({ "src" })
+		const lintArgv = lute.lintCommand({ "src" })
 		assert.eq(lintArgv[#lintArgv - 1], "lint")
 	end)
 
 	suite:case("lute compile names the output", function(assert)
-		local argv = lute.compileCommand("src/main.luau", "build/app.exe")
+		const argv = lute.compileCommand("src/main.luau", "build/app.exe")
 		assert.eq(argv[#argv], "build/app.exe")
 		assert.eq(argv[#argv - 1], "--output")
 		assert.eq(argv[2], "compile")
 	end)
 
 	suite:case("lune run forwards arguments", function(assert)
-		local argv = lune.runCommand("src/main.luau", { "--flag", "value" })
+		const argv = lune.runCommand("src/main.luau", { "--flag", "value" })
 		assert.eq(argv[2], "run")
 		assert.eq(argv[3], "src/main.luau")
 		assert.eq(argv[4], "--flag")
@@ -232,7 +267,7 @@ test.suite("runtime argv", function(suite)
 	end)
 
 	suite:case("lune build names the output", function(assert)
-		local argv = lune.buildCommand("src/main.luau", "build/app.exe")
+		const argv = lune.buildCommand("src/main.luau", "build/app.exe")
 		assert.eq(argv[2], "build")
 		assert.eq(argv[4], "-o")
 		assert.eq(argv[5], "build/app.exe")
@@ -241,18 +276,18 @@ end)
 
 test.suite("editor.vscode", function(suite)
 	suite:case("recommends the Roblox extension only for Roblox", function(assert)
-		local roblox = vscode.recommendedExtensions("roblox")
+		const roblox = vscode.recommendedExtensions("roblox")
 		assert.eq(table.find(roblox, "evaera.vscode-rojo") ~= nil, true)
 		assert.eq(table.find(roblox, "johnnymorganz.luau-lsp") ~= nil, true)
 
-		local lute = vscode.recommendedExtensions("lute")
+		const lute = vscode.recommendedExtensions("lute")
 		assert.eq(table.find(lute, "evaera.vscode-rojo"), nil)
 		assert.eq(table.find(lute, "johnnymorganz.stylua") ~= nil, true)
 	end)
 
 	suite:case("builds one task per sherpa command", function(assert)
-		local tasks = vscode.taskDefinitions(parse(helpers.minimalConfig("lute", nil)))
-		local labels: { string } = {}
+		const tasks = vscode.taskDefinitions(parse(helpers.minimalConfig("lute", nil)))
+		const labels: { string } = {}
 		for _, task in tasks do
 			table.insert(labels, (task :: any).label)
 		end
@@ -263,13 +298,13 @@ test.suite("editor.vscode", function(suite)
 	end)
 
 	suite:case("adds a test task when [test] is configured", function(assert)
-		local text = helpers.minimalConfig("lute", nil) .. [[
+		const text = helpers.minimalConfig("lute", nil) .. [[
 
 [test]
 runner = "lute"
 entrypoint = "tests/run.luau"
 ]]
-		local tasks = vscode.taskDefinitions(parse(text))
+		const tasks = vscode.taskDefinitions(parse(text))
 		local found = false
 		for _, task in tasks do
 			if (task :: any).label == "sherpa: test" then

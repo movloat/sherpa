@@ -1,4 +1,3 @@
---!strict
 -- Typed CLI errors with a return code.
 
 export type ErrorKind = "config" | "usage" | "tool" | "io" | "internal"
@@ -10,7 +9,7 @@ export type CliError = {
 	message: string,
 }
 
-local Errors = {}
+const Errors = {}
 
 --- Create an error object.
 function Errors.new(kind: ErrorKind, message: string, code: number?): CliError
@@ -28,7 +27,7 @@ function Errors.is(value: unknown): boolean
 		return false
 	end
 
-	local candidate = value :: { [string]: unknown }
+	const candidate = value :: { [string]: unknown }
 	return candidate.__sherpa == "error" and type(candidate.message) == "string"
 end
 
@@ -40,12 +39,12 @@ end
 --- Turn anything into a (message, return code) pair.
 function Errors.describe(value: unknown): (string, number)
 	if Errors.is(value) then
-		local cliError = value :: CliError
+		const cliError = value :: CliError
 		return cliError.message, cliError.code
 	end
 
 	if typeof(value) == "table" then
-		local candidate = value :: { [string]: unknown }
+		const candidate = value :: { [string]: unknown }
 		if type(candidate.message) == "string" then
 			return candidate.message :: string, 1
 		end

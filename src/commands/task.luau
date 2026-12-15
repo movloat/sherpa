@@ -1,15 +1,14 @@
---!strict
 -- `sherpa task <name> [-- args...]`: run a `[tasks]` entry, or list the tasks.
 
-local tasks = require("@core/tasks")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const tasks = require("@core/tasks")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Task = {}
+const Task = {}
 
 --- Print the task table, including which hooks use which task.
-local function list(ctx: types.ProjectContext)
-	local names = tasks.names(ctx.config)
+const function list(ctx: types.ProjectContext)
+	const names = tasks.names(ctx.config)
 
 	if #names == 0 then
 		ui.info("no [tasks] in sherpa.toml")
@@ -18,14 +17,14 @@ local function list(ctx: types.ProjectContext)
 
 	ui.header("Tasks")
 	for _, name in names do
-		local task = ctx.config.tasks[name] :: types.TaskConfig
-		local watch = if #task.watch > 0 then ` (watch: {table.concat(task.watch, ", ")})` else ""
+		const task = ctx.config.tasks[name] :: types.TaskConfig
+		const watch = if #task.watch > 0 then ` (watch: {table.concat(task.watch, ", ")})` else ""
 		print(`  {name} - {task.cmd}{watch}`)
 	end
 
-	local hooked: { string } = {}
+	const hooked: { string } = {}
 	for _, hook in tasks.hooks do
-		local hookNames = tasks.hookNames(ctx.config, hook)
+		const hookNames = tasks.hookNames(ctx.config, hook)
 		if #hookNames > 0 then
 			table.insert(hooked, `{hook}: {table.concat(hookNames, ", ")}`)
 		end

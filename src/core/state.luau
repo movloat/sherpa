@@ -1,23 +1,22 @@
---!strict
 -- Project state: `.sherpa/state.json` and the `sherpa.toml` hash.
 
-local crypto = require("@lute/crypto")
-local fs = require("@std/fs")
-local path = require("@std/path")
+const crypto = require("@lute/crypto")
+const fs = require("@std/fs")
+const path = require("@std/path")
 
-local context = require("@core/context")
-local fsExtra = require("@utils/fs_extra")
-local jsonx = require("@utils/jsonx")
-local types = require("@src/types")
-local version = require("@src/version")
+const context = require("@core/context")
+const fsExtra = require("@utils/fs_extra")
+const jsonx = require("@utils/jsonx")
+const types = require("@src/types")
+const version = require("@src/version")
 
-local State = {}
+const State = {}
 
-local PACKAGE_DIRS: { string } = { "roblox_packages", "roblox_server_packages", "luau_packages" }
+const PACKAGE_DIRS: { string } = { "roblox_packages", "roblox_server_packages", "luau_packages" }
 
 --- Buffer -> hex string.
-local function toHex(value: buffer): string
-	local parts: { string } = {}
+const function toHex(value: buffer): string
+	const parts: { string } = {}
 	for index = 0, buffer.len(value) - 1 do
 		table.insert(parts, string.format("%02x", buffer.readu8(value, index)))
 	end
@@ -31,17 +30,17 @@ end
 
 --- Read the state if it exists and is valid.
 function State.read(ctx: types.ProjectContext): types.StateData?
-	local raw = fsExtra.readFile(ctx.statePath)
+	const raw = fsExtra.readFile(ctx.statePath)
 	if raw == nil then
 		return nil
 	end
 
-	local ok, decoded = pcall(jsonx.decode, raw :: string)
+	const ok, decoded = pcall(jsonx.decode, raw :: string)
 	if not ok or typeof(decoded) ~= "table" then
 		return nil
 	end
 
-	local candidate = decoded :: { [string]: any }
+	const candidate = decoded :: { [string]: unknown }
 	if type(candidate.configHash) ~= "string" then
 		return nil
 	end
@@ -56,16 +55,16 @@ end
 --- Write the state.
 function State.write(ctx: types.ProjectContext, data: types.StateData)
 	fsExtra.ensureDir(ctx.sherpaDir)
-	fsExtra.writeFile(ctx.statePath, jsonx.encodePretty(data :: any) .. "\n")
+	fsExtra.writeFile(ctx.statePath, jsonx.encodePretty(data) .. "\n")
 end
 
 --- Current project state hash: config text plus package directory presence.
 function State.currentHash(ctx: types.ProjectContext): string
-	local configText = fsExtra.readFile(ctx.configPath) or ""
-	local parts: { string } = { configText }
+	const configText = fsExtra.readFile(ctx.configPath) or ""
+	const parts: { string } = { configText }
 
 	for _, directory in PACKAGE_DIRS do
-		local candidate = path.format(path.join(ctx.root, directory))
+		const candidate = path.format(path.join(ctx.root, directory))
 		table.insert(parts, `{directory}:{if fs.exists(candidate) then "1" else "0"}`)
 	end
 
@@ -78,7 +77,7 @@ function State.needsSync(ctx: types.ProjectContext): boolean
 		return true
 	end
 
-	local stored = State.read(ctx)
+	const stored = State.read(ctx)
 	if stored == nil then
 		return true
 	end
@@ -113,7 +112,7 @@ end
 
 --- Paths that `sync` creates: useful for `doctor` and tests.
 function State.packageDirs(ctx: types.ProjectContext): { string }
-	local found: { string } = {}
+	const found: { string } = {}
 	for _, directory in PACKAGE_DIRS do
 		if fs.exists(context.pathOf(ctx, directory)) then
 			table.insert(found, directory)

@@ -1,14 +1,13 @@
---!strict
 -- `sherpa build [--profile <name>]`.
 
-local pipeline = require("@core/pipeline")
-local state = require("@core/state")
-local sync = require("@commands/sync")
-local tasks = require("@core/tasks")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const pipeline = require("@core/pipeline")
+const state = require("@core/state")
+const sync = require("@commands/sync")
+const tasks = require("@core/tasks")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Build = {}
+const Build = {}
 
 --- Build the project once. Returns the exit code.
 function Build.run(ctx: types.ProjectContext, profile: types.BuildProfile): number
@@ -16,13 +15,13 @@ function Build.run(ctx: types.ProjectContext, profile: types.BuildProfile): numb
 		sync.run(project, { silent = true })
 	end)
 
-	local hookCode = tasks.runHook(ctx, "pre_build")
+	const hookCode = tasks.runHook(ctx, "pre_build")
 	if hookCode ~= 0 then
 		return hookCode
 	end
 
-	local result = pipeline.build(ctx, profile)
-	local rendered = string.format("%.0fms", result.durationMs)
+	const result = pipeline.build(ctx, profile)
+	const rendered = string.format("%.0fms", result.durationMs)
 
 	if result.output then
 		ui.ok(`built: {result.output} ({rendered})`)

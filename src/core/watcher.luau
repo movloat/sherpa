@@ -1,16 +1,15 @@
---!strict
 -- Watcher for `src/` with debounce and resubscription to new subdirectories.
 --
 -- `fs.watch` in Lute is not recursive (verified on Windows), so we subscribe to
 -- each subdirectory separately and rescan the tree on `rename` events.
 
-local fs = require("@lute/fs")
-local path = require("@std/path")
-local task = require("@lute/task")
+const fs = require("@lute/fs")
+const path = require("@std/path")
+const task = require("@lute/task")
 
-local fsExtra = require("@utils/fs_extra")
+const fsExtra = require("@utils/fs_extra")
 
-local Watcher = {}
+const Watcher = {}
 
 export type Batch = {
 	changed: boolean,
@@ -37,11 +36,11 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 	local pending: Pending = { changed = false, renamed = false, files = {} }
 	local scheduled = false
 	local stopped = false
-	local interval = (debounceMs or 80) / 1000
+	const interval = (debounceMs or 80) / 1000
 
 	local flush: () -> ()
 
-	local function schedule()
+	const function schedule()
 		if scheduled or stopped then
 			return
 		end
@@ -51,12 +50,12 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 		end)
 	end
 
-	local function subscribe(target: string)
+	const function subscribe(target: string)
 		if stopped or watched[target] or not fsExtra.exists(target) then
 			return
 		end
 
-		local ok, handle = pcall(fs.watch, target, function(filename: string, event: fs.WatchEvent)
+		const ok, handle = pcall(fs.watch, target, function(filename: string, event: fs.WatchEvent)
 			if stopped then
 				return
 			end
@@ -69,7 +68,7 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 
 			-- Absolute path: a task glob such as `data/**/*.json` needs the directory too, and a
 			-- bare basename cannot be matched against it.
-			local absolute = if filename == nil or filename == ""
+			const absolute = if filename == nil or filename == ""
 				then target
 				else path.format(path.join(target, filename))
 			pending.files[absolute] = true
@@ -89,7 +88,7 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 		end
 
 		for _, name in fsExtra.listNames(directory) do
-			local child = path.format(path.join(directory, name))
+			const child = path.format(path.join(directory, name))
 			if fsExtra.isDir(child) then
 				subscribeTree(child)
 			end
@@ -102,7 +101,7 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 			return
 		end
 
-		local current = pending
+		const current = pending
 		pending = { changed = false, renamed = false, files = {} }
 
 		if not current.changed and not current.renamed then
@@ -116,7 +115,7 @@ function Watcher.new(roots: { string }, onFlush: (Batch) -> (), debounceMs: numb
 			end
 		end
 
-		local names: { string } = {}
+		const names: { string } = {}
 		for name in current.files do
 			table.insert(names, name)
 		end

@@ -1,14 +1,13 @@
---!strict
 -- `sherpa run [-- args...]`: run the entrypoint once on the project runtime.
 
-local errors = require("@utils/errors")
-local pipeline = require("@core/pipeline")
-local state = require("@core/state")
-local sync = require("@commands/sync")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const errors = require("@utils/errors")
+const pipeline = require("@core/pipeline")
+const state = require("@core/state")
+const sync = require("@commands/sync")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Run = {}
+const Run = {}
 
 --- Run the project entrypoint. Returns the process exit code.
 function Run.run(ctx: types.ProjectContext, extra: { string }): number

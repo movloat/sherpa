@@ -1,19 +1,18 @@
---!strict
 -- Generators for `.sherpa/darklua.<profile>.json`.
 --
 -- `dev`, `prod` and every `[build.profiles.<name>]` produce one file each; the pipeline passes the
 -- profile name to `darklua -c`, so a custom profile is a first-class build, not a special case.
 
-local jsonx = require("@utils/jsonx")
-local types = require("@src/types")
+const jsonx = require("@utils/jsonx")
+const types = require("@src/types")
 
-local Darklua = {}
+const Darklua = {}
 
 --- Rule that converts `require` from `luau` paths to Roblox instances.
 ---
 --- The `rojo_sourcemap` path resolves relative to the config itself (it lives in `.sherpa/`),
 --- while `filePaths` inside the sourcemap resolve relative to the sourcemap (it lives in the project root).
-local function convertRequireRule(): { [string]: any }
+const function convertRequireRule(): { [string]: types.TomlValue }
 	return {
 		rule = "convert_require",
 		current = { name = "luau" },
@@ -25,9 +24,9 @@ local function convertRequireRule(): { [string]: any }
 	}
 end
 
-local function extraRules(ctx: types.ProjectContext): { any }
-	local result: { any } = {}
-	local overrides = ctx.config.tools.darklua
+const function extraRules(ctx: types.ProjectContext): { types.TomlValue }
+	const result: { types.TomlValue } = {}
+	const overrides = ctx.config.tools.darklua
 	if overrides and overrides.extra_rules then
 		for _, rule in overrides.extra_rules do
 			table.insert(result, rule)
@@ -36,8 +35,8 @@ local function extraRules(ctx: types.ProjectContext): { any }
 	return result
 end
 
-local function sortedDefine(profile: types.BuildProfileConfig): { string }
-	local keys: { string } = {}
+const function sortedDefine(profile: types.BuildProfileConfig): { string }
+	const keys: { string } = {}
 	for key in profile.define do
 		table.insert(keys, key)
 	end
@@ -47,18 +46,19 @@ end
 
 --- Rules for one profile.
 function Darklua.generate(ctx: types.ProjectContext, profile: types.BuildProfileConfig): string
-	local rules: { any } = {}
+	const rules: { types.TomlValue } = {}
 
 	if ctx.config.project.runtime == "roblox" then
 		table.insert(rules, convertRequireRule())
 	end
 
 	for _, key in sortedDefine(profile) do
-		table.insert(rules, {
+		const injection: types.TomlValue = {
 			rule = "inject_global_value",
 			identifier = key,
 			value = profile.define[key],
-		})
+		}
+		table.insert(rules, injection)
 	end
 
 	if profile.inline_constants then

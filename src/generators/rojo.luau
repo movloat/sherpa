@@ -1,24 +1,23 @@
---!strict
 -- Generators for `default.project.json` and `.sherpa/build.project.json`.
 
-local fs = require("@std/fs")
-local path = require("@std/path")
+const fs = require("@std/fs")
+const path = require("@std/path")
 
-local jsonx = require("@utils/jsonx")
-local types = require("@src/types")
+const jsonx = require("@utils/jsonx")
+const types = require("@src/types")
 
-local Rojo = {}
+const Rojo = {}
 
-local function dirExists(ctx: types.ProjectContext, relative: string): boolean
+const function dirExists(ctx: types.ProjectContext, relative: string): boolean
 	return fs.exists(path.join(ctx.root, relative))
 end
 
 --- Build the DataModel tree for the `game` target.
-local function gameTree(ctx: types.ProjectContext): { [string]: any }
-	local src = ctx.config.project.src
-	local tree: { [string]: any } = { ["$className"] = "DataModel" }
+const function gameTree(ctx: types.ProjectContext): { [string]: any }
+	const src = ctx.config.project.src
+	const tree: { [string]: any } = { ["$className"] = "DataModel" }
 
-	local replicated: { [string]: any } = { ["$className"] = "ReplicatedStorage" }
+	const replicated: { [string]: any } = { ["$className"] = "ReplicatedStorage" }
 	if dirExists(ctx, `{src}/shared`) then
 		replicated.Shared = { ["$path"] = `{src}/shared` }
 	end
@@ -27,7 +26,7 @@ local function gameTree(ctx: types.ProjectContext): { [string]: any }
 	end
 	tree.ReplicatedStorage = replicated
 
-	local server: { [string]: any } = { ["$className"] = "ServerScriptService" }
+	const server: { [string]: any } = { ["$className"] = "ServerScriptService" }
 	if dirExists(ctx, `{src}/server`) then
 		server.Server = { ["$path"] = `{src}/server` }
 	end
@@ -51,8 +50,8 @@ end
 
 --- Generate `default.project.json` for the current target.
 function Rojo.generateProject(ctx: types.ProjectContext): string
-	local target = ctx.config.project.target
-	local project: { [string]: any } = {
+	const target = ctx.config.project.target
+	const project: { [string]: any } = {
 		name = ctx.config.project.name,
 	}
 
@@ -67,15 +66,15 @@ end
 
 --- Rewrite a single `$path` so it stays valid from `.sherpa/`.
 function Rojo.rewritePath(value: string, src: string, distFolder: string?): string
-	local normalized = string.gsub(value, "\\", "/")
-	local srcNormalized = string.gsub(src, "\\", "/")
-	local dist = distFolder or "dist"
+	const normalized = string.gsub(value, "\\", "/")
+	const srcNormalized = string.gsub(src, "\\", "/")
+	const dist = distFolder or "dist"
 
 	if normalized == srcNormalized then
 		return dist
 	end
 
-	local prefix = srcNormalized .. "/"
+	const prefix = srcNormalized .. "/"
 	if string.sub(normalized, 1, #prefix) == prefix then
 		return dist .. "/" .. string.sub(normalized, #prefix + 1)
 	end
@@ -89,8 +88,8 @@ function Rojo.rewriteTree(node: any, src: string, distFolder: string?): any
 		return node
 	end
 
-	local source = node :: { [string]: any }
-	local result: { [string]: any } = {}
+	const source = node :: { [string]: any }
+	const result: { [string]: any } = {}
 
 	for key, value in source do
 		if key == "$path" and type(value) == "string" then
@@ -131,7 +130,7 @@ end
 --- `sync` keeps an existing project file untouched, so a directory such as `roblox_packages`
 --- that appears after the first install stays invisible to Rojo until the file is regenerated.
 function Rojo.mapsPath(projectText: string, relative: string): boolean
-	local ok, decoded = pcall(jsonx.decode, projectText)
+	const ok, decoded = pcall(jsonx.decode, projectText)
 	if not ok or typeof(decoded) ~= "table" then
 		return false
 	end
@@ -151,18 +150,18 @@ Rojo.linkTargets = {
 --- the first `pesde install` stays invisible to Rojo. Returns the new text, the original text
 --- when nothing was missing, or `nil` when the file cannot be parsed.
 function Rojo.linkPath(projectText: string, relative: string): string?
-	local target = Rojo.linkTargets[relative]
+	const target = Rojo.linkTargets[relative]
 	if target == nil then
 		return nil
 	end
 
-	local ok, decoded = pcall(jsonx.decode, projectText)
+	const ok, decoded = pcall(jsonx.decode, projectText)
 	if not ok or typeof(decoded) ~= "table" then
 		return nil
 	end
 
-	local root = decoded :: { [string]: any }
-	local tree = root.tree
+	const root = decoded :: { [string]: any }
+	const tree = root.tree
 	if typeof(tree) ~= "table" then
 		return nil
 	end
@@ -171,7 +170,7 @@ function Rojo.linkPath(projectText: string, relative: string): string?
 		return projectText
 	end
 
-	local treeTable = tree :: { [string]: any }
+	const treeTable = tree :: { [string]: any }
 	local parent = treeTable
 	if treeTable["$className"] == "DataModel" then
 		local service = treeTable[target.service]
@@ -191,12 +190,12 @@ end
 --- `distFolder` names the directory inside `.sherpa/` the rewritten `$path`s point at:
 --- `dist` for `sherpa build`, `dist-dev` for the project `rojo serve` watches.
 function Rojo.generateBuildProject(ctx: types.ProjectContext, defaultProjectText: string, distFolder: string?): string
-	local ok, decoded = pcall(jsonx.decode, defaultProjectText)
+	const ok, decoded = pcall(jsonx.decode, defaultProjectText)
 	if not ok or typeof(decoded) ~= "table" then
 		error(`failed to parse default.project.json: {tostring(decoded)}`, 0)
 	end
 
-	local rewritten = Rojo.rewriteTree(decoded, ctx.config.project.src, distFolder)
+	const rewritten = Rojo.rewriteTree(decoded, ctx.config.project.src, distFolder)
 	return jsonx.encodePretty(rewritten) .. "\n"
 end
 

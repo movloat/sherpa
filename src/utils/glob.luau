@@ -1,4 +1,3 @@
---!strict
 -- Glob matching for `[tasks]` watch patterns.
 --
 -- A small, dependency-free matcher instead of a library: `*` matches within one path segment,
@@ -6,7 +5,7 @@
 -- (`data/**/*.json` matches `data/a.json` and `data/x/y.json`). Paths and patterns are compared
 -- with forward slashes, so a Windows project and a Unix project behave the same.
 
-local Glob = {}
+const Glob = {}
 
 --- Normalize a path or pattern: backslashes to slashes, no leading `./`, no duplicate slashes.
 function Glob.normalize(value: string): string
@@ -17,7 +16,7 @@ function Glob.normalize(value: string): string
 	return normalized
 end
 
-local function escapeMagic(char: string): string
+const function escapeMagic(char: string): string
 	-- Lua pattern magic characters; `-` is escaped too because it is the lazy quantifier.
 	if string.find(char, "^[%^%$%(%)%%%.%[%]%*%+%-%?]$") then
 		return "%" .. char
@@ -26,10 +25,10 @@ local function escapeMagic(char: string): string
 end
 
 --- Turn one glob segment into an anchored Lua pattern.
-local function segmentPattern(segment: string): string
-	local out: { string } = {}
+const function segmentPattern(segment: string): string
+	const out: { string } = {}
 	for index = 1, #segment do
-		local char = string.sub(segment, index, index)
+		const char = string.sub(segment, index, index)
 		if char == "*" then
 			table.insert(out, "[^/]*")
 		elseif char == "?" then
@@ -41,15 +40,15 @@ local function segmentPattern(segment: string): string
 	return "^" .. table.concat(out) .. "$"
 end
 
-local function matchSegment(segment: string, name: string): boolean
+const function matchSegment(segment: string, name: string): boolean
 	if segment == "**" then
 		return true
 	end
 	return string.match(name, segmentPattern(segment)) ~= nil
 end
 
-local function split(value: string): { string }
-	local parts: { string } = {}
+const function split(value: string): { string }
+	const parts: { string } = {}
 	if value == "" then
 		return parts
 	end
@@ -65,7 +64,7 @@ local function matchFrom(globSegments: { string }, pathSegments: { string }, gi:
 		return pi > #pathSegments
 	end
 
-	local segment = globSegments[gi]
+	const segment = globSegments[gi]
 	if segment == "**" then
 		-- Zero segments, or swallow one and try again.
 		if matchFrom(globSegments, pathSegments, gi + 1, pi) then
@@ -90,8 +89,8 @@ end
 
 --- Whether `relativePath` matches `pattern`.
 function Glob.matches(pattern: string, relativePath: string): boolean
-	local globSegments = split(Glob.normalize(pattern))
-	local pathSegments = split(Glob.normalize(relativePath))
+	const globSegments = split(Glob.normalize(pattern))
+	const pathSegments = split(Glob.normalize(relativePath))
 
 	-- A leading `**/` is the common "anywhere under the root" form.
 	return matchFrom(globSegments, pathSegments, 1, 1)
@@ -111,8 +110,8 @@ end
 ---
 --- `data/**/*.json` -> `data`, `src/*.luau` -> `src`, `*.json` -> `""` (the project root).
 function Glob.staticPrefix(pattern: string): string
-	local normalized = Glob.normalize(pattern)
-	local parts: { string } = {}
+	const normalized = Glob.normalize(pattern)
+	const parts: { string } = {}
 
 	for segment in string.gmatch(normalized, "[^/]+") do
 		if string.find(segment, "*", 1, true) or string.find(segment, "?", 1, true) then

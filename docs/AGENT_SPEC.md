@@ -16,7 +16,8 @@ Git hooks and a `pesde` wrapper.
 
 ## 2. Tech stack and hard Lute constraints
 
-1. **Language and typing:** Luau with `--!strict` in every `.luau` file.
+1. **Language and typing:** Luau strict mode, configured once in `.luaurc` with
+   `"languageMode": "strict"`. Source files do not carry per-file `--!strict` directives.
 2. **Lute modules (use them, do not reinvent):**
    * `@lute/fs` — file system access and `fs.watch`.
    * `@lute/process` — external tools (`process.run`, `process.system`), environment variables,
@@ -241,6 +242,9 @@ can be tested without the file system.
      `roblox_server_packages`, `luau_packages`). If a folder exists and no alias with that name was
      overridden manually, adds it to `.luaurc` (for example
      `"roblox_packages": "./roblox_packages"`).
+   * For the `roblox` runtime, also adds the short package aliases when the folders exist:
+     `"pkg": "./roblox_packages"` and `"spkg": "./roblox_server_packages"`. A user alias with the
+     same name always wins.
    * Adds `"languageMode": "strict"` when `check.strict == true`.
 
 2. **`generators/stylua.luau` -> `stylua.toml` (root):**
@@ -429,7 +433,11 @@ Race-free architecture:
 3. Build the command:
    * `lune`: `lune run <entrypoint> <extra...>`
    * `lute`: `lute <entrypoint> <extra...>`
-   * `rocale`: `rocale-cli <entrypoint> <extra...>`
+   * `rocale`: `rocale-cli run --script <entrypoint>` + options from `[tools.rocale]` + `<extra...>`.
+     `[project].runtime` must be `roblox`. `[tools.rocale]` carries `universe_id`, `place_id`,
+     `load_project` / `load_place` / `load_version`, `output`, `timeout`, `poll_interval`,
+     `lua_globals`, `binary_output` and `verbose`; the API key is `ROBLOX_API_KEY` (or an extra
+     `--apiKey`). `sherpa test` rejects missing `universe_id`/`place_id`.
 4. Run with `stdio = "inherit"` and return the runner's exit code.
 
 ### 8.8 `sherpa ci`
@@ -508,7 +516,7 @@ Implement in stages, verifying each stage before moving to the next:
 
 ## 10. Acceptance criteria
 
-- [ ] All code in `src/` passes strict type checking without errors (`--!strict`).
+- [ ] All code in `src/` passes strict type checking without errors (strict mode comes from `.luaurc`).
 - [ ] All unit tests in `tests/` pass:
   * `jsonc.patchTopLevel` preserves single-line (`//`) and block (`/* */`) comments, updates an
     existing key correctly and adds a new one without breaking JSON.
@@ -550,8 +558,8 @@ This section is authoritative where it disagrees with sections 4–8, which desc
 ### 11.3 Toolchain and `rokit.toml`
 
 * `src/toolchain.luau` holds every pin and the per-runtime sets: core `stylua`, `luau-lsp`; plus
-  `rojo` + `darklua` (roblox), `lune` (lune), `lute` (lute), plus the `[test]` runner when sherpa knows
-  a pin for it. `pesde` is deliberately unpinned (rokit would require a trust prompt per tool);
+  `rojo` + `darklua` (roblox), `lune` (lune), `lute` (lute), plus the `[test]` runner (`lune`,
+  `lute`, `rocale-cli`). `pesde` is deliberately unpinned (rokit would require a trust prompt per tool);
   `Toolchain.doctorTools` is the set `doctor` expects on `PATH`.
 * `src/generators/rokit.luau`:
   * `generate(config)` — a managed file, carrying `# sherpa-managed`;
@@ -670,3 +678,54 @@ Authoritative where it disagrees with sections 4–11.
       profile's `output`; an unknown profile exits 2 listing the available names.
 - [ ] `sherpa <unknown>` executes `sherpa-<unknown>` from `.sherpa/bin/` or `PATH` with verbatim
       arguments and propagates the exit code; `sherpa help` lists discovered plugins.
+
+---
+
+## 13. v0.1.4 additions (modern Luau, docs split, tool/preset audit)
+
+Authoritative where it disagrees with sections 4–12.
+
+### 13.1 Modern Luau
+
+* Non-reassigned bindings use `const`; mutable bindings and recursive/mutually recursive local
+  functions stay `local`. Local functions that are not recursive use `const function`.
+* Parsed `sherpa.toml` data and dynamic config inputs use `unknown` instead of `any`; values are
+  cast only after runtime validation.
+* `.luaurc` remains the single source of `languageMode = "strict"`; no per-file `--!strict`.
+* Generated templates and the starter test stay compatible with every runtime they target (Lune
+  0.10.5 does not accept `const`), so template code keeps `local`.
+
+### 13.2 Documentation
+
+* `docs/CONFIG.md` is the complete `sherpa.toml` reference (sections, defaults, presets, generated
+  files, toolchain pins).
+* `docs/COMMANDS.md` is the complete command reference with the tool execution order for every
+  command.
+* `README.md` is a short landing page linking to both.
+
+### 13.3 Config and tools
+
+* `[tools.rocale]` is parsed into `types.RocaleOptions` and is valid only when
+  `[test].runner = "rocale"`; that runner requires the section, requires `runtime = "roblox"`, and
+  accepts at most one load option. `sherpa doctor` reports missing rocale settings and
+  `ROBLOX_API_KEY`; `sherpa init --test=rocale` writes a commented skeleton.
+* Presets and their pins are the documented seven (`roblox-*`: `stylua`, `luau-lsp`, `rojo`,
+  `darklua`, `lute`; `lune-*`: `stylua`, `luau-lsp`, `lune`; `lute-*`: `stylua`, `luau-lsp`,
+  `lute`). A non-default test runner adds its pin; `rocale` pins `rocale-cli` (0.1.3).
+* `sherpa init` rejects a `--runtime` that contradicts the selected preset.
+* `pesde.toml` uses `[project].src` for `lib`/`build_files` and `[project].entry` for `bin`;
+  Roblox packages get `build_files = [<src>]`.
+* Package targets default `project.entry` to `src/init.luau`; `dev --profile` honors the selected
+  profile's `sourcemap` flag at cold start.
+* `sherpa init` skips the automatic commit when the project directory is already inside a Git
+  repository, so a parent repository is never staged or committed by accident.
+
+### 13.4 v0.1.4 acceptance criteria
+
+- [ ] `src/` and `tests/` use `const` for non-reassigned bindings and keep `local` only for mutable
+      or recursive cases.
+- [ ] The test/format/lint/type-check gates are green and the binary compiles.
+- [ ] `sherpa init --test=rocale` produces a config that parses, with `[tools.rocale]` only for the
+      Roblox runtime; `sherpa test` uses the configured rocale options.
+- [ ] `docs/CONFIG.md` and `docs/COMMANDS.md` cover every section and command; `README.md` links to
+      them.

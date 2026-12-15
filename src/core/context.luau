@@ -1,15 +1,14 @@
---!strict
 -- Project root discovery and context path resolution.
 
-local fs = require("@std/fs")
-local path = require("@std/path")
-local platform = require("@std/system/platform")
+const fs = require("@std/fs")
+const path = require("@std/path")
+const platform = require("@std/system/platform")
 
-local config = require("@core/config")
-local errors = require("@utils/errors")
-local types = require("@src/types")
+const config = require("@core/config")
+const errors = require("@utils/errors")
+const types = require("@src/types")
 
-local Context = {}
+const Context = {}
 
 --- Project config file name.
 Context.configFileName = "sherpa.toml"
@@ -19,12 +18,12 @@ function Context.findRoot(startDir: string?): string?
 	local current = startDir or path.format(path.resolve("."))
 
 	while true do
-		local candidate = path.format(path.join(current, Context.configFileName))
+		const candidate = path.format(path.join(current, Context.configFileName))
 		if fs.exists(candidate) then
 			return current
 		end
 
-		local parent = path.dirname(current)
+		const parent = path.dirname(current)
 		if parent == current or parent == "" then
 			return nil
 		end
@@ -34,8 +33,8 @@ end
 
 --- Build a project context from a known root.
 function Context.create(root: string): types.ProjectContext
-	local configPath = path.format(path.join(root, Context.configFileName))
-	local sherpaDir = path.format(path.join(root, ".sherpa"))
+	const configPath = path.format(path.join(root, Context.configFileName))
+	const sherpaDir = path.format(path.join(root, ".sherpa"))
 
 	return {
 		root = root,
@@ -55,7 +54,7 @@ end
 
 --- Find the project from `startDir` (the current directory by default) and build the context.
 function Context.discover(startDir: string?): types.ProjectContext
-	local root = Context.findRoot(startDir)
+	const root = Context.findRoot(startDir)
 	if root == nil then
 		errors.config("sherpa.toml not found. Run 'sherpa init' to create a project.")
 	end

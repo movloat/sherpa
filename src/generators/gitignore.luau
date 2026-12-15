@@ -1,7 +1,6 @@
---!strict
 -- Generator for `.gitignore`: adds the missing lines of the `# sherpa` block.
 
-local Gitignore = {}
+const Gitignore = {}
 
 --- Lines that sherpa requires in the project `.gitignore`.
 Gitignore.entries = {
@@ -17,10 +16,10 @@ Gitignore.entries = {
 
 Gitignore.header = "# sherpa"
 
-local function collectLines(text: string): { [string]: boolean }
-	local present: { [string]: boolean } = {}
+const function collectLines(text: string): { [string]: boolean }
+	const present: { [string]: boolean } = {}
 	for line in string.gmatch(text, "[^\r\n]+") do
-		local trimmed = string.match(line, "^%s*(.-)%s*$")
+		const trimmed = string.match(line, "^%s*(.-)%s*$")
 		if trimmed then
 			present[trimmed] = true
 		end
@@ -31,7 +30,7 @@ end
 --- Append the missing lines without touching the rest of the file.
 function Gitignore.generate(existing: string?): string
 	if existing == nil or string.match(existing :: string, "^%s*$") then
-		local lines: { string } = { Gitignore.header }
+		const lines: { string } = { Gitignore.header }
 		for _, entry in Gitignore.entries do
 			table.insert(lines, entry)
 		end
@@ -39,9 +38,9 @@ function Gitignore.generate(existing: string?): string
 	end
 
 	local text = existing :: string
-	local present = collectLines(text)
+	const present = collectLines(text)
 
-	local missing: { string } = {}
+	const missing: { string } = {}
 	for _, entry in Gitignore.entries do
 		if not present[entry] then
 			table.insert(missing, entry)

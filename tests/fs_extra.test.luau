@@ -1,9 +1,8 @@
---!strict
-local test = require("@std/test")
-local path = require("@std/path")
-local fsExtra = require("@utils/fs_extra")
+const test = require("@std/test")
+const path = require("@std/path")
+const fsExtra = require("@utils/fs_extra")
 
-local sandbox = path.format(path.join(".tmp", "test-fs-extra"))
+const sandbox = path.format(path.join(".tmp", "test-fs-extra"))
 
 test.suite("fs_extra", function(suite)
 	suite:beforeAll(function()
@@ -16,7 +15,7 @@ test.suite("fs_extra", function(suite)
 	end)
 
 	suite:case("writeIfChanged writes only on change", function(assert)
-		local target = path.format(path.join(sandbox, "nested", "file.txt"))
+		const target = path.format(path.join(sandbox, "nested", "file.txt"))
 
 		assert.eq(fsExtra.writeIfChanged(target, "one"), true)
 		assert.eq(fsExtra.writeIfChanged(target, "one"), false)
@@ -33,7 +32,7 @@ test.suite("fs_extra", function(suite)
 		fsExtra.writeFile(path.format(path.join(sandbox, "top.luau")), "return nil")
 
 		-- nested/file.txt from the previous case + deep.luau + top.luau
-		local files = fsExtra.listFilesRecursive(sandbox)
+		const files = fsExtra.listFilesRecursive(sandbox)
 		assert.eq(#files, 3)
 	end)
 

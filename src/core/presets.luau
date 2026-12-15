@@ -1,9 +1,8 @@
---!strict
 -- Built-in presets: a single name that selects runtime, target and the extra defaults `init` uses.
 
-local types = require("@src/types")
+const types = require("@src/types")
 
-local Presets = {}
+const Presets = {}
 
 export type Preset = {
 	name: string,
@@ -14,7 +13,7 @@ export type Preset = {
 	testRunner: types.TestRunner?,
 }
 
-local LIST: { Preset } = {
+const LIST: { Preset } = {
 	{
 		name = "roblox-game",
 		runtime = "roblox",
@@ -80,7 +79,7 @@ end
 
 --- Names only, for help output and error messages.
 function Presets.names(): { string }
-	local names: { string } = {}
+	const names: { string } = {}
 	for _, preset in LIST do
 		table.insert(names, preset.name)
 	end
@@ -89,7 +88,7 @@ end
 
 --- "`name` (description)" lines for the wizard.
 function Presets.labels(): { string }
-	local labels: { string } = {}
+	const labels: { string } = {}
 	for _, preset in LIST do
 		table.insert(labels, `{preset.name} - {preset.description}`)
 	end

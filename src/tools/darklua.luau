@@ -1,14 +1,13 @@
---!strict
 -- darklua calls: build `src/` into `.sherpa/dist`.
 
-local errors = require("@utils/errors")
-local runner = require("@tools/runner")
-local types = require("@src/types")
+const errors = require("@utils/errors")
+const runner = require("@tools/runner")
+const types = require("@src/types")
 
-local Darklua = {}
+const Darklua = {}
 
-local function binary(): string
-	local found = runner.which("darklua")
+const function binary(): string
+	const found = runner.which("darklua")
 	if found == nil then
 		errors.tool("darklua", "not found in PATH")
 	end

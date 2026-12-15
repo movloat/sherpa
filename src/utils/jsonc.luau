@@ -1,22 +1,21 @@
---!strict
 -- JSONC parsing: comments, trailing commas and surgical top-level patching.
 -- Needed to edit `.vscode/settings.json` safely without losing comments.
 
-local json = require("@std/json")
-local jsonx = require("@utils/jsonx")
+const json = require("@std/json")
+const jsonx = require("@utils/jsonx")
 
-local Jsonc = {}
+const Jsonc = {}
 
 --- Replace comments with spaces while keeping the text length (byte offsets do not shift).
-local function maskComments(text: string): string
-	local out: { string } = {}
+const function maskComments(text: string): string
+	const out: { string } = {}
 	local index = 1
-	local length = #text
+	const length = #text
 	local inString = false
 	local escape = false
 
 	while index <= length do
-		local char = string.sub(text, index, index)
+		const char = string.sub(text, index, index)
 
 		if inString then
 			table.insert(out, char)
@@ -48,7 +47,7 @@ local function maskComments(text: string): string
 					index += 2
 					break
 				end
-				local inner = string.sub(text, index, index)
+				const inner = string.sub(text, index, index)
 				table.insert(out, if inner == "\n" then "\n" else " ")
 				index += 1
 			end
@@ -62,15 +61,15 @@ local function maskComments(text: string): string
 end
 
 --- Remove commas before `}` and `]` outside strings.
-local function stripTrailingCommas(text: string): string
-	local out: { string } = {}
+const function stripTrailingCommas(text: string): string
+	const out: { string } = {}
 	local index = 1
-	local length = #text
+	const length = #text
 	local inString = false
 	local escape = false
 
 	while index <= length do
-		local char = string.sub(text, index, index)
+		const char = string.sub(text, index, index)
 
 		if inString then
 			table.insert(out, char)
@@ -89,14 +88,14 @@ local function stripTrailingCommas(text: string): string
 		elseif char == "," then
 			local lookahead = index + 1
 			while lookahead <= length do
-				local nextChar = string.sub(text, lookahead, lookahead)
+				const nextChar = string.sub(text, lookahead, lookahead)
 				if nextChar == " " or nextChar == "\t" or nextChar == "\r" or nextChar == "\n" then
 					lookahead += 1
 				else
 					break
 				end
 			end
-			local nextChar = string.sub(text, lookahead, lookahead)
+			const nextChar = string.sub(text, lookahead, lookahead)
 			if nextChar ~= "}" and nextChar ~= "]" then
 				table.insert(out, char)
 			end
@@ -112,17 +111,17 @@ end
 
 --- Parse JSONC text.
 function Jsonc.parse(text: string): any
-	local cleaned = stripTrailingCommas(maskComments(text))
+	const cleaned = stripTrailingCommas(maskComments(text))
 	if string.match(cleaned, "^%s*$") then
 		return nil
 	end
 	return json.deserialize(cleaned)
 end
 
-local function skipWhitespace(text: string, index: number): number
-	local length = #text
+const function skipWhitespace(text: string, index: number): number
+	const length = #text
 	while index <= length do
-		local char = string.sub(text, index, index)
+		const char = string.sub(text, index, index)
 		if char == " " or char == "\t" or char == "\r" or char == "\n" then
 			index += 1
 		else
@@ -133,13 +132,13 @@ local function skipWhitespace(text: string, index: number): number
 end
 
 --- Return the index just past the closing quote of the string that starts at `index`.
-local function scanString(text: string, index: number): number
-	local length = #text
+const function scanString(text: string, index: number): number
+	const length = #text
 	local cursor = index + 1
 	local escape = false
 
 	while cursor <= length do
-		local char = string.sub(text, cursor, cursor)
+		const char = string.sub(text, cursor, cursor)
 		if escape then
 			escape = false
 		elseif char == "\\" then
@@ -154,9 +153,9 @@ local function scanString(text: string, index: number): number
 end
 
 --- Return the index just past the value that starts at `index`.
-local function scanValue(text: string, index: number): number
-	local length = #text
-	local char = string.sub(text, index, index)
+const function scanValue(text: string, index: number): number
+	const length = #text
+	const char = string.sub(text, index, index)
 
 	if char == '"' then
 		return scanString(text, index)
@@ -166,7 +165,7 @@ local function scanValue(text: string, index: number): number
 		local depth = 0
 		local cursor = index
 		while cursor <= length do
-			local current = string.sub(text, cursor, cursor)
+			const current = string.sub(text, cursor, cursor)
 			if current == '"' then
 				cursor = scanString(text, cursor)
 				continue
@@ -186,7 +185,7 @@ local function scanValue(text: string, index: number): number
 
 	local cursor = index
 	while cursor <= length do
-		local current = string.sub(text, cursor, cursor)
+		const current = string.sub(text, cursor, cursor)
 		if
 			current == ","
 			or current == "}"
@@ -209,10 +208,10 @@ type Span = {
 }
 
 --- Find the spans of top-level values (the text must be comment-free).
-local function findTopLevelSpans(masked: string): { [string]: Span }
-	local spans: { [string]: Span } = {}
-	local length = #masked
-	local open = string.find(masked, "{", 1, true)
+const function findTopLevelSpans(masked: string): { [string]: Span }
+	const spans: { [string]: Span } = {}
+	const length = #masked
+	const open = string.find(masked, "{", 1, true)
 
 	if not open then
 		return spans
@@ -220,18 +219,18 @@ local function findTopLevelSpans(masked: string): { [string]: Span }
 
 	local index = open + 1
 	while index <= length do
-		local char = string.sub(masked, index, index)
+		const char = string.sub(masked, index, index)
 
 		if char == "}" then
 			break
 		elseif char == '"' then
-			local stringEnd = scanString(masked, index)
-			local key = string.sub(masked, index + 1, stringEnd - 2)
-			local afterKey = skipWhitespace(masked, stringEnd)
+			const stringEnd = scanString(masked, index)
+			const key = string.sub(masked, index + 1, stringEnd - 2)
+			const afterKey = skipWhitespace(masked, stringEnd)
 
 			if string.sub(masked, afterKey, afterKey) == ":" then
-				local valueStart = skipWhitespace(masked, afterKey + 1)
-				local valueEnd = scanValue(masked, valueStart)
+				const valueStart = skipWhitespace(masked, afterKey + 1)
+				const valueEnd = scanValue(masked, valueStart)
 				spans[key] = { valueStart = valueStart, valueEnd = valueEnd }
 				index = skipWhitespace(masked, valueEnd)
 				if string.sub(masked, index, index) == "," then
@@ -250,9 +249,9 @@ end
 
 --- Update top-level keys carefully, keeping comments and formatting.
 function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
-	local masked = maskComments(text)
-	local spans = findTopLevelSpans(masked)
-	local open = string.find(masked, "{", 1, true)
+	const masked = maskComments(text)
+	const spans = findTopLevelSpans(masked)
+	const open = string.find(masked, "{", 1, true)
 
 	if not open then
 		return jsonx.encodePretty(updates) .. "\n"
@@ -260,11 +259,11 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 
 	-- Replacements first, then insertions: replacements run right to left so offsets do not shift.
 	type Replacement = { from: number, to: number, with: string }
-	local replacements: { Replacement } = {}
-	local insertions: { string } = {}
+	const replacements: { Replacement } = {}
+	const insertions: { string } = {}
 
 	for key, value in updates do
-		local span = spans[key]
+		const span = spans[key]
 		if span then
 			table.insert(replacements, { from = span.valueStart, to = span.valueEnd - 1, with = jsonx.encode(value) })
 		else
@@ -301,14 +300,14 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 		-- If a comma already precedes the closing brace (JSONC style), do not add another.
 		local probe = closing - 1
 		while probe > 1 do
-			local char = string.sub(masked, probe, probe)
+			const char = string.sub(masked, probe, probe)
 			if char == " " or char == "\t" or char == "\r" or char == "\n" then
 				probe -= 1
 			else
 				break
 			end
 		end
-		local hasTrailingComma = string.sub(masked, probe, probe) == ","
+		const hasTrailingComma = string.sub(masked, probe, probe) == ","
 
 		local body = #spans > 0 or hasTrailingComma
 		local appended = ""

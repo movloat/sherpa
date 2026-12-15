@@ -1,19 +1,18 @@
---!strict
 -- `sherpa check`: stylua --check + luau-lsp analyze, plus `lute check`/`lute lint` on Lute.
 
-local luauLsp = require("@tools/luau_lsp")
-local lute = require("@tools/lute")
-local rojo = require("@tools/rojo")
-local runner = require("@tools/runner")
-local fsExtra = require("@utils/fs_extra")
-local state = require("@core/state")
-local stylua = require("@tools/stylua")
-local sync = require("@commands/sync")
-local tasks = require("@core/tasks")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const luauLsp = require("@tools/luau_lsp")
+const lute = require("@tools/lute")
+const rojo = require("@tools/rojo")
+const runner = require("@tools/runner")
+const fsExtra = require("@utils/fs_extra")
+const state = require("@core/state")
+const stylua = require("@tools/stylua")
+const sync = require("@commands/sync")
+const tasks = require("@core/tasks")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Check = {}
+const Check = {}
 
 export type Row = {
 	label: string,
@@ -21,13 +20,13 @@ export type Row = {
 	detail: string?,
 }
 
-local function detailOf(result: types.RunResult): string?
+const function detailOf(result: types.RunResult): string?
 	if result.ok then
 		return nil
 	end
 
-	local source = if result.stderr ~= "" then result.stderr else result.stdout
-	local trimmed = string.match(source, "^%s*(.-)%s*$") or ""
+	const source = if result.stderr ~= "" then result.stderr else result.stdout
+	const trimmed = string.match(source, "^%s*(.-)%s*$") or ""
 	if trimmed == "" then
 		return `exit code {result.exitcode}`
 	end
@@ -36,9 +35,9 @@ local function detailOf(result: types.RunResult): string?
 end
 
 --- Run one extra command and record it as a row.
-local function addRow(rows: { Row }, label: string, argv: { string }, root: string)
-	local result = runner.run(argv, { cwd = root })
-	local row: Row = {
+const function addRow(rows: { Row }, label: string, argv: { string }, root: string)
+	const result = runner.run(argv, { cwd = root })
+	const row: Row = {
 		label = label,
 		status = if result.ok then "pass" else "fail",
 		detail = detailOf(result),
@@ -52,24 +51,24 @@ function Check.run(ctx: types.ProjectContext): number
 		sync.run(project, { silent = true })
 	end)
 
-	local hookCode = tasks.runHook(ctx, "pre_check")
+	const hookCode = tasks.runHook(ctx, "pre_check")
 	if hookCode ~= 0 then
 		return hookCode
 	end
 
-	local rows: { Row } = {}
-	local src = ctx.config.project.src
+	const rows: { Row } = {}
+	const src = ctx.config.project.src
 
 	if ctx.config.project.runtime == "roblox" and not fsExtra.isFile(ctx.sourcemapPath) then
-		local ok, err = pcall(rojo.sourcemap, ctx)
+		const ok, err = pcall(rojo.sourcemap, ctx)
 		if not ok then
 			ui.warn(`could not build sourcemap.json: {tostring(err)}`)
 		end
 	end
 
 	if ctx.config.check.format then
-		local result = stylua.check(ctx, { src })
-		local row: Row = {
+		const result = stylua.check(ctx, { src })
+		const row: Row = {
 			label = "stylua --check",
 			status = if result.ok then "pass" else "fail",
 			detail = detailOf(result),
@@ -77,8 +76,8 @@ function Check.run(ctx: types.ProjectContext): number
 		table.insert(rows, row)
 	end
 
-	local analyzed = luauLsp.analyze(ctx, { src })
-	local analyzeRow: Row = {
+	const analyzed = luauLsp.analyze(ctx, { src })
+	const analyzeRow: Row = {
 		label = "luau-lsp analyze",
 		status = if analyzed.ok then "pass" else "fail",
 		detail = detailOf(analyzed),
@@ -90,7 +89,7 @@ function Check.run(ctx: types.ProjectContext): number
 			addRow(rows, "lute check", lute.checkCommand({ src }), ctx.root)
 			addRow(rows, "lute lint", lute.lintCommand({ src }), ctx.root)
 		else
-			local skipRow: Row = { label = "lute check", status = "skip", detail = "lute not found in PATH" }
+			const skipRow: Row = { label = "lute check", status = "skip", detail = "lute not found in PATH" }
 			table.insert(rows, skipRow)
 		end
 	end

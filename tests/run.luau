@@ -1,7 +1,6 @@
---!strict
 -- Test entry point: loads the suites and hands control over to @std/test.
 
-local runner = require("@std/test/runner")
+const runner = require("@std/test/runner")
 
 require("./jsonc.test")
 require("./toml_writer.test")

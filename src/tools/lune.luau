@@ -1,4 +1,3 @@
---!strict
 -- Lune calls: argv builders for run and build.
 --
 -- `lune build` in Lune 0.10.5 cannot bundle `require`: the standalone binary works for a
@@ -9,10 +8,10 @@
 -- The builders are pure and name the binary as `lune`; `Lune.ensure` is where a missing binary
 -- turns into a sherpa error.
 
-local errors = require("@utils/errors")
-local runner = require("@tools/runner")
+const errors = require("@utils/errors")
+const runner = require("@tools/runner")
 
-local Lune = {}
+const Lune = {}
 
 --- Whether Lune is available.
 function Lune.available(): boolean
@@ -28,7 +27,7 @@ end
 
 --- `lune run <entry> [args...]`
 function Lune.runCommand(entry: string, extra: { string }?): { string }
-	local argv: { string } = { "lune", "run", entry }
+	const argv: { string } = { "lune", "run", entry }
 	for _, item in extra or {} do
 		table.insert(argv, item)
 	end

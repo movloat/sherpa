@@ -1,15 +1,14 @@
---!strict
 -- Editor auto-detection and routing by `editor.type`.
 
-local path = require("@std/path")
+const path = require("@std/path")
 
-local context = require("@core/context")
-local fsExtra = require("@utils/fs_extra")
-local ui = require("@utils/ui")
-local vscode = require("@editors/vscode")
-local types = require("@src/types")
+const context = require("@core/context")
+const fsExtra = require("@utils/fs_extra")
+const ui = require("@utils/ui")
+const vscode = require("@editors/vscode")
+const types = require("@src/types")
 
-local Editors = {}
+const Editors = {}
 
 --- Detect the project editor. An explicit setting in `sherpa.toml` takes priority.
 function Editors.detect(ctx: types.ProjectContext): types.EditorType
@@ -34,7 +33,7 @@ end
 
 --- Apply the editor settings. Returns the relative paths that changed.
 function Editors.sync(ctx: types.ProjectContext): { string }
-	local editorType = Editors.detect(ctx)
+	const editorType = Editors.detect(ctx)
 
 	if editorType == "vscode" then
 		return vscode.sync(ctx)
@@ -49,7 +48,7 @@ end
 
 --- Validate the editor settings (for `doctor`).
 function Editors.validate(ctx: types.ProjectContext): (boolean, string?)
-	local editorType = Editors.detect(ctx)
+	const editorType = Editors.detect(ctx)
 	if editorType == "vscode" then
 		return vscode.validate(ctx)
 	end

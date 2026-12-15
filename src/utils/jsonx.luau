@@ -1,22 +1,21 @@
---!strict
 -- Deterministic JSON: encoding with sorted keys and safe decoding.
 --
 -- Note: in Lute 1.0.1 `@std/json` marks decoded tables with a service key of type
 -- `userdata`. So when walking tables we ignore every key that is not a string or
 -- an integer, otherwise the service marker leaks into the output.
 
-local json = require("@std/json")
+const json = require("@std/json")
 
-local Jsonx = {}
+const Jsonx = {}
 
 --- The service key Lute uses to mark decoded tables.
-local function isServiceKey(key: any): boolean
-	local kind = type(key)
+const function isServiceKey(key: any): boolean
+	const kind = type(key)
 	return kind ~= "string" and kind ~= "number"
 end
 
 --- The array length if the table is a 1..n sequence (otherwise `nil`).
-local function arrayLength(value: { [any]: any }): number?
+const function arrayLength(value: { [any]: any }): number?
 	local count = 0
 	local max = 0
 
@@ -41,7 +40,7 @@ end
 
 --- Encode a value as compact JSON with sorted object keys.
 function Jsonx.encode(value: any): string
-	local kind = typeof(value)
+	const kind = typeof(value)
 
 	if kind == "nil" then
 		return "null"
@@ -58,18 +57,18 @@ function Jsonx.encode(value: any): string
 	elseif kind == "string" then
 		return json.serialize(value)
 	elseif kind == "table" then
-		local entries = value :: { [any]: any }
-		local length = arrayLength(entries)
+		const entries = value :: { [any]: any }
+		const length = arrayLength(entries)
 
 		if length then
-			local parts: { string } = {}
+			const parts: { string } = {}
 			for index = 1, length do
 				table.insert(parts, Jsonx.encode(entries[index]))
 			end
 			return "[" .. table.concat(parts, ", ") .. "]"
 		end
 
-		local keys: { string } = {}
+		const keys: { string } = {}
 		for key in entries do
 			if type(key) == "string" then
 				table.insert(keys, key :: string)
@@ -77,7 +76,7 @@ function Jsonx.encode(value: any): string
 		end
 		table.sort(keys)
 
-		local parts: { string } = {}
+		const parts: { string } = {}
 		for _, key in keys do
 			table.insert(parts, json.serialize(key) .. ": " .. Jsonx.encode(entries[key]))
 		end
@@ -89,26 +88,26 @@ end
 
 --- Encode a value with indentation (2 spaces by default).
 function Jsonx.encodePretty(value: any, indent: string?): string
-	local base = indent or ""
-	local kind = typeof(value)
+	const base = indent or ""
+	const kind = typeof(value)
 
 	if kind ~= "table" then
 		return Jsonx.encode(value)
 	end
 
-	local entries = value :: { [any]: any }
-	local inner = base .. "  "
-	local length = arrayLength(entries)
+	const entries = value :: { [any]: any }
+	const inner = base .. "  "
+	const length = arrayLength(entries)
 
 	if length then
-		local parts: { string } = {}
+		const parts: { string } = {}
 		for index = 1, length do
 			table.insert(parts, inner .. Jsonx.encodePretty(entries[index], inner))
 		end
 		return "[\n" .. table.concat(parts, ",\n") .. "\n" .. base .. "]"
 	end
 
-	local keys: { string } = {}
+	const keys: { string } = {}
 	for key in entries do
 		if type(key) == "string" then
 			table.insert(keys, key :: string)
@@ -120,7 +119,7 @@ function Jsonx.encodePretty(value: any, indent: string?): string
 		return "{}"
 	end
 
-	local parts: { string } = {}
+	const parts: { string } = {}
 	for _, key in keys do
 		table.insert(parts, inner .. json.serialize(key) .. ": " .. Jsonx.encodePretty(entries[key], inner))
 	end
@@ -138,9 +137,9 @@ function Jsonx.sanitize(value: any): any
 		return value
 	end
 
-	local source = value :: { [any]: any }
-	local length = arrayLength(source)
-	local copy: { [any]: any } = {}
+	const source = value :: { [any]: any }
+	const length = arrayLength(source)
+	const copy: { [any]: any } = {}
 
 	if length then
 		for index = 1, length do

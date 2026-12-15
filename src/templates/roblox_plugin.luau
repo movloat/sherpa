@@ -1,10 +1,7 @@
---!strict
 -- Project template `roblox` + `plugin`.
 
-local files: { [string]: string } = {
+const files: { [string]: string } = {
 	["src/init.server.luau"] = [[
---!strict
-
 print("[plugin] loaded")
 ]],
 }

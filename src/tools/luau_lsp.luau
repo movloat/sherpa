@@ -1,15 +1,14 @@
---!strict
 -- luau-lsp calls: static analysis.
 
-local errors = require("@utils/errors")
-local fsExtra = require("@utils/fs_extra")
-local runner = require("@tools/runner")
-local types = require("@src/types")
+const errors = require("@utils/errors")
+const fsExtra = require("@utils/fs_extra")
+const runner = require("@tools/runner")
+const types = require("@src/types")
 
-local LuauLsp = {}
+const LuauLsp = {}
 
-local function binary(): string
-	local found = runner.which("luau-lsp")
+const function binary(): string
+	const found = runner.which("luau-lsp")
 	if found == nil then
 		errors.tool("luau-lsp", "not found in PATH")
 	end
@@ -23,7 +22,7 @@ end
 
 --- Build the `analyze` flags for the current runtime.
 function LuauLsp.analyzeArgs(ctx: types.ProjectContext, paths: { string }): { string }
-	local argv: { string } = { binary(), "analyze" }
+	const argv: { string } = { binary(), "analyze" }
 
 	if ctx.config.project.runtime == "roblox" then
 		table.insert(argv, "--platform=roblox")

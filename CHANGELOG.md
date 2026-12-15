@@ -1,5 +1,61 @@
 # Changelog
 
+## v0.1.4 - modern Luau, split documentation, tool and preset audit
+
+Released 2026-12-16, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+A cleanup and correctness release: the codebase moved to modern Luau (`const`/`unknown`), the
+configuration and command references were split out of the README, the `rocale` test runner is now
+configured entirely in `sherpa.toml`, and preset/toolchain behavior was audited end-to-end.
+
+### Added
+
+* **`[tools.rocale]`.** All `rocale-cli run` launch settings now live in `sherpa.toml`:
+  `universe_id`, `place_id`, `load_project` / `load_place` / `load_version`, `output`, `timeout`,
+  `poll_interval`, `lua_globals`, `binary_output` and `verbose`. The section is accepted only when
+  `[test].runner = "rocale"`, which itself is restricted to Roblox projects and requires the section.
+  `sherpa init --test=rocale` writes a commented skeleton, and `sherpa doctor` reports missing
+  settings and `ROBLOX_API_KEY`.
+* **`docs/CONFIG.md`** — the complete `sherpa.toml` reference: every section and default, preset
+  layouts, generated file ownership, tool pins and the `pesde.toml` mapping.
+* **`docs/COMMANDS.md`** — the complete command reference with flags and the exact order tools run
+  in (`init`, `sync`, `dev`, `build`, `check`, `test`, `ci`, `doctor`, `pesde` passthrough, external
+  commands).
+* Short package aliases for Roblox projects: `@pkg` -> `./roblox_packages` and `@spkg` ->
+  `./roblox_server_packages` (a user alias with the same name wins).
+* `rocale-cli` is pinned (`Roblox/rocale-cli@0.1.3`) when it is the selected test runner.
+
+### Changed
+
+* **Modern Luau throughout `src/` and `tests/`.** Non-reassigned bindings use `const`, non-recursive
+  local functions use `const function`; mutable bindings and recursive functions keep `local`.
+  Parsed config data uses `unknown` instead of `any` after runtime validation. Generated templates
+  and the starter test stay Lune-compatible.
+* Strict typing comes from `.luaurc` (`"languageMode": "strict"`); per-file `--!strict` directives
+  were removed from sources, tests and templates.
+* `pesde.toml` follows the configured paths: `lib = "<project.src>/init.luau"` for packages,
+  `bin = "<project.entry>"` for Lune/Lute binaries, and `build_files = ["<project.src>"]` for
+  Roblox packages.
+* Package presets default `project.entry` to `src/init.luau`, matching their template and
+  `pesde.toml` library entry.
+* `sherpa dev --profile=<name>` uses the selected profile's `sourcemap` setting at cold start
+  instead of always reading `[build.dev]`.
+* `sherpa init` rejects a `--runtime` that contradicts the selected preset; `--test=rocale` and the
+  interactive runner menu only offer rocale for Roblox.
+* `sherpa test` builds `rocale-cli run --script <entrypoint>` plus `[tools.rocale]` options and
+  forwards extra arguments after the configured ones.
+* `README.md` was reduced to a landing page; configuration and command details moved to the two new
+  documentation files.
+
+### Fixed
+
+* `sherpa test` invokes `rocale-cli` with its real `run --script` interface instead of passing the
+  script as a bare positional argument.
+* `sherpa init` no longer commits into an existing repository (including a parent repository that
+  contains the new project directory); it only auto-commits a repository it initialized itself.
+* Preset and toolchain pins are documented and covered by tests (including non-default test
+  runners); `sherpa doctor` checks the selected rocale setup.
+
 ## v0.1.3 - custom tasks, build profiles and external commands
 
 Released 2026-12-12, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

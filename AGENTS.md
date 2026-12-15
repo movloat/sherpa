@@ -8,10 +8,12 @@ multi-watcher dev pipeline.
 
 1. Load the relevant skills before starting work.
 2. Use the Firecrawl MCP for web search (when connected).
-3. Lint with `lute lint`.
-4. Format with `stylua`.
-5. Minify with `darklua` before shipping code.
-6. Ship code through Rojo (`sherpa build` / `sherpa dev`).
+3. Strict typing comes from `.luaurc` (`"languageMode": "strict"`); do not add `--!strict`
+   directives to `.luau` files.
+4. Lint with `lute lint`.
+5. Format with `stylua`.
+6. Minify with `darklua` before shipping code.
+7. Ship code through Rojo (`sherpa build` / `sherpa dev`).
 
 ## Gates
 

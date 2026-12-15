@@ -1,20 +1,19 @@
---!strict
 -- Template registry: `runtime_target` -> map of `path -> contents`.
 
-local luneGeneral = require("./lune_general")
-local lunePackage = require("./lune_package")
-local luteGeneral = require("./lute_general")
-local lutePackage = require("./lute_package")
-local robloxGame = require("./roblox_game")
-local robloxPackage = require("./roblox_package")
-local robloxPlugin = require("./roblox_plugin")
-local types = require("@src/types")
+const luneGeneral = require("./lune_general")
+const lunePackage = require("./lune_package")
+const luteGeneral = require("./lute_general")
+const lutePackage = require("./lute_package")
+const robloxGame = require("./roblox_game")
+const robloxPackage = require("./roblox_package")
+const robloxPlugin = require("./roblox_plugin")
+const types = require("@src/types")
 
-local Templates = {}
+const Templates = {}
 
 export type FileSet = { [string]: string }
 
-local REGISTRY: { [string]: FileSet } = {
+const REGISTRY: { [string]: FileSet } = {
 	roblox_game = robloxGame.files,
 	roblox_plugin = robloxPlugin.files,
 	roblox_package = robloxPackage.files,
@@ -26,8 +25,8 @@ local REGISTRY: { [string]: FileSet } = {
 
 --- Template for a runtime/target pair.
 function Templates.get(runtime: types.Runtime, target: types.Target): FileSet
-	local key = `{runtime}_{target}`
-	local files = REGISTRY[key]
+	const key = `{runtime}_{target}`
+	const files = REGISTRY[key]
 
 	if files == nil then
 		return REGISTRY[`{runtime}_general`] or {}
@@ -43,7 +42,7 @@ end
 
 --- All known keys (for tests and diagnostics).
 function Templates.keys(): { string }
-	local result: { string } = {}
+	const result: { string } = {}
 	for key in REGISTRY do
 		table.insert(result, key)
 	end

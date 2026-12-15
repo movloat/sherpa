@@ -1,4 +1,3 @@
---!strict
 -- `[tasks]` and `[hooks]`: running project command lines around the pipeline.
 --
 -- Tasks are command lines, not argument lists, so they run through the platform shell
@@ -6,18 +5,18 @@
 -- contain anything outside a conservative safe set; that is enough for flags and paths, and it is
 -- documented as the one place where shell semantics leak through.
 
-local errors = require("@utils/errors")
-local glob = require("@utils/glob")
-local runner = require("@tools/runner")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const errors = require("@utils/errors")
+const glob = require("@utils/glob")
+const runner = require("@tools/runner")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Tasks = {}
+const Tasks = {}
 
 --- Lifecycle points that exist today.
 Tasks.hooks = { "pre_build", "post_build", "pre_check", "pre_test" }
 
-local SAFE_ARGUMENT = "^[%w%-%._/:=@%+]+$"
+const SAFE_ARGUMENT = "^[%w%-%._/:=@%+]+$"
 
 --- Quote one forwarded argument for the current shell.
 function Tasks.quote(value: string): string
@@ -33,7 +32,7 @@ function Tasks.commandLine(task: types.TaskConfig, extra: { string }?): string
 		return task.cmd
 	end
 
-	local parts: { string } = {}
+	const parts: { string } = {}
 	for _, value in extra do
 		table.insert(parts, Tasks.quote(value))
 	end
@@ -43,7 +42,7 @@ end
 
 --- Sorted task names, for error messages and `sherpa task --list`.
 function Tasks.names(config: types.SherpaConfig): { string }
-	local names: { string } = {}
+	const names: { string } = {}
 	for name in config.tasks do
 		table.insert(names, name)
 	end
@@ -53,9 +52,9 @@ end
 
 --- Look a task up, failing with the list of known names.
 function Tasks.get(config: types.SherpaConfig, name: string): types.TaskConfig
-	local task = config.tasks[name]
+	const task = config.tasks[name]
 	if task == nil then
-		local available = Tasks.names(config)
+		const available = Tasks.names(config)
 		errors.usage(
 			`task: unknown task "{name}"`
 				.. if #available > 0
@@ -68,7 +67,7 @@ end
 
 --- Task names for one lifecycle point, in declaration order.
 function Tasks.hookNames(config: types.SherpaConfig, hook: string): { string }
-	local hooks = config.hooks
+	const hooks = config.hooks
 	if hook == "pre_build" then
 		return hooks.pre_build
 	elseif hook == "post_build" then
@@ -85,10 +84,10 @@ end
 ---
 --- `changed` holds project-relative paths. Tasks without `watch` never run from the watcher.
 function Tasks.matchingTasks(config: types.SherpaConfig, changed: { string }): { string }
-	local result: { string } = {}
+	const result: { string } = {}
 
 	for _, name in Tasks.names(config) do
-		local task = config.tasks[name] :: types.TaskConfig
+		const task = config.tasks[name] :: types.TaskConfig
 		if #task.watch > 0 then
 			for _, relative in changed do
 				if glob.matchesAny(task.watch, relative) then
@@ -106,13 +105,13 @@ end
 ---
 --- Nested prefixes collapse: `data/**` already covers `data/balance/*.json`.
 function Tasks.watchRoots(config: types.SherpaConfig): { string }
-	local candidates: { string } = {}
-	local seen: { [string]: boolean } = {}
+	const candidates: { string } = {}
+	const seen: { [string]: boolean } = {}
 
 	for _, name in Tasks.names(config) do
-		local task = config.tasks[name] :: types.TaskConfig
+		const task = config.tasks[name] :: types.TaskConfig
 		for _, pattern in task.watch do
-			local prefix = glob.staticPrefix(pattern)
+			const prefix = glob.staticPrefix(pattern)
 			if prefix ~= "" and not seen[prefix] then
 				seen[prefix] = true
 				table.insert(candidates, prefix)
@@ -122,7 +121,7 @@ function Tasks.watchRoots(config: types.SherpaConfig): { string }
 
 	table.sort(candidates)
 
-	local roots: { string } = {}
+	const roots: { string } = {}
 	for _, prefix in candidates do
 		local covered = false
 		for _, kept in roots do
@@ -140,8 +139,8 @@ end
 
 --- Run one task. Returns the exit code.
 function Tasks.run(ctx: types.ProjectContext, name: string, extra: { string }?): number
-	local task = Tasks.get(ctx.config, name)
-	local command = Tasks.commandLine(task, extra)
+	const task = Tasks.get(ctx.config, name)
+	const command = Tasks.commandLine(task, extra)
 
 	ui.info(`task {name}: {command}`)
 
@@ -150,7 +149,7 @@ end
 
 --- Run the tasks of a lifecycle point in order, stopping at the first failure.
 function Tasks.runHook(ctx: types.ProjectContext, hook: string): number
-	local names = Tasks.hookNames(ctx.config, hook)
+	const names = Tasks.hookNames(ctx.config, hook)
 	if #names == 0 then
 		return 0
 	end
@@ -158,7 +157,7 @@ function Tasks.runHook(ctx: types.ProjectContext, hook: string): number
 	ui.info(`{hook}: {table.concat(names, ", ")}`)
 
 	for _, name in names do
-		local code = Tasks.run(ctx, name)
+		const code = Tasks.run(ctx, name)
 		if code ~= 0 then
 			ui.error(`{hook}: task "{name}" exited with code {code}`)
 			return code

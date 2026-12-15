@@ -1,13 +1,12 @@
---!strict
 -- Thin wrapper over Git: init, identity, commit, hooks.
 
-local path = require("@std/path")
+const path = require("@std/path")
 
-local runner = require("@tools/runner")
+const runner = require("@tools/runner")
 
-local Git = {}
+const Git = {}
 
-local function trim(value: string): string
+const function trim(value: string): string
 	return string.match(value, "^%s*(.-)%s*$") or ""
 end
 
@@ -18,7 +17,7 @@ end
 
 --- Whether the directory is a Git repository.
 function Git.isRepo(root: string): boolean
-	local result = runner.run({ "git", "rev-parse", "--is-inside-work-tree" }, { cwd = root })
+	const result = runner.run({ "git", "rev-parse", "--is-inside-work-tree" }, { cwd = root })
 	return result.ok and trim(result.stdout) == "true"
 end
 
@@ -29,8 +28,8 @@ end
 
 --- Whether `user.name` and `user.email` are configured.
 function Git.identityConfigured(root: string): boolean
-	local name = runner.run({ "git", "config", "user.name" }, { cwd = root })
-	local email = runner.run({ "git", "config", "user.email" }, { cwd = root })
+	const name = runner.run({ "git", "config", "user.name" }, { cwd = root })
+	const email = runner.run({ "git", "config", "user.email" }, { cwd = root })
 
 	if not name.ok or not email.ok then
 		return false
@@ -51,12 +50,12 @@ end
 
 --- Hooks directory (absolute path) or `nil` if this is not a repository.
 function Git.hooksDir(root: string): string?
-	local result = runner.run({ "git", "rev-parse", "--git-path", "hooks" }, { cwd = root })
+	const result = runner.run({ "git", "rev-parse", "--git-path", "hooks" }, { cwd = root })
 	if not result.ok then
 		return nil
 	end
 
-	local relative = trim(result.stdout)
+	const relative = trim(result.stdout)
 	if relative == "" then
 		return nil
 	end

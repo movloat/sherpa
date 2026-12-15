@@ -1,9 +1,8 @@
---!strict
 -- Generic wrapper over @lute/process: running external tools and finding binaries in PATH.
 
-local fs = require("@std/fs")
-local process = require("@lute/process")
-local types = require("@src/types")
+const fs = require("@std/fs")
+const process = require("@lute/process")
+const types = require("@src/types")
 
 export type RunOptions = {
 	cwd: string?,
@@ -11,16 +10,16 @@ export type RunOptions = {
 	env: { [string]: string }?,
 }
 
-local Runner = {}
+const Runner = {}
 
 --- Windows?
 function Runner.isWindows(): boolean
-	local value = process.env.OS
+	const value = process.env.OS
 	return value ~= nil and string.lower(value) == "windows_nt"
 end
 
 --- PATH list separator for the current OS.
-local function pathSeparator(): string
+const function pathSeparator(): string
 	if Runner.isWindows() then
 		return ";"
 	end
@@ -28,7 +27,7 @@ local function pathSeparator(): string
 end
 
 --- Extensions we try on Windows.
-local function binaryExtensions(): { string }
+const function binaryExtensions(): { string }
 	if Runner.isWindows() then
 		return { "", ".exe", ".cmd", ".bat", ".com" }
 	end
@@ -44,19 +43,19 @@ function Runner.which(name: string): string?
 		return nil
 	end
 
-	local pathValue = process.env.PATH or process.env.Path
+	const pathValue = process.env.PATH or process.env.Path
 	if pathValue == nil then
 		return nil
 	end
 
-	local separator = pathSeparator()
-	local extensions = binaryExtensions()
+	const separator = pathSeparator()
+	const extensions = binaryExtensions()
 
 	for directory in string.gmatch(pathValue, "[^" .. separator .. "]+") do
 		for _, extension in extensions do
-			local candidate = if directory == "" then name .. extension else directory .. "/" .. name .. extension
+			const candidate = if directory == "" then name .. extension else directory .. "/" .. name .. extension
 			if fs.exists(candidate) then
-				local ok, kind = pcall(fs.type, candidate)
+				const ok, kind = pcall(fs.type, candidate)
 				if ok and kind == "file" then
 					return candidate
 				end
@@ -67,8 +66,8 @@ function Runner.which(name: string): string?
 	return nil
 end
 
-local function buildOptions(options: RunOptions?): process.ProcessRunOptions
-	local result: process.ProcessRunOptions = {}
+const function buildOptions(options: RunOptions?): process.ProcessRunOptions
+	const result: process.ProcessRunOptions = {}
 	if options == nil then
 		return result
 	end
@@ -92,7 +91,7 @@ function Runner.run(argv: { string }, options: RunOptions?): types.RunResult
 		error("Runner.run: empty argument list", 0)
 	end
 
-	local result = process.run(argv, buildOptions(options))
+	const result = process.run(argv, buildOptions(options))
 
 	return {
 		ok = result.ok and result.exitcode == 0,
@@ -108,12 +107,12 @@ function Runner.runInherit(argv: { string }, options: RunOptions?): number
 		error("Runner.runInherit: empty argument list", 0)
 	end
 
-	local merged: RunOptions = {
+	const merged: RunOptions = {
 		cwd = if options then options.cwd else nil,
 		inherit = true,
 		env = if options then options.env else nil,
 	}
-	local result = process.run(argv, buildOptions(merged))
+	const result = process.run(argv, buildOptions(merged))
 	return result.exitcode
 end
 
@@ -122,7 +121,7 @@ end
 --- `[tasks]` entries are command lines ("asphalt sync"), not argument lists, so they need a
 --- shell. `isWindows` is a parameter instead of a lookup so the shape can be tested on any OS.
 function Runner.shellArgv(command: string, isWindows: boolean?): { string }
-	local windows = if isWindows == nil then Runner.isWindows() else isWindows
+	const windows = if isWindows == nil then Runner.isWindows() else isWindows
 
 	if windows then
 		local comspec = process.env.ComSpec
@@ -148,20 +147,20 @@ end
 --- First non-empty output line - usually the tool version.
 --- `nil` if the tool does not respond (for example a rokit shim without a project manifest).
 function Runner.versionOf(name: string): string?
-	local binary = Runner.which(name)
+	const binary = Runner.which(name)
 	if binary == nil then
 		return nil
 	end
 
-	local result = Runner.run({ binary, "--version" })
+	const result = Runner.run({ binary, "--version" })
 	if not result.ok then
 		return nil
 	end
 
-	local source = if result.stdout ~= "" then result.stdout else result.stderr
+	const source = if result.stdout ~= "" then result.stdout else result.stderr
 
 	for line in string.gmatch(source, "[^\r\n]+") do
-		local trimmed = string.match(line, "^%s*(.-)%s*$")
+		const trimmed = string.match(line, "^%s*(.-)%s*$")
 		if trimmed and trimmed ~= "" then
 			return trimmed
 		end
@@ -172,20 +171,20 @@ end
 
 --- Tool diagnostics: path, version and the tail of stderr.
 function Runner.probe(name: string): (string?, string?, string?)
-	local binary = Runner.which(name)
+	const binary = Runner.which(name)
 	if binary == nil then
 		return nil, nil, "not found in PATH"
 	end
 
-	local result = Runner.run({ binary, "--version" })
+	const result = Runner.run({ binary, "--version" })
 	if not result.ok then
-		local detail = Runner.tail(if result.stderr ~= "" then result.stderr else result.stdout, 3)
+		const detail = Runner.tail(if result.stderr ~= "" then result.stderr else result.stdout, 3)
 		return binary, nil, detail
 	end
 
-	local source = if result.stdout ~= "" then result.stdout else result.stderr
+	const source = if result.stdout ~= "" then result.stdout else result.stderr
 	for line in string.gmatch(source, "[^\r\n]+") do
-		local trimmed = string.match(line, "^%s*(.-)%s*$")
+		const trimmed = string.match(line, "^%s*(.-)%s*$")
 		if trimmed and trimmed ~= "" then
 			return binary, trimmed, nil
 		end
@@ -196,8 +195,8 @@ end
 
 --- Last `maxLines` output lines - for error messages.
 function Runner.tail(output: string, maxLines: number?): string
-	local limit = maxLines or 8
-	local lines: { string } = {}
+	const limit = maxLines or 8
+	const lines: { string } = {}
 
 	for line in string.gmatch(output, "[^\r\n]*[^\r\n]") do
 		table.insert(lines, line)
@@ -207,7 +206,7 @@ function Runner.tail(output: string, maxLines: number?): string
 		return table.concat(lines, "\n")
 	end
 
-	local sliced: { string } = {}
+	const sliced: { string } = {}
 	for index = #lines - limit + 1, #lines do
 		table.insert(sliced, lines[index])
 	end
@@ -216,13 +215,13 @@ end
 
 --- Run and fail with a typed error if the exit code is non-zero.
 function Runner.mustRun(argv: { string }, options: RunOptions?, label: string?): types.RunResult
-	local result = Runner.run(argv, options)
+	const result = Runner.run(argv, options)
 	if result.ok then
 		return result
 	end
 
-	local name = label or argv[1]
-	local detail = Runner.tail(if result.stderr ~= "" then result.stderr else result.stdout)
+	const name = label or argv[1]
+	const detail = Runner.tail(if result.stderr ~= "" then result.stderr else result.stdout)
 	error(`{name} exited with code {result.exitcode}` .. if detail ~= "" then `:\n{detail}` else "", 0)
 end
 

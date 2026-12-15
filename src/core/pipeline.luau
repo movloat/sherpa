@@ -1,22 +1,21 @@
---!strict
 -- Build orchestration: sourcemap -> darklua -> (rojo build).
 
-local path = require("@std/path")
+const path = require("@std/path")
 
-local config = require("@core/config")
-local context = require("@core/context")
-local darklua = require("@tools/darklua")
-local errors = require("@utils/errors")
-local fsExtra = require("@utils/fs_extra")
-local lune = require("@tools/lune")
-local lute = require("@tools/lute")
-local rojo = require("@tools/rojo")
-local rojoGenerator = require("@generators/rojo")
-local runner = require("@tools/runner")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const config = require("@core/config")
+const context = require("@core/context")
+const darklua = require("@tools/darklua")
+const errors = require("@utils/errors")
+const fsExtra = require("@utils/fs_extra")
+const lune = require("@tools/lune")
+const lute = require("@tools/lute")
+const rojo = require("@tools/rojo")
+const rojoGenerator = require("@generators/rojo")
+const runner = require("@tools/runner")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Pipeline = {}
+const Pipeline = {}
 
 --- Relative directory darklua writes for `sherpa dev`; kept apart from `.sherpa/dist` so a
 --- concurrent `sherpa build` cannot pull files out from under the running Rojo server.
@@ -27,11 +26,11 @@ export type BuildResult = {
 	output: string?,
 }
 
-local function elapsedMs(startedAt: number): number
+const function elapsedMs(startedAt: number): number
 	return (os.clock() - startedAt) * 1000
 end
 
-local function rojoProjectText(ctx: types.ProjectContext): string?
+const function rojoProjectText(ctx: types.ProjectContext): string?
 	return fsExtra.readFile(context.pathOf(ctx, "default.project.json"))
 end
 
@@ -41,12 +40,12 @@ function Pipeline.refreshBuildProject(ctx: types.ProjectContext)
 		return
 	end
 
-	local defaultProject = rojoProjectText(ctx)
+	const defaultProject = rojoProjectText(ctx)
 	if defaultProject == nil then
 		return
 	end
 
-	local buildProject = rojoGenerator.generateBuildProject(ctx, defaultProject :: string)
+	const buildProject = rojoGenerator.generateBuildProject(ctx, defaultProject :: string)
 	fsExtra.writeIfChanged(ctx.buildProjectPath, buildProject)
 end
 
@@ -56,12 +55,12 @@ function Pipeline.refreshDevProject(ctx: types.ProjectContext)
 		return
 	end
 
-	local defaultProject = rojoProjectText(ctx)
+	const defaultProject = rojoProjectText(ctx)
 	if defaultProject == nil then
 		return
 	end
 
-	local devProject = rojoGenerator.generateBuildProject(ctx, defaultProject :: string, "dist-dev")
+	const devProject = rojoGenerator.generateBuildProject(ctx, defaultProject :: string, "dist-dev")
 	fsExtra.writeIfChanged(ctx.devProjectPath, devProject)
 end
 
@@ -70,18 +69,26 @@ end
 --- Only Roblox projects need it: the Lune and Lute dev loops execute the sources directly,
 --- so there is nothing to pre-process.
 function Pipeline.coldStart(ctx: types.ProjectContext, profile: types.BuildProfile): BuildResult
-	local startedAt = os.clock()
+	const startedAt = os.clock()
 
 	if ctx.config.project.runtime ~= "roblox" then
 		return { durationMs = elapsedMs(startedAt), output = nil }
 	end
 
+	const resolved = config.buildProfile(ctx.config, profile)
+	if resolved == nil then
+		errors.config(
+			`unknown build profile "{profile}" (available: {table.concat(config.profileNames(ctx.config), ", ")})`
+		)
+	end
+	const profileConfig = resolved :: types.BuildProfileConfig
+
 	fsExtra.cleanDir(ctx.distDevDir)
 	Pipeline.refreshDevProject(ctx)
 
-	-- `build.dev.sourcemap` controls the refresh; a missing file is always generated,
+	-- The selected profile's `sourcemap` controls the refresh; a missing file is always generated,
 	-- because darklua converts `require` through it.
-	if ctx.config.build.dev.sourcemap or not fsExtra.isFile(ctx.sourcemapPath) then
+	if profileConfig.sourcemap or not fsExtra.isFile(ctx.sourcemapPath) then
 		rojo.sourcemap(ctx)
 	end
 
@@ -97,16 +104,16 @@ end
 --- step: their own compilers read the sources directly and emit the executable named by the
 --- profile's `output`.
 function Pipeline.build(ctx: types.ProjectContext, profileName: types.BuildProfile): BuildResult
-	local startedAt = os.clock()
-	local runtime = ctx.config.project.runtime
-	local profile = config.buildProfile(ctx.config, profileName)
+	const startedAt = os.clock()
+	const runtime = ctx.config.project.runtime
+	const profile = config.buildProfile(ctx.config, profileName)
 
 	if profile == nil then
 		errors.config(
 			`unknown build profile "{profileName}" (available: {table.concat(config.profileNames(ctx.config), ", ")})`
 		)
 	end
-	local resolved = profile :: types.BuildProfileConfig
+	const resolved = profile :: types.BuildProfileConfig
 
 	if runtime == "roblox" then
 		fsExtra.cleanDir(ctx.distDir)
@@ -116,7 +123,7 @@ function Pipeline.build(ctx: types.ProjectContext, profileName: types.BuildProfi
 	end
 
 	local output: string? = nil
-	local configuredOutput = resolved.output
+	const configuredOutput = resolved.output
 
 	if configuredOutput then
 		local target = configuredOutput
@@ -129,7 +136,7 @@ function Pipeline.build(ctx: types.ProjectContext, profileName: types.BuildProfi
 		-- name, and an absolute one produces a binary that fails at runtime with
 		-- "could not reset to requiring context". The process therefore runs from the project
 		-- root and names the entry relative to it.
-		local entry = ctx.config.project.entry
+		const entry = ctx.config.project.entry
 
 		if runtime == "roblox" then
 			rojo.build(ctx, target)
@@ -151,13 +158,13 @@ end
 --- Run the entrypoint once with the runtime's own interpreter (`sherpa run` and `sherpa dev`).
 --- Returns the process exit code.
 function Pipeline.runOnce(ctx: types.ProjectContext, extra: { string }?): number
-	local runtime = ctx.config.project.runtime
+	const runtime = ctx.config.project.runtime
 	if runtime == "roblox" then
 		error("sherpa run is only available for the lune and lute runtimes", 0)
 	end
 
 	-- Relative to the project root, for the same reason the compilers need it (see `build`).
-	local entry = ctx.config.project.entry
+	const entry = ctx.config.project.entry
 	local argv: { string }
 	if runtime == "lune" then
 		lune.ensure()

@@ -1,4 +1,3 @@
---!strict
 -- Runtime type definitions: `lune setup` / `lute setup` plus the `.luaurc` aliases they imply.
 --
 -- Both runtimes ship their own typedef generator, and both write the aliases the type checker
@@ -7,15 +6,15 @@
 -- The alias values stay home-relative (`~/.lute/typedefs/<version>/std`), which keeps them
 -- valid on every machine and safe to commit.
 
-local path = require("@std/path")
+const path = require("@std/path")
 
-local fsExtra = require("@utils/fs_extra")
-local jsonc = require("@utils/jsonc")
-local runner = require("@tools/runner")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const fsExtra = require("@utils/fs_extra")
+const jsonc = require("@utils/jsonc")
+const runner = require("@tools/runner")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Typedefs = {}
+const Typedefs = {}
 
 Typedefs.scratchDir = "typedefs"
 
@@ -39,19 +38,19 @@ end
 
 --- Aliases found in the setup output (`name -> target`); only string values are kept.
 function Typedefs.parseAliases(configText: string): { [string]: string }
-	local result: { [string]: string } = {}
+	const result: { [string]: string } = {}
 
-	local ok, decoded = pcall(jsonc.parse, configText)
+	const ok, decoded = pcall(jsonc.parse, configText)
 	if not ok or typeof(decoded) ~= "table" then
 		return result
 	end
 
-	local aliases = (decoded :: { [string]: any }).aliases
+	const aliases = (decoded :: { [string]: unknown }).aliases
 	if typeof(aliases) ~= "table" then
 		return result
 	end
 
-	for name, target in aliases :: { [string]: any } do
+	for name, target in aliases :: { [string]: unknown } do
 		if type(name) == "string" and type(target) == "string" then
 			result[name :: string] = target :: string
 		end
@@ -65,18 +64,18 @@ end
 --- Returns an empty table for Roblox (it uses `globalTypes.d.luau` instead) and when the
 --- runtime binary is missing; the caller decides whether that is worth a warning.
 function Typedefs.aliases(ctx: types.ProjectContext, silent: boolean?): { [string]: string }
-	local runtime = ctx.config.project.runtime
-	local argv = Typedefs.command(runtime)
+	const runtime = ctx.config.project.runtime
+	const argv = Typedefs.command(runtime)
 	if argv == nil then
 		return {}
 	end
 
-	local cached = cache[runtime]
+	const cached = cache[runtime]
 	if cached then
 		return cached
 	end
 
-	local binary = runner.which(argv[1])
+	const binary = runner.which(argv[1])
 	if binary == nil then
 		if not silent then
 			ui.warn(`{argv[1]} not found in PATH - editor types for {runtime} are not configured`)
@@ -84,20 +83,20 @@ function Typedefs.aliases(ctx: types.ProjectContext, silent: boolean?): { [strin
 		return {}
 	end
 
-	local scratch = Typedefs.scratchPath(ctx.sherpaDir)
+	const scratch = Typedefs.scratchPath(ctx.sherpaDir)
 	fsExtra.remove(scratch)
 	fsExtra.ensureDir(scratch)
 
-	local command: { string } = { binary }
+	const command: { string } = { binary }
 	for index = 2, #argv do
 		table.insert(command, argv[index])
 	end
 
-	local ok = pcall(function()
+	const ok = pcall(function()
 		return runner.run(command, { cwd = scratch })
 	end)
-	local aliasFile = path.format(path.join(scratch, ".luaurc"))
-	local text = fsExtra.readFile(aliasFile)
+	const aliasFile = path.format(path.join(scratch, ".luaurc"))
+	const text = fsExtra.readFile(aliasFile)
 
 	fsExtra.remove(scratch)
 
@@ -108,7 +107,7 @@ function Typedefs.aliases(ctx: types.ProjectContext, silent: boolean?): { [strin
 		return {}
 	end
 
-	local aliases = Typedefs.parseAliases(text :: string)
+	const aliases = Typedefs.parseAliases(text :: string)
 	cache[runtime] = aliases
 
 	return aliases

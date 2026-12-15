@@ -1,8 +1,7 @@
---!strict
 -- Glob matching used by `[tasks].<name>.watch`.
-local test = require("@std/test")
+const test = require("@std/test")
 
-local glob = require("@utils/glob")
+const glob = require("@utils/glob")
 
 test.suite("glob.matches", function(suite)
 	suite:case("matches a simple basename pattern", function(assert)

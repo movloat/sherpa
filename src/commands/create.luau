@@ -1,23 +1,22 @@
---!strict
 -- `sherpa init`: project creation wizard.
 
-local path = require("@std/path")
-local process = require("@lute/process")
+const path = require("@std/path")
+const process = require("@lute/process")
 
-local context = require("@core/context")
-local errors = require("@utils/errors")
-local fsExtra = require("@utils/fs_extra")
-local git = require("@tools/git")
-local presets = require("@core/presets")
-local runner = require("@tools/runner")
-local rokitGenerator = require("@generators/rokit")
-local sync = require("@commands/sync")
-local templates = require("@templates/templates")
-local tomlWriter = require("@utils/toml_writer")
-local types = require("@src/types")
-local ui = require("@utils/ui")
+const context = require("@core/context")
+const errors = require("@utils/errors")
+const fsExtra = require("@utils/fs_extra")
+const git = require("@tools/git")
+const presets = require("@core/presets")
+const runner = require("@tools/runner")
+const rokitGenerator = require("@generators/rokit")
+const sync = require("@commands/sync")
+const templates = require("@templates/templates")
+const tomlWriter = require("@utils/toml_writer")
+const types = require("@src/types")
+const ui = require("@utils/ui")
 
-local Init = {}
+const Init = {}
 
 export type Options = {
 	force: boolean?,
@@ -32,47 +31,52 @@ export type Options = {
 	noInstall: boolean?,
 }
 
-local RUNTIME_LABELS: { string } = {
+const RUNTIME_LABELS: { string } = {
 	"roblox - game/plugin/package",
 	"lune - CLI/scripts on Lune",
 	"lute - utilities on Lute",
 }
 
-local RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
+const RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
 
---- Test runner choices; the empty string means "no [test] section".
-local TEST_CHOICES: { string } = { "lute", "lune", "rocale", "none" }
+--- Test runner choices; `none` means "no [test] section". Open Cloud execution is Roblox-only.
+const function testChoicesFor(runtime: types.Runtime): { string }
+	if runtime == "roblox" then
+		return { "lute", "lune", "rocale", "none" }
+	end
+	return { "lute", "lune", "none" }
+end
 
 --- Runner picked for `--yes` when the user did not choose one.
-local DEFAULT_RUNNER: { [string]: string } = {
+const DEFAULT_RUNNER: { [string]: string } = {
 	roblox = "lute",
 	lune = "lune",
 	lute = "lute",
 }
 
-local function targetsFor(runtime: types.Runtime): { types.Target }
+const function targetsFor(runtime: types.Runtime): { types.Target }
 	if runtime == "roblox" then
 		return { "game", "plugin", "package" }
 	end
 	return { "general", "package" }
 end
 
-local function targetLabels(runtime: types.Runtime): { string }
-	local labels: { string } = {}
+const function targetLabels(runtime: types.Runtime): { string }
+	const labels: { string } = {}
 	for _, target in targetsFor(runtime) do
 		table.insert(labels, target)
 	end
 	return labels
 end
 
-local function configTable(
+const function configTable(
 	name: string,
 	runtime: types.Runtime,
 	target: types.Target,
 	editorType: string,
 	testRunner: string?
 ): { [string]: types.TomlValue }
-	local aliases: { [string]: types.TomlValue } = {}
+	const aliases: { [string]: types.TomlValue } = {}
 	if runtime == "roblox" then
 		aliases.shared = "src/shared"
 		if target == "game" then
@@ -81,7 +85,7 @@ local function configTable(
 		end
 	end
 
-	local config: { [string]: any } = {
+	const config: { [string]: unknown } = {
 		project = {
 			name = name,
 			runtime = runtime,
@@ -117,17 +121,17 @@ local function configTable(
 	return config :: { [string]: types.TomlValue }
 end
 
-local function defaultName(root: string): string
-	local base = path.basename(root)
+const function defaultName(root: string): string
+	const base = path.basename(root)
 	if base == nil or base == "" or base == "." then
 		return "my-project"
 	end
 	return base
 end
 
-local function scaffold(ctx: types.ProjectContext, runtime: types.Runtime, target: types.Target): { string }
-	local written: { string } = {}
-	local files = templates.get(runtime, target)
+const function scaffold(ctx: types.ProjectContext, runtime: types.Runtime, target: types.Target): { string }
+	const written: { string } = {}
+	const files = templates.get(runtime, target)
 
 	for relative, content in files do
 		fsExtra.writeFile(context.pathOf(ctx, relative), content)
@@ -139,8 +143,7 @@ local function scaffold(ctx: types.ProjectContext, runtime: types.Runtime, targe
 end
 
 --- Starter test the configured runner can execute right away.
-local STARTER_TEST = [[
---!strict
+const STARTER_TEST = [[
 -- Starter test: `sherpa test` runs this file with the runner from sherpa.toml.
 
 local checks = 0
@@ -158,20 +161,36 @@ expect(#("sherpa") == 6, "string length survives")
 print(`ok - {checks} checks passed`)
 ]]
 
-local function scaffoldTest(ctx: types.ProjectContext): string
+--- Commented skeleton for `[tools.rocale]`, added only when rocale is the chosen test runner.
+const ROCALE_HINT = [[
+
+# Open Cloud settings for `sherpa test` (runner = "rocale").
+# Fill in the IDs from the Creator Dashboard and set ROBLOX_API_KEY in the environment.
+[tools.rocale]
+# universe_id = 1234567890
+# place_id = 9876543210
+# load_project = "default.project.json"
+]]
+
+const function scaffoldTest(ctx: types.ProjectContext): string
 	fsExtra.writeFile(context.pathOf(ctx, "tests/run.luau"), STARTER_TEST)
 	return "tests/run.luau"
 end
 
-local function initGit(ctx: types.ProjectContext)
+const function initGit(ctx: types.ProjectContext)
 	if not git.available() then
 		ui.warn("git not found in PATH - repository initialization skipped")
 		return
 	end
 
-	if not git.isRepo(ctx.root) then
-		git.init(ctx.root)
+	if git.isRepo(ctx.root) then
+		-- Never commit into an existing repository: it may be a parent repository that contains
+		-- unrelated work, and `git add -A` would stage that work too.
+		ui.info("git repository already exists; skipping the initial commit")
+		return
 	end
+
+	git.init(ctx.root)
 
 	if not git.identityConfigured(ctx.root) then
 		ui.warn("git identity is not set; skipping the first commit")
@@ -187,7 +206,7 @@ end
 --- `rokit` asks for trust the first time it installs a tool; sherpa pins exact versions from the
 --- official registry, so the prompt is skipped and the decision is printed instead. Without that,
 --- "install everything for me" would mean answering a prompt per tool.
-local function installToolchain(ctx: types.ProjectContext): boolean
+const function installToolchain(ctx: types.ProjectContext): boolean
 	if runner.which("rokit") == nil then
 		ui.warn("rokit not found in PATH - run 'rokit install' yourself after installing rokit")
 		return false
@@ -195,7 +214,7 @@ local function installToolchain(ctx: types.ProjectContext): boolean
 
 	ui.info("installing pinned tools (rokit install --no-trust-check)")
 
-	local code = runner.runInherit({ "rokit", "install", "--no-trust-check" }, { cwd = ctx.root })
+	const code = runner.runInherit({ "rokit", "install", "--no-trust-check" }, { cwd = ctx.root })
 	if code ~= 0 then
 		ui.warn(`rokit install exited with code {code}; run 'rokit install' manually to finish the setup`)
 		return false
@@ -204,7 +223,7 @@ local function installToolchain(ctx: types.ProjectContext): boolean
 	return true
 end
 
-local function runtimeFrom(value: string?): types.Runtime?
+const function runtimeFrom(value: string?): types.Runtime?
 	if value == nil then
 		return nil
 	end
@@ -216,7 +235,7 @@ local function runtimeFrom(value: string?): types.Runtime?
 	return nil
 end
 
-local function targetFrom(runtime: types.Runtime, value: string?): types.Target?
+const function targetFrom(runtime: types.Runtime, value: string?): types.Target?
 	if value == nil then
 		return nil
 	end
@@ -235,13 +254,13 @@ type Choice = {
 }
 
 --- Resolve runtime/target/test runner from flags, the preset, or the wizard prompts.
-local function choose(opts: Options): Choice
-	local explicitRuntime = runtimeFrom(opts.runtime)
+const function choose(opts: Options): Choice
+	const explicitRuntime = runtimeFrom(opts.runtime)
 	if opts.runtime ~= nil and explicitRuntime == nil then
 		errors.usage(`init: unknown runtime "{opts.runtime}"`)
 	end
 
-	local preset = if opts.preset then presets.get(opts.preset :: string) else nil
+	const preset = if opts.preset then presets.get(opts.preset :: string) else nil
 	if opts.preset ~= nil and preset == nil then
 		errors.usage(`init: unknown preset "{opts.preset}" (available: {table.concat(presets.names(), ", ")})`)
 	end
@@ -251,9 +270,10 @@ local function choose(opts: Options): Choice
 	local testRunner: string? = nil
 
 	if preset then
-		if runtime == nil then
-			runtime = preset.runtime
+		if explicitRuntime ~= nil and explicitRuntime ~= preset.runtime then
+			errors.usage(`init: preset "{preset.name}" is for runtime "{preset.runtime}", not "{explicitRuntime}"`)
 		end
+		runtime = preset.runtime
 		target = targetFrom(runtime :: types.Runtime, opts.target) or preset.target
 		testRunner = preset.testRunner
 	elseif runtime then
@@ -262,10 +282,10 @@ local function choose(opts: Options): Choice
 			errors.usage(`init: target "{opts.target}" is not available for runtime "{runtime}"`)
 		end
 	elseif not opts.yes then
-		local labels = presets.labels()
+		const labels = presets.labels()
 		table.insert(labels, "custom - choose runtime and target yourself")
-		local index = ui.select("Preset", labels, 1)
-		local chosen = presets.list[index]
+		const index = ui.select("Preset", labels, 1)
+		const chosen = presets.list[index]
 
 		if chosen then
 			runtime = chosen.runtime
@@ -277,27 +297,33 @@ local function choose(opts: Options): Choice
 	if runtime == nil then
 		runtime = if opts.yes then "roblox" else RUNTIMES[ui.select("Runtime", RUNTIME_LABELS, 1)]
 	end
-	local selectedRuntime = runtime :: types.Runtime
+	const selectedRuntime = runtime :: types.Runtime
 
 	if target == nil then
 		target = if opts.yes
 			then targetsFor(selectedRuntime)[1]
 			else targetsFor(selectedRuntime)[ui.select("Target", targetLabels(selectedRuntime), 1)]
 	end
-	local selectedTarget = target :: types.Target
+	const selectedTarget = target :: types.Target
 
 	if opts.test ~= nil then
+		const testChoices = testChoicesFor(selectedRuntime)
 		if opts.test == "none" then
 			testRunner = nil
-		elseif table.find(TEST_CHOICES, opts.test :: string) then
+		elseif table.find(testChoices, opts.test :: string) then
 			testRunner = opts.test
 		else
-			errors.usage(`init: unknown test runner "{opts.test}" (available: {table.concat(TEST_CHOICES, ", ")})`)
+			errors.usage(`init: unknown test runner "{opts.test}" (available: {table.concat(testChoices, ", ")})`)
 		end
 	elseif not opts.yes and not preset then
-		local defaultIndex = table.find(TEST_CHOICES, DEFAULT_RUNNER[selectedRuntime]) or 1
-		local index = ui.select("Test runner", TEST_CHOICES, defaultIndex)
-		testRunner = if TEST_CHOICES[index] == "none" then nil else TEST_CHOICES[index]
+		const testChoices = testChoicesFor(selectedRuntime)
+		const defaultIndex = table.find(testChoices, DEFAULT_RUNNER[selectedRuntime]) or 1
+		const index = ui.select("Test runner", testChoices, defaultIndex)
+		testRunner = if testChoices[index] == "none" then nil else testChoices[index]
+	end
+
+	if testRunner == "rocale" and selectedRuntime ~= "roblox" then
+		errors.usage("init: the rocale test runner is only available for the roblox runtime")
 	end
 
 	return { runtime = selectedRuntime, target = selectedTarget, testRunner = testRunner }
@@ -305,13 +331,13 @@ end
 
 --- Run the wizard.
 function Init.run(options: Options?)
-	local opts: Options = options or {}
-	local directory = if opts.directory then opts.directory else process.cwd()
-	local root = path.format(path.resolve(directory))
+	const opts: Options = options or {}
+	const directory = if opts.directory then opts.directory else process.cwd()
+	const root = path.format(path.resolve(directory))
 
 	fsExtra.ensureDir(root)
 
-	local configPath = path.format(path.join(root, context.configFileName))
+	const configPath = path.format(path.join(root, context.configFileName))
 	if fsExtra.isFile(configPath) and not opts.force and not opts.yes then
 		if not ui.confirm("sherpa.toml already exists. Overwrite?", false) then
 			ui.info("cancelled")
@@ -326,16 +352,16 @@ function Init.run(options: Options?)
 		if opts.yes then
 			name = defaultName(root)
 		else
-			local answer = ui.question(`Project name [{defaultName(root)}]: `)
+			const answer = ui.question(`Project name [{defaultName(root)}]: `)
 			name = if answer == "" then defaultName(root) else answer
 		end
 	end
 
-	local choice = choose(opts)
+	const choice = choose(opts)
 
 	local editorType = opts.editor
 	if editorType == nil then
-		local suggestsVscode = runner.which("code") ~= nil or fsExtra.isDir(path.format(path.join(root, ".vscode")))
+		const suggestsVscode = runner.which("code") ~= nil or fsExtra.isDir(path.format(path.join(root, ".vscode")))
 		if opts.yes then
 			editorType = if suggestsVscode then "vscode" else "none"
 		else
@@ -345,19 +371,20 @@ function Init.run(options: Options?)
 		end
 	end
 
-	local generated =
+	const generated =
 		configTable(name :: string, choice.runtime, choice.target, editorType :: string, choice.testRunner)
-	fsExtra.writeFile(configPath, tomlWriter.encode(generated))
+	const configText = tomlWriter.encode(generated) .. if choice.testRunner == "rocale" then ROCALE_HINT else ""
+	fsExtra.writeFile(configPath, configText)
 
-	local ctx = context.create(root)
-	local written = scaffold(ctx, choice.runtime, choice.target)
+	const ctx = context.create(root)
+	const written = scaffold(ctx, choice.runtime, choice.target)
 
 	if choice.testRunner then
 		table.insert(written, scaffoldTest(ctx))
 	end
 
 	-- `rokit install` needs the manifest, so write it before syncing the rest.
-	local rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
+	const rokitPath = context.pathOf(ctx, rokitGenerator.fileName)
 	if not fsExtra.isFile(rokitPath) then
 		fsExtra.writeFile(rokitPath, rokitGenerator.generate(ctx.config))
 		table.insert(written, rokitGenerator.fileName)
