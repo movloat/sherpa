@@ -24,6 +24,8 @@ configured entirely in `sherpa.toml`, and preset/toolchain behavior was audited 
 * Short package aliases for Roblox projects: `@pkg` -> `./roblox_packages` and `@spkg` ->
   `./roblox_server_packages` (a user alias with the same name wins).
 * `rocale-cli` is pinned (`Roblox/rocale-cli@0.1.3`) when it is the selected test runner.
+* Rokit-compatible zip release assets (`sherpa-windows-x86_64.zip`, `sherpa-linux-x86_64.zip`) and
+  the recommended `rokit add --global movloat/sherpa` installation path in the README.
 
 ### Changed
 

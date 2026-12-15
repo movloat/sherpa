@@ -26,6 +26,25 @@
 
 ## Installation
 
+### Recommended: Rokit
+
+Install sherpa globally through [Rokit](https://github.com/rojo-rbx/rokit):
+
+```bash
+rokit add --global movloat/sherpa
+```
+
+Or pin it in a project's `rokit.toml`:
+
+```toml
+[tools]
+sherpa = "movloat/sherpa@0.1.4"
+```
+
+and run `rokit install`. Rokit may ask you to trust `movloat/sherpa` on first install.
+
+### Manual download
+
 Download the binary for your platform from the
 [releases page](https://github.com/movloat/sherpa/releases) and put it on your `PATH`.
 

@@ -44,6 +44,8 @@ are listed so the check can be repeated.
 | 3.10 | `[tools.rocale]` behavior | `init --test=rocale`, config/argv unit tests, `sherpa test` without IDs, `doctor` | ✅ skeleton written only for the Roblox runner, `rocale-cli` pinned, clear missing-ID and missing-key rows, argv covered by tests |
 | 3.11 | Git initialization safety | `init` inside a parent repo and in a fresh directory | ✅ existing/parent repository is untouched; fresh directory gets its first commit |
 | 3.12 | Generated templates remain Lune-compatible | `lune-app` `test` and `build` | ✅ Lune 0.10.5 does not parse `const`; templates keep `local` |
+| 3.13 | Rokit-compatible zip assets | `sherpa-windows-x86_64.zip` (`sherpa.exe`), `sherpa-linux-x86_64.zip` (`sherpa`, executable bit) | ✅ attached to v0.1.4; the release workflow now publishes both raw and zip assets |
+| 3.14 | Rokit installation works | `rokit.toml` with `sherpa = "movloat/sherpa@0.1.4"`, then `rokit install --no-trust-check` | ✅ installed and the shim runs `sherpa 0.1.4`; `rokit add --global movloat/sherpa` also works after trusting the tool |
 
 ## 4. CI/CD
 
@@ -53,7 +55,7 @@ are listed so the check can be repeated.
 | 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
 | 4.3 | CI run on `main` is green | ✅ run [49664910950](https://github.com/movloat/sherpa/actions/runs/49664910950), commit `28c87b7`: Windows green on the first try; Ubuntu failed only in `Install rokit (unix)` (curl exit 22, GitHub throttling) and passed on rerun |
 | 4.4 | Release workflow ran on the `v0.1.4` tag | ✅ run [49664944615](https://github.com/movloat/sherpa/actions/runs/49664944615): linux + windows built, smoke tests passed, `publish release` succeeded |
-| 4.5 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 561 824 B, SHA-256 `f09c014d…eaf9`) prints `sherpa 0.1.4`; Linux `sherpa-linux-x86_64` (10 417 296 B, SHA-256 `cbb412f3…dc67`) passed the workflow smoke test |
+| 4.5 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 561 824 B, SHA-256 `f09c014d…eaf9`) prints `sherpa 0.1.4`; Linux `sherpa-linux-x86_64` (10 417 296 B, SHA-256 `cbb412f3…dc67`) passed the workflow smoke test; both zip assets are attached to the release |
 
 ## 5. Release mechanics
 
