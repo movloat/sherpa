@@ -75,8 +75,8 @@ are listed so the check can be repeated.
 3. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
    tree costs more handles.
 4. **No Windows code signing / notarisation yet.** Binaries are unsigned. The SignPath Foundation
-   policy, artifact configuration and guarded release-workflow step are prepared, but signing stays
-   inactive until a SignPath application is approved and `SIGNPATH_ENABLED` is set.
+   policy, artifact configuration and guarded release-workflow step are prepared, but signing is
+   deferred and stays inactive until SignPath is revisited, approved and `SIGNPATH_ENABLED` is set.
 5. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v0.1.
 6. **macOS binary is not shipped.** Build from source on macOS
@@ -98,12 +98,12 @@ are listed so the check can be repeated.
 ## 7. Follow-ups after the release
 
 * Pin `sherpa` itself in `rokit.toml` (needs the release assets to be rokit-resolvable).
-* Publish `sherpa` through package managers: winget, Homebrew, and/or the pesde registry, once the
-  release asset naming and checksums are stable.
+* Distribution priority: publish the Linux install script, WinGet (`movloat.sherpa`) and the
+  Homebrew tap; keep Rokit as the recommended install path.
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
-* SignPath Foundation: submit the prepared application once the project has enough public
-  reputation; verify a signed Windows release before enabling signing by default.
-* `sherpa logs` and Zed/Neovim editor integrations (v0.2).
-* `[workspace]` support (v0.3) and incremental check/build caching (v0.4).
+* SignPath Foundation: revisit later; signing is deferred while distribution work is prioritized.
+* Roadmap tracks after the MVP: tasks, external subcommands/plugins, workspaces, plugin registry.
+* `sherpa logs`, Zed/Neovim editor integrations and incremental caching are minor releases, not
+  roadmap gates.
 * macOS binary once the runner capacity issue is gone.
 * Revisit `lune build` once Lune learns to bundle `require` in standalone builds.

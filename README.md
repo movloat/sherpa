@@ -45,8 +45,21 @@ sherpa = "movloat/sherpa@0.1.4"
 
 and run `rokit install`. Rokit may ask you to trust `movloat/sherpa` on first install.
 
-Windows binaries are currently unsigned. The planned signing arrangement is described in the
+Windows binaries are currently unsigned; SignPath signing is deferred. See the
 [code signing policy](docs/CODE_SIGNING_POLICY.md).
+
+### Linux install script
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/movloat/sherpa/main/install.sh | sh
+```
+
+The script installs `sherpa` into `$HOME/.local/bin` by default and verifies `SHA256SUMS` when the
+release publishes one. Use `--version <version>` or `--dir <directory>` to override the release or
+installation directory. See [install.sh](install.sh) for the script itself.
+
+WinGet (`movloat.sherpa`) and Homebrew tap packages are being prepared but are not published yet; the
+manifests and update workflows are documented in [packaging/README.md](packaging/README.md).
 
 ### Manual download
 

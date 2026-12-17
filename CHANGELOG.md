@@ -13,14 +13,23 @@
   and `SHERPA_PLUGIN_CONFIG`.
 * **Contributing and signing documentation.** Added `CONTRIBUTING.md`, the code signing policy,
   the SignPath application pack, an artifact configuration and a guarded release-workflow signing
-  step. Signing stays inactive until SignPath approval and explicit repository configuration.
+  step. Signing is deferred and stays inactive until SignPath approval and explicit repository
+  configuration.
 * **Windows PE metadata.** Release builds stamp `ProductName`, product/file version, company,
   copyright and original filename on the executable; the Lute bytecode payload is preserved.
+* **Linux install script.** `install.sh` installs `sherpa-linux-x86_64` from the latest or a pinned
+  release into `$HOME/.local/bin`, with optional `SHA256SUMS` verification.
+* **Distribution packaging.** Added initial WinGet manifests (`movloat.sherpa`), a Homebrew tap
+  formula/template, release jobs for updating both, and `SHA256SUMS` generation in the Release
+  workflow. WinGet and Homebrew automation is guarded by `WINGET_ENABLED` and
+  `HOMEBREW_TAP_ENABLED`.
 
 ### Changed
 
 * `docs/CONCEPT.md` now documents the three-layer extensibility model (toolchain, tasks, external
   subcommands), the plugin metadata contract and the `[plugins.<name>]` section.
+* The roadmap is now organized by capability track (MVP, Tasks, External subcommands/plugins,
+  Workspaces, Plugin registry); `sherpa logs` and additional editor support moved to minor releases.
 * The Release workflow keeps unsigned artifacts on the existing path until SignPath signing is
   explicitly enabled.
 

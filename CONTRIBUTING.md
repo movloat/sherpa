@@ -10,6 +10,7 @@ pass, and where new functionality belongs.
 * [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — the implementation specification.
 * [docs/CONFIG.md](docs/CONFIG.md) and [docs/COMMANDS.md](docs/COMMANDS.md) — user-facing references.
 * [docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md) — release signing policy.
+* [packaging/README.md](packaging/README.md) — WinGet, Homebrew tap and `install.sh` setup.
 
 For a large change or a new command, open an issue first. It is easier to agree on the right layer
 than to move a feature afterwards.

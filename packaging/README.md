@@ -1,0 +1,78 @@
+# Distribution packaging
+
+This directory contains the package-manager inputs for the releases produced by
+`.github/workflows/release.yml`. Binary signing (SignPath) is deferred; the Windows executable is
+currently unsigned.
+
+## Linux install script
+
+The user-facing script is [install.sh](../install.sh):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/movloat/sherpa/main/install.sh | sh
+```
+
+It downloads `sherpa-linux-x86_64` from the latest GitHub release (or `--version <version>`), verifies
+`SHA256SUMS` when the release publishes one, and installs `sherpa` into `$HOME/.local/bin` (or
+`--dir <directory>`). The release workflow now generates `SHA256SUMS` for every new release; the
+existing v0.1.4 release predates it, so the installer prints a warning and continues for that
+version.
+
+## WinGet
+
+The package identifier is `movloat.sherpa`. Initial manifests for the current release are checked in
+under:
+
+```text
+packaging/winget/manifests/m/movloat/sherpa/0.1.4/
+```
+
+The first version must be submitted manually once, because `winget-releaser` updates an existing
+package and does not create the first entry:
+
+1. Fork <https://github.com/microsoft/winget-pkgs> under `movloat` (the action assumes the default
+   fork owner).
+2. Copy the three manifest files into
+   `manifests/m/movloat/sherpa/0.1.4/` in that fork.
+3. Validate the folder with `winget validate <folder>` on Windows if available, and open a pull
+   request to `microsoft/winget-pkgs`.
+4. After the package is accepted, create a GitHub Actions secret `WINGET_TOKEN` with a **classic**
+   PAT that has `public_repo` and `workflow` scopes, and a repository variable
+   `WINGET_ENABLED=true`.
+
+The `winget` job in the Release workflow then publishes future tags through
+`vedantmgoyal9/winget-releaser`. It uses `installers-regex: \.exe$` and keeps the five most recent
+versions. The package manifest uses `InstallerType: portable` and installs the `sherpa` command.
+
+## Homebrew tap
+
+The tap is expected at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
+The formula is Linux-only because the current prebuilt release targets Linux x86_64.
+
+The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the bootstrap formula for v0.1.4.
+To create the tap:
+
+1. Create the public repository `movloat/homebrew-tap`.
+2. Copy `packaging/homebrew/Formula/sherpa.rb` to `Formula/sherpa.rb` in the tap and push it.
+3. Create a GitHub Actions secret `HOMEBREW_TAP_TOKEN` with `Contents: Read and write` access to the
+   tap repository, and a repository variable `HOMEBREW_TAP_ENABLED=true`.
+
+After that, the `homebrew` job in the Release workflow downloads the Linux archive, computes its
+SHA-256, renders [sherpa.rb.in](homebrew/sherpa.rb.in) with
+[render.sh](homebrew/render.sh), and pushes the updated `Formula/sherpa.rb` to the tap.
+
+Users install it with:
+
+```bash
+brew tap movloat/tap
+brew install sherpa
+```
+
+The formula currently has `depends_on :linux` and `depends_on arch: :x86_64`. Add macOS support once
+macOS release assets exist.
+
+## Version alignment
+
+Package manifests and automated updates use the release tag `v<version>`; the Windows build verifies
+that the tag and `src/version.luau` match. Package managers should be enabled only after the first
+release containing their manifest has been checked.

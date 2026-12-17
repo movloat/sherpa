@@ -1,8 +1,9 @@
 # Code signing policy
 
-**Status:** SignPath Foundation signing is planned. No signed release has been published yet;
-Windows executables in current releases are unsigned. This page describes the intended signing
-arrangement and will be updated when SignPath approves the project and signing is enabled.
+**Status:** SignPath Foundation signing is deferred. No signed release has been published yet;
+Windows executables in current releases are unsigned. The repository contains the prepared policy,
+artifact configuration and guarded workflow, but signing is not a current release requirement and
+will be revisited later.
 
 ## What will be signed
 

@@ -6,8 +6,8 @@ public policy.
 
 ## Current status
 
-- **Application:** prepared, not submitted.
-- **Signing:** inactive. Windows releases remain unsigned.
+- **Application:** prepared, deferred and not submitted.
+- **Signing:** inactive. Windows releases remain unsigned; signing is not a current priority.
 - **Repository:** <https://github.com/movloat/sherpa>
 - **License:** MIT (`LICENSE`; vendored Lute batteries are MIT).
 - **Releases:** <https://github.com/movloat/sherpa/releases> (v0.1.0 through v0.1.4 as of 2026-12-17).

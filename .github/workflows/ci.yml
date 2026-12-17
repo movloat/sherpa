@@ -53,6 +53,12 @@ jobs:
       - name: Unit tests
         run: lute run tests/run.luau
 
+      - name: Validate shell scripts
+        shell: bash
+        run: |
+          sh -n install.sh
+          sh -n packaging/homebrew/render.sh
+
       - name: Compile binary (unix)
         if: runner.os != 'Windows'
         run: |

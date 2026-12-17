@@ -760,11 +760,22 @@ Authoritative where it disagrees with sections 4–13.
 * External commands from `PATH` still run outside a valid project, without project-specific
   variables. A malformed manifest does not block the external command.
 
-### 14.4 Signing preparation
+### 14.4 Signing preparation (deferred)
 
 * `docs/CODE_SIGNING_POLICY.md`, `docs/SIGNPATH_APPLICATION.md`, `.signpath/sherpa-windows-exe.xml`
-  and `scripts/set-pe-metadata.ps1` prepare Windows Authenticode signing.
+  and `scripts/set-pe-metadata.ps1` prepare Windows Authenticode signing. Signing is deferred and
+  is not a current release requirement.
 * The release workflow stamps PE metadata, uploads the Windows executable only when
   `SIGNPATH_ENABLED=true` and a `v*` tag is built, waits for SignPath approval, verifies the
   Authenticode signature, re-packages the zip and only then publishes. Without that variable the
   existing unsigned path remains active.
+
+### 14.5 Distribution preparation
+
+* `install.sh` installs the Linux x86_64 release into `$HOME/.local/bin` (or `--dir`) and verifies
+  `SHA256SUMS` when available.
+* The Release workflow generates `SHA256SUMS`. A `winget` job updates the existing `movloat.sherpa`
+  WinGet package when `WINGET_ENABLED=true`; a `homebrew` job renders the Linux-only formula and
+  pushes it to `movloat/homebrew-tap` when `HOMEBREW_TAP_ENABLED=true`.
+* Initial WinGet manifests and the bootstrap Homebrew formula live under `packaging/`; the first
+  WinGet version must be submitted manually before the automation can update it.

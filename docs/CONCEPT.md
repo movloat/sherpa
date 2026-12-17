@@ -155,23 +155,52 @@ place_id = 987654321
 
 ## 7. Roadmap
 
-* **v0.1 (MVP prototype):** `sherpa.toml`, `init`, `sync` (including the VS Code JSONC patcher and
-  fileNesting), `dev`, `build`, `check`, `test`, `ci`, `doctor`, `hooks`, `pesde` forwarding.
-* **v0.1.2 (bootstrap and runtime parity):** presets for all three runtimes, `rokit install` from
-  `init`, runtime typedefs (`lune setup` / `lute setup`) merged into `.luaurc`, `.vscode/`
-  `extensions.json` + `tasks.json`, `sherpa run`, Lune/Lute dev and build pipelines, `lute check` /
-  `lute lint` gates, `doctor --fix`, automatic `roblox_packages` linking.
-* **v0.1.3 (workflow):** `[tasks]` + `sherpa task` with lifecycle hooks (`pre_build`, `post_build`,
-  `pre_check`, `pre_test`), watched tasks inside `sherpa dev`, `[build.profiles.<name>]` with
-  `inherits` and per-profile artifacts, external subcommands (`sherpa-<name>`).
-* **v0.1.4 (modern Luau and docs):** modern `const`/`unknown` syntax, split configuration and command
-  references (`docs/CONFIG.md`, `docs/COMMANDS.md`), `[tools.rocale]` settings, and a preset/toolchain
-  audit (`pesde` paths, Roblox package build files, safer git initialization).
-* **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
-  formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`, `sherpa metadata`, and
-  the `SHERPA_*` context plus `[plugins.<name>]` contract for external subcommands.
-* **v0.3 (workspaces):** a root `[workspace]` manifest with `members`, aggregated `check`/`test`/`ci`,
-  `-p <name>` targeting, and local package aliases wired into each member.
-* **v0.4 (unified package layer and caching):** a registry adapter (`wally` + `pesde` + `git`),
-  automatic repair of exported types (`.d.luau`) on top of Lute's `@std/syntax`, and incremental
-  check/build caching keyed by source hashes.
+The roadmap is organized by capability track rather than by release number. Version numbers follow
+SemVer and are assigned when a track is released; patch releases are for fixes only.
+The existing `0.1.0`–`0.1.4` tags are kept as the historical MVP line; starting with the next minor
+line, feature work ships as a new `0.x.0` and `0.x.y` releases are fixes only.
+
+### MVP
+
+**Status:** shipped in the `0.1.x` line; distribution is the current follow-up.
+
+`sherpa.toml`, `init`, `sync` (including the VS Code JSONC patcher and fileNesting), `dev`, `build`,
+`check`, `test`, `ci`, `doctor`, `hooks`, `pesde` forwarding, presets for all three runtimes,
+runtime typedefs, `sherpa run`, Lune/Lute pipelines, `lute check`/`lute lint`, `doctor --fix` and
+automatic `roblox_packages` linking.
+
+Current priority: publish `install.sh` for Linux, WinGet (`movloat.sherpa`) and the Homebrew tap,
+and keep Rokit as the recommended installation path. SignPath code signing is deferred.
+
+### Tasks
+
+**Status:** delivered in `0.1.3`.
+
+`[tasks]` + `sherpa task` with lifecycle hooks (`pre_build`, `post_build`, `pre_check`, `pre_test`),
+watched tasks inside `sherpa dev`, `[build.profiles.<name>]` with `inherits` and per-profile
+artifacts. Future task-related improvements are regular feature releases, not a roadmap gate.
+
+### External subcommands (plugins)
+
+**Status:** initial `sherpa-<name>` support in `0.1.3`; read-only context and `[plugins.<name>]` are
+the current extension work.
+
+External executables in `.sherpa/bin/` or `PATH`, `SHERPA_*` environment variables,
+`sherpa metadata --format-version=1`, and plugin-owned configuration tables. The next step is to
+publish the plugin context contract and use it as the basis for the plugin registry track.
+
+### Workspaces
+
+A root `[workspace]` manifest with `members`, aggregated `check`/`test`/`ci`, `-p <name>` targeting,
+and local package aliases wired into each member.
+
+### Plugin registry
+
+Discovery, versioning and distribution of `sherpa-*` plugins after the plugin contract is stable.
+The registry should complement Rokit/pesde rather than replace them; it is not a gate for the MVP or
+the plugin-context release.
+
+### Minor releases (not roadmap gates)
+
+`sherpa logs`, additional editor support (Zed, Neovim), incremental check/build caching and other
+small QoL features will ship as feature (minor) releases when ready.
