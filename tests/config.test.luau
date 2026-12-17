@@ -299,4 +299,31 @@ timeout = -1
 	end)
 end)
 
+test.suite("config.plugins", function(suite)
+	suite:case("preserves raw [plugins.<name>] tables", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("roblox", "game") .. [[
+
+[plugins.deploy]
+universe_id = 123
+place_id = 456
+channel = "production"
+flags = { beta = true }
+]])
+		const deploy = parsed.plugins.deploy :: { [string]: types.TomlValue }
+		assert.eq(deploy.universe_id, 123)
+		assert.eq(deploy.place_id, 456)
+		assert.eq(deploy.channel, "production")
+		assert.eq((deploy.flags :: { [string]: types.TomlValue }).beta, true)
+	end)
+
+	suite:case("rejects a non-table plugin block", function(assert)
+		const message = expectConfigError(helpers.minimalConfig("lute", nil) .. [[
+
+[plugins]
+deploy = "not a table"
+]])
+		assert.strContains(message, "plugins.deploy")
+	end)
+end)
+
 return true

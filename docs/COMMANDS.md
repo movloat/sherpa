@@ -19,7 +19,8 @@ runs.
 | `sherpa doctor [--fix]` | Environment and config diagnostics; `--fix` repairs first. |
 | `sherpa hooks install\|uninstall` | Manage the Git `pre-commit` block that runs `sherpa check`. |
 | `sherpa add\|install\|upgrade` | Pass through to `pesde`, then refresh derived configs. |
-| `sherpa <name>` | External command: run `sherpa-<name>` from `.sherpa/bin/` or `PATH`. |
+| `sherpa metadata [--format-version=1]` | Print normalized project metadata as deterministic JSON. |
+| `sherpa <name>` | External command: run `sherpa-<name>` from `.sherpa/bin/` or `PATH`, with `SHERPA_*` context. |
 | `sherpa help [command]` | Command overview, or syntax and details for one command. |
 
 Global flags: `--version`, `--help`, `--no-color` (or `NO_COLOR`). `--dev` on `dev`/`build` remains
@@ -216,12 +217,58 @@ On success, sherpa:
 `pesde` is deliberately unpinned in `rokit.toml`; install it with `pesde self install` or
 `rokit add pesde-pkg/pesde`. See [CONFIG.md](CONFIG.md) for the generated `pesde.toml` structure.
 
-## `sherpa <unknown>` (external commands)
+## `sherpa metadata [--format-version=1]`
+
+Prints the normalized project state as deterministic JSON (sorted object keys) and exits 0. The
+current output contract is `format_version: 1`; an unknown `--format-version` is a usage error.
+
+The document contains:
+
+* `project`, `aliases`, `editor`, `build`, `tasks`, `hooks`, `test`, `check` and `tools` with
+  defaults applied; `build.dev`, `build.prod` and every named profile are already resolved through
+  `inherits`;
+* `plugins` — every raw `[plugins.<name>]` table from `sherpa.toml`;
+* `paths` — absolute paths to the project root, manifest, `.sherpa/`, sources, entrypoint,
+  `sourcemap.json`, build/dev project files, `globalTypes.d.luau`, `state.json` and the three
+  package directories.
+
+```
+$ sherpa metadata --format-version=1 | jq '.paths.sourcemap'
+"C:/work/demo/sourcemap.json"
+```
+
+## `sherpa <name>` (external commands)
 
 If a command is not built in, sherpa looks for `sherpa-<name>` in `.sherpa/bin/` and then `PATH`
-(with `.exe`, `.cmd`, `.bat`, `.com` candidates on Windows), forwards the raw argument tail,
-keeps stdio attached and propagates the exit code. `sherpa help` lists discovered plugins under
-`External commands:`.
+(with `.exe`, `.cmd`, `.bat`, `.com` candidates on Windows). It forwards the raw argument tail,
+keeps stdio attached, leaves the working directory at the caller's directory and propagates the exit
+code. `sherpa help` lists discovered plugins under `External commands:`.
+
+When a valid project is found, sherpa also injects read-only context as environment variables:
+
+| Variable | Value |
+| :--- | :--- |
+| `SHERPA_MANIFEST_PATH` | Absolute path to `sherpa.toml`. |
+| `SHERPA_PROJECT_ROOT` | Absolute project root. |
+| `SHERPA_PROJECT_NAME` | Normalized `[project].name`. |
+| `SHERPA_RUNTIME` | `roblox`, `lune` or `lute`. |
+| `SHERPA_TARGET` | `game`, `plugin`, `package` or `general`. |
+| `SHERPA_SRC_DIR` | Absolute `[project].src` path. |
+| `SHERPA_ENTRY` | Absolute `[project].entry` path. |
+| `SHERPA_CACHE_DIR` | Absolute `.sherpa/` directory. |
+| `SHERPA_SOURCEMAP_PATH` | Absolute `sourcemap.json` path (Roblox runtime only). |
+| `SHERPA_BIN` | Absolute path of the invoking executable. |
+| `SHERPA_SYNC_NEEDED` | `1` when generated files are stale or missing, otherwise `0`. |
+| `SHERPA_PLUGIN_CONFIG` | JSON object from `[plugins.<name>]` for this plugin; `{}` if absent. |
+
+The variables are a snapshot, not a lock: run `sherpa sync` when `SHERPA_SYNC_NEEDED=1` before
+relying on generated files. `SHERPA_PLUGIN_CONFIG` is untrusted plugin-owned data; parse it as JSON
+and validate its schema in the plugin. Plugins are ordinary processes with the user's permissions
+and are not sandboxed.
+
+Outside a project (or when `sherpa.toml` cannot be loaded) an external command from `PATH` still
+runs, but project-specific variables are not injected. `sherpa metadata` exposes the same context as
+JSON; see [CONFIG.md](CONFIG.md#pluginsname) for the `[plugins.<name>]` config section.
 
 ## `sherpa help [command]`
 

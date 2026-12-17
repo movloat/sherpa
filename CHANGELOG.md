@@ -1,5 +1,29 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+* **Project metadata and plugin context.** `sherpa metadata [--format-version=1]` prints normalized
+  project data (resolved build profiles, absolute paths and raw plugin tables) as deterministic
+  JSON. External subcommands (`sherpa-<name>`) now receive read-only `SHERPA_*` environment
+  variables, including `SHERPA_PLUGIN_CONFIG` for `[plugins.<name>]` and `SHERPA_SYNC_NEEDED`.
+* **`[plugins.<name>]` configuration.** The section is reserved for plugin-owned tables; sherpa
+  preserves its contents without validating the schema and exposes it through `sherpa metadata`
+  and `SHERPA_PLUGIN_CONFIG`.
+* **Contributing and signing documentation.** Added `CONTRIBUTING.md`, the code signing policy,
+  the SignPath application pack, an artifact configuration and a guarded release-workflow signing
+  step. Signing stays inactive until SignPath approval and explicit repository configuration.
+* **Windows PE metadata.** Release builds stamp `ProductName`, product/file version, company,
+  copyright and original filename on the executable; the Lute bytecode payload is preserved.
+
+### Changed
+
+* `docs/CONCEPT.md` now documents the three-layer extensibility model (toolchain, tasks, external
+  subcommands), the plugin metadata contract and the `[plugins.<name>]` section.
+* The Release workflow keeps unsigned artifacts on the existing path until SignPath signing is
+  explicitly enabled.
+
 ## v0.1.4 - modern Luau, split documentation, tool and preset audit
 
 Released 2026-12-16, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

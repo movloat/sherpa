@@ -20,7 +20,9 @@
 ▸ [Quick start](#quick-start)<br>
 ▸ [Concept and roadmap](docs/CONCEPT.md)<br>
 ▸ [Commands](docs/COMMANDS.md)<br>
-▸ [Configuration](docs/CONFIG.md)
+▸ [Configuration](docs/CONFIG.md)<br>
+▸ [Contributing](CONTRIBUTING.md)<br>
+▸ [Code signing policy](docs/CODE_SIGNING_POLICY.md)
 
 <hr>
 
@@ -42,6 +44,9 @@ sherpa = "movloat/sherpa@0.1.4"
 ```
 
 and run `rokit install`. Rokit may ask you to trust `movloat/sherpa` on first install.
+
+Windows binaries are currently unsigned. The planned signing arrangement is described in the
+[code signing policy](docs/CODE_SIGNING_POLICY.md).
 
 ### Manual download
 

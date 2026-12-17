@@ -74,7 +74,9 @@ are listed so the check can be repeated.
 2. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
 3. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
    tree costs more handles.
-4. **No Windows code signing / notarisation.** Binaries are unsigned.
+4. **No Windows code signing / notarisation yet.** Binaries are unsigned. The SignPath Foundation
+   policy, artifact configuration and guarded release-workflow step are prepared, but signing stays
+   inactive until a SignPath application is approved and `SIGNPATH_ENABLED` is set.
 5. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v0.1.
 6. **macOS binary is not shipped.** Build from source on macOS
@@ -99,6 +101,8 @@ are listed so the check can be repeated.
 * Publish `sherpa` through package managers: winget, Homebrew, and/or the pesde registry, once the
   release asset naming and checksums are stable.
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
+* SignPath Foundation: submit the prepared application once the project has enough public
+  reputation; verify a signed Windows release before enabling signing by default.
 * `sherpa logs` and Zed/Neovim editor integrations (v0.2).
 * `[workspace]` support (v0.3) and incremental check/build caching (v0.4).
 * macOS binary once the runner capacity issue is gone.

@@ -14,6 +14,8 @@ const doctor = require("@commands/doctor")
 const errors = require("@utils/errors")
 const external = require("@core/external")
 const hooks = require("@commands/hooks")
+const metadata = require("@core/metadata")
+const metadataCommand = require("@commands/metadata")
 const pkg = require("@commands/pkg")
 const run = require("@commands/run")
 const runner = require("@tools/runner")
@@ -126,6 +128,11 @@ const COMMANDS: { [string]: CommandDoc } = {
 		summary = "pass-through to pesde upgrade, then sync",
 		details = "Runs `pesde upgrade` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
 	},
+	metadata = {
+		usage = "metadata [--format-version=1]",
+		summary = "print normalized project metadata as JSON",
+		details = "Prints the resolved config, build profiles, raw `[plugins.<name>]` tables and absolute derived paths. `--format-version=1` is the current contract; external subcommands receive the same data through `SHERPA_*` environment variables.",
+	},
 	help = {
 		usage = "help [command]",
 		summary = "print help, or help for a single command",
@@ -149,6 +156,7 @@ const COMMAND_ORDER = {
 	"add",
 	"install",
 	"upgrade",
+	"metadata",
 	"help",
 }
 
@@ -173,6 +181,7 @@ const FLAGS: { FlagDoc } = {
 	{ flag = "--profile=<name>", text = "for build/dev: dev, prod or a [build.profiles.<name>]" },
 	{ flag = "--fix", text = "for doctor: install the toolchain and re-sync first" },
 	{ flag = "--force-rojo", text = "for sync: regenerate default.project.json" },
+	{ flag = "--format-version=1", text = "for metadata: output contract version (default 1)" },
 }
 
 const function pad(text: string, width: number): string
@@ -358,6 +367,10 @@ function Main.dispatch(parsed: args.ParsedArgs): number?
 		return pkg.run(context.discover(), command, parsed.positionals)
 	end
 
+	if command == "metadata" then
+		return metadataCommand.run(parsed)
+	end
+
 	-- Not built in: the caller tries `sherpa-<command>` before reporting an error.
 	return nil
 end
@@ -397,7 +410,19 @@ const function runExternal(command: string, raw: { string }): number?
 	end
 
 	ui.info(`external command: {plugin}`)
-	const code = runner.runInherit(argv, { cwd = process.cwd() })
+
+	-- A valid project provides the same normalized data as `sherpa metadata`. Broken or missing
+	-- projects do not prevent the external command from running; it just receives no project env.
+	local env: { [string]: string }? = nil
+	const root = context.findRoot()
+	if root ~= nil then
+		const ok, project = pcall(context.create, root)
+		if ok then
+			env = metadata.environment(project :: types.ProjectContext, command, process.execPath())
+		end
+	end
+
+	const code = runner.runInherit(argv, { cwd = process.cwd(), env = env })
 	return code
 end
 

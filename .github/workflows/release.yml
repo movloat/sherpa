@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build:
@@ -61,6 +62,83 @@ jobs:
           mkdir -p dist
           cp "${{ matrix.binary }}" "dist/${{ matrix.asset }}"
 
+      - name: Resolve version (windows)
+        if: runner.os == 'Windows'
+        id: version
+        shell: pwsh
+        run: |
+          $text = Get-Content -LiteralPath "src/version.luau" -Raw
+          if ($text -notmatch 'version\s*=\s*"([^"]+)"') {
+            throw "Could not read the sherpa version from src/version.luau"
+          }
+          $version = $Matches[1]
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw "Unsupported version format for Windows metadata: $version"
+          }
+          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
+            throw "Tag $env:GITHUB_REF_NAME does not match src/version.luau ($version)"
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+
+      - name: Download rcedit (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ProgressPreference = "SilentlyContinue"
+          Invoke-WebRequest -Uri "https://github.com/electron/rcedit/releases/download/v2.0.0/rcedit-x64.exe" -OutFile "rcedit.exe"
+          $expected = "3e7801db1a5edbec91b49a24a094aad776cb4515488ea5a4ca2289c400eade2a"
+          $actual = (Get-FileHash -LiteralPath "rcedit.exe" -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $expected) {
+            throw "rcedit checksum mismatch: expected $expected, got $actual"
+          }
+
+      - name: Stamp Windows metadata
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./scripts/set-pe-metadata.ps1 -Path "dist/${{ matrix.asset }}" -Version "${{ steps.version.outputs.version }}" -Rcedit "rcedit.exe"
+
+      - name: Upload unsigned Windows executable for signing
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          path: dist/${{ matrix.asset }}
+          archive: false
+          if-no-files-found: error
+
+      - name: Sign Windows executable
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+        id: signpath
+        # signpath/github-action-submit-signing-request v3.3
+        uses: signpath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_CONFIGURATION_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: signed
+          skip-decompress: true
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Use signed Windows executable
+        if: runner.os == 'Windows' && vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $signed = Join-Path "signed" "sherpa-windows-x86_64.exe"
+          if (-not (Test-Path -LiteralPath $signed)) {
+            throw "SignPath did not return $signed"
+          }
+          Copy-Item -LiteralPath $signed -Destination "dist/${{ matrix.asset }}" -Force
+          $signature = Get-AuthenticodeSignature -LiteralPath "dist/${{ matrix.asset }}"
+          if ($signature.Status -ne "Valid") {
+            throw "The Windows executable is not validly signed (status: $($signature.Status))"
+          }
+
       - name: Package archive (unix)
         if: runner.os != 'Windows'
         shell: bash
@@ -93,7 +171,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.asset }}
+          name: package-${{ matrix.asset }}
           path: |
             dist/${{ matrix.asset }}
             dist/${{ matrix.archive }}
@@ -117,4 +195,9 @@ jobs:
           files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true
+          body: |
+            ## Code signing policy
 
+            ${{ vars.SIGNPATH_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && 'The Windows release executable is code-signed by SignPath.' || 'The Windows release executable in this release is unsigned; SignPath signing is not enabled for this run.' }}
+
+            See the [code signing policy](https://github.com/movloat/sherpa/blob/main/docs/CODE_SIGNING_POLICY.md).

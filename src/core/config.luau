@@ -671,6 +671,27 @@ const function parseTools(raw: unknown, test: types.TestConfig?): types.ToolOver
 	return result
 end
 
+--- `[plugins.<name>]`: plugin-owned tables. Only the outer shape is validated.
+const function parsePlugins(raw: unknown): types.PluginsConfig
+	const section = optionalTable(raw, "plugins")
+	const result: types.PluginsConfig = {}
+	if section == nil then
+		return result
+	end
+
+	for name, value in section do
+		if type(name) ~= "string" then
+			errors.config("plugins: plugin names must be strings")
+		end
+		if typeof(value) ~= "table" then
+			errors.config(`plugins.{name}: expected a table`)
+		end
+		result[name :: string] = value :: { [string]: types.TomlValue }
+	end
+
+	return result
+end
+
 --- Parse the contents of `sherpa.toml`.
 function Config.parse(text: string): types.SherpaConfig
 	const ok, decoded = pcall(toml.deserialize, text)
@@ -700,6 +721,7 @@ function Config.parse(text: string): types.SherpaConfig
 		test = test,
 		check = parseCheck(raw.check),
 		tools = parseTools(raw.tools, test),
+		plugins = parsePlugins(raw.plugins),
 	}
 end
 

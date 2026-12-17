@@ -6,6 +6,8 @@ files, `.sherpa/state.json`) is derived from it by `sherpa sync` or by the comma
 
 The file is parsed into a normalized shape, so omitted keys get the defaults listed below. Unknown
 sections and unknown keys are ignored; validation errors name the exact `section.key`.
+`[plugins.<name>]` is the exception: sherpa preserves its contents and does not validate the schema
+inside the table.
 
 ```toml
 [project]
@@ -62,6 +64,10 @@ extra_rules = [{ rule = "remove_comments" }]
 
 [tools.rojo]
 port = 34872
+
+[plugins.deploy]
+universe_id = 123456789
+place_id = 987654321
 ```
 
 ## `[project]`
@@ -232,6 +238,26 @@ The API key is **not** stored in `sherpa.toml`: rocale-cli reads `ROBLOX_API_KEY
 `--apiKey <key>` after `--` (it is forwarded verbatim). The entry script is always
 `[test].entrypoint`. `sherpa test` validates that `universe_id` and `place_id` are present before
 launching the runner.
+
+## `[plugins.<name>]`
+
+Plugin-owned configuration. The value must be a table, but its contents are not interpreted by
+sherpa and may be nested. The table is:
+
+* printed under `plugins` by `sherpa metadata --format-version=1`;
+* passed to `sherpa-<name>` as the JSON object in `SHERPA_PLUGIN_CONFIG` (an empty object when the
+  plugin has no configuration).
+
+```toml
+[plugins.deploy]
+universe_id = 123456789
+place_id = 987654321
+channel = "production"
+```
+
+Here `deploy` is the external command name: `sherpa deploy` looks for `sherpa-deploy` and receives
+this table. See [COMMANDS.md](COMMANDS.md#sherpa-name-external-commands) for the full context
+contract.
 
 ## Presets and generated `sherpa.toml`
 

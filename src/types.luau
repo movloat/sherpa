@@ -137,6 +137,12 @@ export type CheckConfig = {
 	lute: boolean,
 }
 
+--- One raw `[plugins.<name>]` table. Its schema belongs to the plugin.
+export type PluginConfig = { [string]: TomlValue }
+
+--- `[plugins]`: plugin-specific configuration preserved for external subcommands.
+export type PluginsConfig = { [string]: PluginConfig }
+
 --- Normalised `sherpa.toml`.
 export type SherpaConfig = {
 	project: ProjectConfig,
@@ -148,6 +154,7 @@ export type SherpaConfig = {
 	test: TestConfig?,
 	check: CheckConfig,
 	tools: ToolOverrides,
+	plugins: PluginsConfig,
 }
 
 --- Project context: config plus the paths derived from it.

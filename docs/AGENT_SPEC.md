@@ -729,3 +729,42 @@ Authoritative where it disagrees with sections 4–12.
       Roblox runtime; `sherpa test` uses the configured rocale options.
 - [ ] `docs/CONFIG.md` and `docs/COMMANDS.md` cover every section and command; `README.md` links to
       them.
+
+---
+
+## 14. Project metadata and plugin context (post-v0.1.4)
+
+Authoritative where it disagrees with sections 4–13.
+
+### 14.1 Config
+
+* `[plugins.<name>]` is a reserved section: the value must be a table, but sherpa does not validate
+  its contents. `SherpaConfig.plugins` stores each table as `{ [string]: TomlValue }`.
+* Unknown sections and keys outside `[plugins]` remain ignored.
+
+### 14.2 `sherpa metadata`
+
+* `sherpa metadata [--format-version=1]` prints the normalized config (`project`, `aliases`,
+  `editor`, `build` with resolved profiles, `tasks`, `hooks`, `test`, `check`, `tools`, raw
+  `plugins`) plus absolute `paths` (root, manifest, `.sherpa/`, sources, entry, dist, dev dist,
+  sourcemap, build/dev projects, global types, state, package directories).
+* Output is deterministic JSON with sorted keys and `format_version: 1`; another format version is
+  a usage error.
+
+### 14.3 External commands
+
+* A valid project injects `SHERPA_MANIFEST_PATH`, `SHERPA_PROJECT_ROOT`, `SHERPA_PROJECT_NAME`,
+  `SHERPA_RUNTIME`, `SHERPA_TARGET`, `SHERPA_SRC_DIR`, `SHERPA_ENTRY`, `SHERPA_CACHE_DIR`,
+  `SHERPA_BIN`, `SHERPA_SYNC_NEEDED`, `SHERPA_PLUGIN_CONFIG` (the current plugin's table as JSON)
+  and, for Roblox, `SHERPA_SOURCEMAP_PATH`.
+* External commands from `PATH` still run outside a valid project, without project-specific
+  variables. A malformed manifest does not block the external command.
+
+### 14.4 Signing preparation
+
+* `docs/CODE_SIGNING_POLICY.md`, `docs/SIGNPATH_APPLICATION.md`, `.signpath/sherpa-windows-exe.xml`
+  and `scripts/set-pe-metadata.ps1` prepare Windows Authenticode signing.
+* The release workflow stamps PE metadata, uploads the Windows executable only when
+  `SIGNPATH_ENABLED=true` and a `v*` tag is built, waits for SignPath approval, verifies the
+  Authenticode signature, re-packages the zip and only then publishes. Without that variable the
+  existing unsigned path remains active.

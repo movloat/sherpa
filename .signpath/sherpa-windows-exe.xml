@@ -1,0 +1,16 @@
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <pe-file
+    path="sherpa-windows-x86_64.exe"
+    product-name="sherpa"
+    product-version="${version}"
+    file-version="${version}"
+    company-name="sherpa contributors"
+    copyright="MIT"
+    original-filename="sherpa.exe"
+  >
+    <authenticode-sign />
+  </pe-file>
+</artifact-configuration>

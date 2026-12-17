@@ -34,7 +34,39 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 
 ---
 
-## 3. Supported runtimes and targets
+## 3. Extensibility model: Tools, Tasks, and External Subcommands
+
+Sherpa intentionally separates project automation into three distinct layers to avoid turning
+`sherpa.toml` into an unreadable build script or bloating the core CLI binary:
+
+| Layer | Mechanism | Responsibility | When to use |
+| :--- | :--- | :--- | :--- |
+| Toolchain | `rokit.toml` | Binary version pinning and installation (stylua, rojo, darklua, lune, lute, rocale-cli). | You need reproducible versions of external compilers, linters or runtimes across machines and CI. |
+| Workflow | `[tasks]` & `[hooks]` | Project-specific shell commands bound to build lifecycles (`pre_build`, `post_build`, `pre_check`, `pre_test`) and file watchers (`sherpa dev`). | You are orchestrating build steps, code generation or asset pipelines tied to this repository. |
+| CLI extensions | `sherpa-<name>` (`.sherpa/bin/` or `PATH`) | Standalone, language-agnostic subcommands (`sherpa <name>`) with direct stdio/TTY and raw argument passthrough. | You are building complex interactive tools, studio-internal utilities or global workflows independent of the build loop. |
+
+### Why external subcommands exist alongside `[tasks]`
+
+1. **Clean argument and TTY handling:** `sherpa task` executes commands through a platform shell
+   (`sh -c` / `cmd /c`) and requires `--` to forward flags. External subcommands receive raw
+   arguments and inherited stdio directly, avoiding shell-escaping edge cases, especially on Windows.
+2. **Project-local isolation (`.sherpa/bin/`):** not every tool is published on GitHub Releases for
+   Rokit to install. `.sherpa/bin/` (git-ignored) provides a standard, zero-pollution location for
+   project-compiled Lute scripts or private studio binaries without modifying the developer's global
+   `PATH`.
+3. **Cross-repository reuse:** a global `sherpa-<name>` binary in `PATH` extends sherpa across every
+   project on the machine without duplicating `[tasks]` definitions in every `sherpa.toml`, and
+   automatically surfaces under `External commands:` in `sherpa help`.
+
+External subcommands are still separate processes, so sherpa provides a read-only context contract
+instead of sharing runtime state: `sherpa metadata` prints normalized project JSON, and the
+`SHERPA_*` environment variables expose paths, runtime, plugin configuration and sync state to
+`sherpa-<name>`. Plugin-specific settings live in raw `[plugins.<name>]` tables. This keeps the
+extension mechanism language-agnostic while avoiding a second configuration file.
+
+---
+
+## 4. Supported runtimes and targets
 
 | Runtime (`runtime`) | Allowed targets (`target`) | Pipeline specifics |
 | :--- | :--- | :--- |
@@ -44,7 +76,7 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 
 ---
 
-## 4. CLI interface
+## 5. CLI interface
 
 | Command | Purpose |
 | :--- | :--- |
@@ -60,12 +92,13 @@ setup, path resolution into the Roblox DataModel, the dev/build cycle, static ch
 | `sherpa doctor` | environment diagnostics: binaries and versions, config validity, the Rojo plugin in Studio, IDE settings conflicts. |
 | `sherpa hooks install` | safe installation of a Git `pre-commit` hook (runs `sherpa check`) with support for existing hooks and `uninstall`. |
 | `sherpa add / install / upgrade` | pass-through to `pesde` keeping the TTY, with a post-hook that refreshes `.luaurc` and `sourcemap.json`. |
-| `sherpa <name>` | external subcommand: `sherpa-<name>` from `.sherpa/bin/` or `PATH`. |
+| `sherpa metadata [--format-version=1]` | print normalized project metadata (resolved profiles, paths, raw plugin tables) as deterministic JSON. |
+| `sherpa <name>` | external subcommand: `sherpa-<name>` from `.sherpa/bin/` or `PATH`, with `SHERPA_*` project context. |
 | `sherpa help [command]` | the command list, or syntax and a description for a single command; `--help` prints the same overview. |
 
 ---
 
-## 5. `sherpa.toml` schema
+## 6. `sherpa.toml` schema
 
 ```toml
 [project]
@@ -111,11 +144,16 @@ extra_rules = []
 
 [tools.rojo]
 port = 34872
+
+# Raw, plugin-owned configuration; the schema belongs to the plugin
+[plugins.deploy]
+universe_id = 123456789
+place_id = 987654321
 ```
 
 ---
 
-## 6. Roadmap
+## 7. Roadmap
 
 * **v0.1 (MVP prototype):** `sherpa.toml`, `init`, `sync` (including the VS Code JSONC patcher and
   fileNesting), `dev`, `build`, `check`, `test`, `ci`, `doctor`, `hooks`, `pesde` forwarding.
@@ -130,7 +168,8 @@ port = 34872
   references (`docs/CONFIG.md`, `docs/COMMANDS.md`), `[tools.rocale]` settings, and a preset/toolchain
   audit (`pesde` paths, Roblox package build files, safer git initialization).
 * **v0.2 (QoL & DX):** broader editor support (Zed, Neovim), a `sherpa logs` command (reading and
-  formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`.
+  formatting Roblox Studio logs), pinning `sherpa` itself in `rokit.toml`, `sherpa metadata`, and
+  the `SHERPA_*` context plus `[plugins.<name>]` contract for external subcommands.
 * **v0.3 (workspaces):** a root `[workspace]` manifest with `members`, aggregated `check`/`test`/`ci`,
   `-p <name>` targeting, and local package aliases wired into each member.
 * **v0.4 (unified package layer and caching):** a registry adapter (`wally` + `pesde` + `git`),
