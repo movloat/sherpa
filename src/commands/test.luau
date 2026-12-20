@@ -101,7 +101,7 @@ function Test.command(
 	else
 		-- rocale-cli is an Open Cloud runner: it needs the `run` subcommand, the entry script
 		-- flag and the target universe/place/API key. The project settings come from
-		-- `[tools.rocale]`; the API key comes from ROBLOX_API_KEY (or an extra `--apiKey`).
+		-- `[tool_options.rocale]`; the API key comes from ROBLOX_API_KEY (or an extra `--apiKey`).
 		argv = { "rocale-cli", "run", "--script", entrypoint }
 		if rocaleOptions then
 			appendRocaleOptions(argv, rocaleOptions)
@@ -138,7 +138,7 @@ function Test.run(ctx: types.ProjectContext, extra: { string }): number
 	if testConfig.runner == "rocale" then
 		if rocale == nil or rocale.universe_id == nil or rocale.place_id == nil then
 			errors.config(
-				'[test].runner = "rocale" requires [tools.rocale] with universe_id and place_id. Example:\n\n[tools.rocale]\nuniverse_id = 123\nplace_id = 456'
+				'[test].runner = "rocale" requires [tool_options.rocale] with universe_id and place_id. Example:\n\n[tool_options.rocale]\nuniverse_id = 123\nplace_id = 456'
 			)
 		end
 	end

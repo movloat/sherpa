@@ -3,6 +3,7 @@ class Sherpa < Formula
   homepage "https://github.com/movloat/sherpa"
   license "MIT"
   version "@VERSION@"
+  depends_on "movloat/tap/rokit"
 
   on_macos do
     depends_on arch: :arm64

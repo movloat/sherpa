@@ -33,6 +33,8 @@ test.suite("metadata", function(suite)
 		assert.eq(document.paths.src_dir, path.format(path.resolve(ctx.root, "src")))
 		assert.eq(document.paths.entry, path.format(path.resolve(ctx.root, "src/main.server.luau")))
 		assert.eq(asTable(document.plugins.deploy).place_id, 456)
+		assert.eq(document.tool_pins.rojo ~= nil, true)
+		assert.eq(document.packages, nil)
 
 		const encoded = metadata.json(ctx)
 		assert.eq(encoded, metadata.json(ctx))

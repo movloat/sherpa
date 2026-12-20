@@ -57,14 +57,24 @@ strict = true
 format = true
 lute = true
 
-[tools.stylua]
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+rojo = "rojo-rbx/rojo@7.7.1"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
+darklua = "seaofvoices/darklua@0.19.0"
+lute = "luau-lang/lute@1.0.1-nightly.20261210"
+
+[tool_options.stylua]
 column_width = 120
 
-[tools.darklua]
+[tool_options.darklua]
 extra_rules = [{ rule = "remove_comments" }]
 
-[tools.rojo]
+[tool_options.rojo]
 port = 34872
+
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
 
 [plugins.deploy]
 universe_id = 123456789
@@ -215,11 +225,36 @@ Configures static analysis and formatting gates for `sherpa check`.
 
 ---
 
-## `[tools.*]` Overrides
+## `[tools]` Tool Pins
+
+`[tools]` is the single source of truth for `rokit.toml` pins. Each key is a tool name and each value is a Rokit tool specification string:
+
+```toml
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+rojo = "rojo-rbx/rojo@7.7.1"
+luau-lsp = "JohnnyMorganz/luau-lsp@1.70.1"
+darklua = "seaofvoices/darklua@0.19.0"
+rocale-cli = "Roblox/rocale-cli@0.1.3"
+```
+
+* When `[tools]` is **absent**, `sherpa sync` derives the preset defaults (core tools, runtime tools and the selected test runner).
+* When `[tools]` is **present**, its scalar keys are the complete explicit pin list: `sherpa sync` generates `rokit.toml` from them, including custom tools not built into Sherpa.
+* `sherpa init` seeds `rokit.toml` with baseline pins, runs `rokit update` to resolve the latest releases, and writes the resolved exact versions into `[tools]`. With `--no-install` (or if Rokit is missing or `rokit update` fails), the baseline defaults remain in effect.
+* `sherpa add|update|remove tool` edits this block.
+* An empty `[tools]` table means "no tools pinned".
+* Values must include an exact version (`owner/repo@1.2.3`): Rokit rejects versionless specs in
+  `rokit.toml`. `sherpa add tool owner/repo` without a version delegates to `rokit add`, which
+  resolves the latest release and records that exact version in `[tools]`.
+* Legacy `[tools.<option>]` option tables are still accepted; `sherpa add/remove/update tool` migrates them to `[tool_options.<option>]`.
+
+---
+
+## `[tool_options.*]` Overrides
 
 Escape hatches to customize the underlying CLI tools managed by Sherpa.
 
-### `[tools.stylua]`
+### `[tool_options.stylua]`
 Merged over Sherpa's default `stylua.toml`:
 
 | Key | Type | Default |
@@ -232,13 +267,13 @@ Merged over Sherpa's default `stylua.toml`:
 | `call_parentheses` | string | `"Always"` |
 | `collapse_simple_statement` | string | `"Never"` |
 
-### `[tools.darklua]`
+### `[tool_options.darklua]`
 * `extra_rules` (array): Appended to every generated Darklua profile after Sherpa's built-in rules.
 
-### `[tools.rojo]`
+### `[tool_options.rojo]`
 * `port` (number, default `34872`): Port passed to `rojo serve --port` during `sherpa dev`.
 
-### `[tools.rocale]`
+### `[tool_options.rocale]`
 Open Cloud settings for `sherpa test` when `[test].runner = "rocale"` (invalid with any other runner):
 
 | Key | Type | Default | Maps to `rocale-cli` Flag |
@@ -259,6 +294,37 @@ Open Cloud settings for `sherpa test` when `[test].runner = "rocale"` (invalid w
 
 ---
 
+## `[packages]` Packages
+
+`[packages]` is the declarative source for `pesde.toml` dependencies:
+
+```toml
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
+
+[packages.dev_dependencies]
+testkit = { name = "acme/testkit", version = "^2.0.0" }
+
+[packages.peer_dependencies]
+shared = { name = "acme/shared", version = "^1.0.0" }
+
+[packages.indices]
+acme = "https://github.com/acme/pesde-index"
+```
+
+* Dependency values use the same specifier tables as `pesde.toml` (`name`/`version`, `wally`, `repo`/`rev`, `workspace`, or `path`).
+* Flat aliases under `[packages]` are shorthand for `[packages.dependencies]`:
+
+```toml
+[packages]
+signal = { name = "acme/signal", version = "^1.0.0" }
+```
+
+* When `[packages]` is present, `sherpa sync` rewrites the `[dependencies]`, `[dev_dependencies]`, `[peer_dependencies]` and `[indices]` sections of `pesde.toml` from it while preserving unrelated manifest sections (`name`, `version`, `target`, scripts, overrides, patches, comments).
+* When `[packages]` is absent, `pesde.toml` remains the dependency source (the legacy behaviour). Once `sherpa add/remove pkg` runs, Sherpa mirrors the resulting dependencies into `[packages]`.
+
+---
+
 ## `[plugins.<name>]`
 
 Arbitrary TOML tables reserved for external `sherpa-<name>` plugins. Sherpa does not validate their schema; it passes the table as JSON via `SHERPA_PLUGIN_CONFIG` and exposes it under `plugins` in `sherpa metadata`. See [docs/PLUGINS.md](PLUGINS.md).
@@ -270,13 +336,15 @@ Arbitrary TOML tables reserved for external `sherpa-<name>` plugins. Sherpa does
 ### `sherpa init` Presets
 | Preset | `runtime` | `target` | Default Aliases | Default Test Runner | `rokit.toml` Pins |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `roblox-game` | `roblox` | `game` | `shared`, `server`, `client` | `lute` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `lute` |
-| `roblox-plugin` | `roblox` | `plugin` | `shared` | `lute` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `lute` |
-| `roblox-package` | `roblox` | `package` | `shared` | `lute` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `lute` |
+| `roblox-game` | `roblox` | `game` | `shared`, `server`, `client` | `rocale` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `rocale-cli` |
+| `roblox-plugin` | `roblox` | `plugin` | `shared` | `rocale` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `rocale-cli` |
+| `roblox-package` | `roblox` | `package` | `shared` | `rocale` | `stylua`, `luau-lsp`, `rojo`, `darklua`, `rocale-cli` |
 | `lune-app` | `lune` | `general` | none | `lune` | `stylua`, `luau-lsp`, `lune` |
 | `lune-package` | `lune` | `package` | none | `lune` | `stylua`, `luau-lsp`, `lune` |
 | `lute-app` | `lute` | `general` | none | `lute` | `stylua`, `luau-lsp`, `lute` |
 | `lute-package` | `lute` | `package` | none | `lute` | `stylua`, `luau-lsp`, `lute` |
+
+Roblox presets write `[test] runner = "rocale"` plus a commented `[tool_options.rocale]` skeleton; fill in `universe_id`, `place_id` and set `ROBLOX_API_KEY` before running `sherpa test`. Use `--test=lute|lune|none` to pick another runner.
 
 *(Note: `pesde` is never pinned in `rokit.toml`; Sherpa expects it on your `PATH`.)*
 

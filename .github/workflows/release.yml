@@ -255,10 +255,11 @@ jobs:
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/movloat/homebrew-tap.git" tap
           mkdir -p tap/Formula
           cp sherpa.rb tap/Formula/sherpa.rb
+          cp packaging/homebrew/Formula/rokit.rb tap/Formula/rokit.rb
           cd tap
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add Formula/sherpa.rb
+          git add Formula/sherpa.rb Formula/rokit.rb
           if git diff --cached --quiet; then
             echo "formula already up to date"
             exit 0

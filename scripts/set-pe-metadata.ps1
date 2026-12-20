@@ -23,7 +23,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must have three numeric components (for example 1.0.0), got '$Version'."
+    throw "Version must have three numeric components (for example 1.1.0), got '$Version'."
 }
 
 $magic = [System.Text.Encoding]::ASCII.GetBytes("LUTEBYTE")

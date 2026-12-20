@@ -326,4 +326,113 @@ deploy = "not a table"
 	end)
 end)
 
+test.suite("config.tools", function(suite)
+	suite:case("reads explicit [tools] pins and [tool_options.*] overrides", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
+
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+custom = "acme/custom@1.2.3"
+
+[tool_options.stylua]
+column_width = 90
+
+[tool_options.rojo]
+port = 41000
+]])
+		const pins = parsed.toolPins :: types.ToolPins
+		assert.eq(pins.stylua, "JohnnyMorganz/stylua@2.6.0")
+		assert.eq(pins.custom, "acme/custom@1.2.3")
+		assert.eq((parsed.tools.stylua :: types.StyluaOptions).column_width, 90)
+		assert.eq(config.rojoPort(parsed), 41000)
+	end)
+
+	suite:case("accepts an empty [tools] section as an explicit empty pin list", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. "\n[tools]\n")
+		assert.eq(parsed.toolPins ~= nil, true)
+		assert.eq(next(parsed.toolPins :: types.ToolPins), nil)
+	end)
+
+	suite:case("keeps legacy [tools.<option>] tables as tool options", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
+
+[tools.stylua]
+column_width = 80
+]])
+		assert.eq(parsed.toolPins, nil)
+		assert.eq((parsed.tools.stylua :: types.StyluaOptions).column_width, 80)
+	end)
+
+	suite:case("accepts [tool_options.rocale] for the rocale runner", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("roblox", "game") .. [[
+
+[test]
+runner = "rocale"
+entrypoint = "tests/run.luau"
+
+[tool_options.rocale]
+universe_id = 123
+place_id = 456
+]])
+		const rocale = parsed.tools.rocale :: types.RocaleOptions
+		assert.eq(rocale.universe_id, 123)
+		assert.eq(rocale.place_id, 456)
+	end)
+
+	suite:case("rejects non-string tool pins", function(assert)
+		const message = expectConfigError(helpers.minimalConfig("lute", nil) .. "\n[tools]\ncustom = 123\n")
+		assert.strContains(message, "tools.custom")
+	end)
+
+	suite:case("rejects versionless tool pins", function(assert)
+		const message =
+			expectConfigError(helpers.minimalConfig("lute", nil) .. '\n[tools]\nstylua = "JohnnyMorganz/stylua"\n')
+		assert.strContains(message, "exact version")
+	end)
+end)
+
+test.suite("config.packages", function(suite)
+	suite:case("reads nested dependency categories and indices", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("roblox", "game") .. [[
+
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
+
+[packages.dev_dependencies]
+testkit = { name = "acme/testkit", version = "^2.0.0" }
+
+[packages.indices]
+acme = "https://github.com/acme/pesde-index"
+]])
+		const packages = parsed.packages :: types.PackagesConfig
+		assert.eq((packages.dependencies.signal :: types.DependencySpec).name, "acme/signal")
+		assert.eq((packages.dev_dependencies.testkit :: types.DependencySpec).version, "^2.0.0")
+		assert.eq(packages.indices.acme, "https://github.com/acme/pesde-index")
+	end)
+
+	suite:case("accepts flat package aliases as regular dependencies", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("lute", nil) .. [[
+
+[packages]
+signal = { name = "acme/signal", version = "^1.0.0" }
+]])
+		const packages = parsed.packages :: types.PackagesConfig
+		assert.eq((packages.dependencies.signal :: types.DependencySpec).name, "acme/signal")
+	end)
+
+	suite:case("leaves [packages] nil when the block is absent", function(assert)
+		const parsed = parseOrFail(helpers.minimalConfig("lute", nil))
+		assert.eq(parsed.packages, nil)
+	end)
+
+	suite:case("rejects a string dependency specifier", function(assert)
+		const message = expectConfigError(helpers.minimalConfig("lute", nil) .. [[
+
+[packages.dependencies]
+signal = "^1.0.0"
+]])
+		assert.strContains(message, "packages.dependencies.signal")
+	end)
+end)
+
 return true

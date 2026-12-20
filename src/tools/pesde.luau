@@ -1,4 +1,4 @@
--- Forwarding commands to pesde (add / install / upgrade).
+-- Forwarding commands to pesde (add / install / update / remove).
 
 const errors = require("@utils/errors")
 const runner = require("@tools/runner")

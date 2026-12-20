@@ -1,6 +1,43 @@
 # Changelog
 
-## Unreleased
+## v1.1.0 - declarative tools/packages and package/tool management
+
+Released 2026-12-20, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+This release turns `sherpa.toml` into the declarative source for Rokit pins and pesde dependencies,
+unifies package/tool management behind `pkg`/`tool` selectors, defaults Roblox presets to `rocale`,
+and makes `sherpa init` resolve the latest tool releases through Rokit.
+
+### Added
+
+* **Declarative tool and package sections.** `[tools]` is now the source of truth for `rokit.toml`
+  pins, and `[packages]` declares pesde `dependencies`, `dev_dependencies`, `peer_dependencies` and
+  `indices`. `sherpa sync` generates or updates the corresponding manifest sections while preserving
+  unrelated keys and comments. Tool behavior overrides moved to `[tool_options.*]` (legacy
+  `[tools.<option>]` tables are still accepted and migrated by tool commands).
+* **Unified package/tool management.** `sherpa add | install | update | remove` accept an optional
+  `pkg` (pesde, default for backward compatibility) or `tool` (rokit) selector. `sherpa remove` is
+  new, `sherpa update` replaces the broken `pesde upgrade` mapping, and `sherpa upgrade` remains a
+  deprecated alias. `pkg` commands mirror `pesde add`/`remove` back into `[packages]`; `tool`
+  commands capture `rokit add`/`update` changes into `[tools]` and remove pins without deleting
+  installed binaries.
+* `sherpa metadata` now exposes resolved `tool_pins` and `packages` alongside the existing fields.
+* `[tools]` pins are validated to contain an exact Rokit version (`owner/name@1.2.3`), matching
+  Rokit's manifest requirements.
+
+### Changed
+
+* Roblox presets (`roblox-game`, `roblox-plugin`, `roblox-package`) and the interactive Roblox
+  default now select `rocale` as the test runner; `sherpa init` writes the commented
+  `[tool_options.rocale]` skeleton for those presets. `lute` and `lune` remain available via
+  `--test=<runner>`.
+* `sherpa init` seeds `rokit.toml` with baseline pins, runs one `rokit update` to resolve the latest
+  releases, records the resolved exact versions in `[tools]`, and installs them with
+  `rokit install --no-trust-check`. `--no-install`, missing Rokit or a failed update keeps the
+  baseline versions with a warning.
+* Packaging declares Rokit as a dependency: WinGet uses `Rojo.Rokit >= 1.2.0` in
+  `Dependencies.PackageDependencies`, and Homebrew depends on `movloat/tap/rokit` (formula pinned to
+  `1.2.0`).
 
 ## v1.0.0 - project metadata, plugins and distribution
 

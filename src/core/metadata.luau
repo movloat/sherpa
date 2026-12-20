@@ -8,6 +8,7 @@ const path = require("@std/path")
 const context = require("@core/context")
 const jsonx = require("@utils/jsonx")
 const state = require("@core/state")
+const toolchain = require("@src/toolchain")
 const types = require("@src/types")
 
 const Metadata = {}
@@ -39,6 +40,8 @@ export type Document = {
 	test: types.TestConfig?,
 	check: types.CheckConfig,
 	tools: types.ToolOverrides,
+	tool_pins: types.ToolPins,
+	packages: types.PackagesConfig?,
 	plugins: types.PluginsConfig,
 	paths: Paths,
 }
@@ -67,6 +70,8 @@ function Metadata.build(ctx: types.ProjectContext): Document
 		test = ctx.config.test,
 		check = ctx.config.check,
 		tools = ctx.config.tools,
+		tool_pins = toolchain.pinsFor(ctx.config),
+		packages = ctx.config.packages,
 		plugins = ctx.config.plugins,
 		paths = {
 			root = absolute(ctx.root),

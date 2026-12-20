@@ -745,9 +745,9 @@ Authoritative where it disagrees with sections 4–13.
 ### 14.2 `sherpa metadata`
 
 * `sherpa metadata [--format-version=1]` prints the normalized config (`project`, `aliases`,
-  `editor`, `build` with resolved profiles, `tasks`, `hooks`, `test`, `check`, `tools`, raw
-  `plugins`) plus absolute `paths` (root, manifest, `.sherpa/`, sources, entry, dist, dev dist,
-  sourcemap, build/dev projects, global types, state, package directories).
+  `editor`, `build` with resolved profiles, `tasks`, `hooks`, `test`, `check`, `tools`,
+  `tool_pins`, `packages`, raw `plugins`) plus absolute `paths` (root, manifest, `.sherpa/`, sources,
+  entry, dist, dev dist, sourcemap, build/dev projects, global types, state, package directories).
 * Output is deterministic JSON with sorted keys and `format_version: 1`; another format version is
   a usage error.
 
@@ -780,3 +780,47 @@ Authoritative where it disagrees with sections 4–13.
   accepted. A `homebrew` job renders the formula for macOS arm64 and Linux x86_64 and pushes it to
   `movloat/homebrew-tap` when `HOMEBREW_TAP_ENABLED=true`.
 * Initial WinGet manifests and the bootstrap Homebrew formula live under `packaging/`.
+
+---
+
+## 15. Post-v1.0.0: Roblox defaults, `[tools]`/`[packages]` and pkg/tool commands
+
+Authoritative where it disagrees with sections 4–14.
+
+### 15.1 Roblox test runner default
+
+* `roblox-game`, `roblox-plugin` and `roblox-package` presets default to `testRunner = "rocale"`; the
+  interactive Roblox default and default choice order also prefer `rocale`. `lute`, `lune` and
+  `none` remain selectable with `--test=<runner>`.
+* Roblox presets pin `rocale-cli` instead of `lute`; `sherpa init` writes a commented
+  `[tool_options.rocale]` skeleton.
+* `sherpa init` seeds `rokit.toml` from the baseline tool versions, then runs one `rokit update` to
+  resolve the latest releases and writes those exact versions into `[tools]` before running
+  `rokit install --no-trust-check`. `--no-install`, a missing Rokit or a failed update leaves the
+  baseline versions active (with a warning).
+
+### 15.2 Declarative `[tools]` and `[packages]`
+
+* `[tools]`: when present, string entries are the complete explicit Rokit pin list
+  (`name = "spec"`); when absent, defaults are derived from the preset. `sherpa sync` generates
+  `rokit.toml` from the resulting pins. An empty `[tools]` table is an explicit empty list.
+* Tool option tables moved to `[tool_options.stylua|darklua|rojo|rocale]`; legacy
+  `[tools.<option>]` tables remain accepted. Tool commands migrate legacy tables to
+  `[tool_options.*]` before writing `[tools]`.
+* `[packages]`: when present, `dependencies`, `dev_dependencies`, `peer_dependencies` and `indices`
+  drive the corresponding sections of `pesde.toml`; flat `[packages]<alias> = { ... }` entries are
+  regular dependencies. Unrelated `pesde.toml` fields are preserved. When absent, `pesde.toml`
+  remains the dependency source for backward compatibility.
+* Packaging declares Rokit as a dependency: WinGet uses `Rojo.Rokit >= 1.2.0` in the installer
+  manifest and Homebrew depends on `movloat/tap/rokit` (formula pinned to 1.2.0).
+
+### 15.3 Package and tool commands
+
+* `sherpa add | install | update | remove [pkg|tool] [args...]`: the selector defaults to `pkg`
+  when omitted (`sherpa add <name>` still means a package). `pkg` maps to `pesde add/install/update/
+  remove`; `tool` maps `add`/`install`/`update` to `rokit add/install --no-trust-check/update`, and
+  `remove tool` deletes the pin from `[tools]` and `rokit.toml` without deleting installed binaries.
+* `sherpa upgrade` is a deprecated alias for `sherpa update` (which uses `pesde update`/`rokit
+  update`).
+* After `pkg add/remove`, the resulting `pesde.toml` dependency sections are mirrored into
+  `[packages]`. After `tool add/update`, the resulting `rokit.toml` pins are captured into `[tools]`.

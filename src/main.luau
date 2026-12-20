@@ -48,6 +48,25 @@ const function commandIndex(argv: { string }, command: string): number?
 	return nil
 end
 
+--- Arguments after the subcommand token, preserving the raw form for pass-through commands.
+const function commandArguments(argv: { string }?, command: string): { string }
+	if argv == nil then
+		return {}
+	end
+	const index = commandIndex(argv :: { string }, command)
+	if index == nil then
+		return {}
+	end
+	const result: { string } = {}
+	for position = (index :: number) + 1, #(argv :: { string }) do
+		const token = (argv :: { string })[position]
+		if token ~= "--no-color" and string.sub(token, 1, 11) ~= "--no-color=" then
+			table.insert(result, token)
+		end
+	end
+	return result
+end
+
 export type CommandDoc = {
 	--- Short syntax shown in the command list, without the `sherpa` prefix.
 	usage: string,
@@ -96,7 +115,7 @@ const COMMANDS: { [string]: CommandDoc } = {
 	["test"] = {
 		usage = "test [-- args...]",
 		summary = "run tests through the runner from sherpa.toml",
-		details = "Executes the `[test]` section entrypoint with the configured runner. `rocale` uses Open Cloud through `rocale-cli`: its launch options come from `[tools.rocale]`, the API key from `ROBLOX_API_KEY` (or `--apiKey`), and everything after `--` is forwarded to the runner.",
+		details = "Executes the `[test]` section entrypoint with the configured runner. `rocale` uses Open Cloud through `rocale-cli`: its launch options come from `[tool_options.rocale]`, the API key from `ROBLOX_API_KEY` (or `--apiKey`), and everything after `--` is forwarded to the runner.",
 	},
 	ci = {
 		usage = "ci",
@@ -114,19 +133,24 @@ const COMMANDS: { [string]: CommandDoc } = {
 		details = "Manages the `sherpa` block inside `.git/hooks/pre-commit` without touching the rest of the hook.",
 	},
 	add = {
-		usage = "add <pkg>",
-		summary = "pass-through to pesde add, then sync",
-		details = "Runs `pesde add <pkg>` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+		usage = "add [pkg|tool] <args...>",
+		summary = "add a pesde package or a rokit tool, then sync",
+		details = "Runs `pesde add` for `pkg` (the default when the selector is omitted) or `rokit add` for `tool`, then refreshes generated configs, `sherpa.toml` and `sourcemap.json`.",
 	},
 	install = {
-		usage = "install",
-		summary = "pass-through to pesde install, then sync",
-		details = "Runs `pesde install` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+		usage = "install [pkg|tool] [args...]",
+		summary = "install pesde packages or rokit tools, then sync",
+		details = "Runs `pesde install` for `pkg` (the default) or `rokit install --no-trust-check` for `tool`, then refreshes generated configs and `sourcemap.json`.",
 	},
-	upgrade = {
-		usage = "upgrade",
-		summary = "pass-through to pesde upgrade, then sync",
-		details = "Runs `pesde upgrade` with the terminal attached, then refreshes generated configs and `sourcemap.json`.",
+	update = {
+		usage = "update [pkg|tool] [args...]",
+		summary = "update pesde packages or rokit tools, then sync",
+		details = "Runs `pesde update` for `pkg` (the default) or `rokit update` for `tool`, then refreshes generated configs and `sourcemap.json`.",
+	},
+	remove = {
+		usage = "remove [pkg|tool] <args...>",
+		summary = "remove a pesde package or a rokit tool, then sync",
+		details = "Runs `pesde remove` for `pkg` or removes the pin from `[tools]`/`rokit.toml` for `tool`. `pkg` is the default when the selector is omitted.",
 	},
 	metadata = {
 		usage = "metadata [--format-version=1]",
@@ -155,7 +179,8 @@ const COMMAND_ORDER = {
 	"hooks",
 	"add",
 	"install",
-	"upgrade",
+	"update",
+	"remove",
 	"metadata",
 	"help",
 }
@@ -300,7 +325,7 @@ end
 ---
 --- Returns `nil` for a command sherpa does not know, so the caller can look for a
 --- `sherpa-<name>` plugin before reporting an error.
-function Main.dispatch(parsed: args.ParsedArgs): number?
+function Main.dispatch(parsed: args.ParsedArgs, rawArgv: { string }?): number?
 	const command = parsed.command
 
 	if command == "init" then
@@ -363,8 +388,19 @@ function Main.dispatch(parsed: args.ParsedArgs): number?
 		return runHooks(parsed)
 	end
 
-	if command == "add" or command == "install" or command == "upgrade" then
-		return pkg.run(context.discover(), command, parsed.positionals)
+	if
+		command == "add"
+		or command == "install"
+		or command == "update"
+		or command == "remove"
+		or command == "upgrade"
+	then
+		if command == "upgrade" then
+			ui.warn("'sherpa upgrade' is deprecated; use 'sherpa update'")
+		end
+		const raw = commandArguments(rawArgv, command)
+		const forwarded = if #raw > 0 then raw else parsed.positionals
+		return pkg.run(context.discover(), command, forwarded)
 	end
 
 	if command == "metadata" then
@@ -451,7 +487,7 @@ function Main.run(argv: { string }): number
 	end
 
 	const ok, result = xpcall(function()
-		return Main.dispatch(parsed)
+		return Main.dispatch(parsed, argv)
 	end, function(err)
 		return err
 	end)

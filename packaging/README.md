@@ -46,12 +46,15 @@ package and does not create the first entry:
 
 The `winget` job in the Release workflow then publishes future tags through
 `vedantmgoyal9/winget-releaser`. It uses `installers-regex: \.exe$` and keeps the five most recent
-versions. The package manifest uses `InstallerType: portable` and installs the `sherpa` command.
+versions. The package manifest uses `InstallerType: portable`, installs the `sherpa` command and
+declares `Rojo.Rokit >= 1.2.0` under `Dependencies.PackageDependencies` so WinGet installs Rokit when
+it is missing.
 
 ## Homebrew tap
 
 The tap lives at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
-The formula supports macOS arm64 and Linux x86_64.
+The formula supports macOS arm64 and Linux x86_64 and depends on `movloat/tap/rokit`
+([Formula/rokit.rb](homebrew/Formula/rokit.rb), pinned to Rokit `1.2.0`).
 
 The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the rendered formula for the
 latest release. The Release workflow updates the tap for every new `v*` tag while

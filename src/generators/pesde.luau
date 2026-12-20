@@ -8,6 +8,7 @@
 --   manifest`. The official index is written here; point it at a private one when needed.
 
 const toml = require("@batteries/toml")
+const tomlSections = require("@utils/toml_sections")
 const tomlWriter = require("@utils/toml_writer")
 const types = require("@src/types")
 
@@ -55,6 +56,25 @@ function Pesde.environment(config: types.SherpaConfig): string
 	return "luau"
 end
 
+const function indicesFor(packages: types.PackagesConfig): { [string]: types.TomlValue }
+	const result: { [string]: types.TomlValue } = {}
+	for name, url in packages.indices do
+		result[name] = url
+	end
+
+	const hasDependencies = next(packages.dependencies) ~= nil
+		or next(packages.dev_dependencies) ~= nil
+		or next(packages.peer_dependencies) ~= nil
+	if next(result) == nil or (hasDependencies and result.default == nil) then
+		result.default = DEFAULT_INDEX
+	end
+	return result
+end
+
+const function defaultIndices(): { [string]: types.TomlValue }
+	return { default = DEFAULT_INDEX }
+end
+
 --- Generate `pesde.toml` for the project.
 function Pesde.generate(config: types.SherpaConfig): string
 	const target: { [string]: types.TomlValue } = { environment = Pesde.environment(config) }
@@ -70,14 +90,108 @@ function Pesde.generate(config: types.SherpaConfig): string
 		target.bin = config.project.entry
 	end
 
+	const document: { [string]: types.TomlValue } = {
+		name = Pesde.packageName(config.project.name),
+		version = "0.1.0",
+		indices = if config.packages ~= nil
+			then indicesFor(config.packages :: types.PackagesConfig)
+			else defaultIndices(),
+		target = target,
+	}
+
+	if config.packages ~= nil then
+		const packages = config.packages :: types.PackagesConfig
+		if next(packages.dependencies) ~= nil then
+			document.dependencies = packages.dependencies :: { [string]: types.TomlValue }
+		end
+		if next(packages.dev_dependencies) ~= nil then
+			document.dev_dependencies = packages.dev_dependencies :: { [string]: types.TomlValue }
+		end
+		if next(packages.peer_dependencies) ~= nil then
+			document.peer_dependencies = packages.peer_dependencies :: { [string]: types.TomlValue }
+		end
+	end
+
 	return "# scope/name: replace the scope with your own if you plan to publish the package.\n"
 		.. "# [indices] points at the official pesde registry; change it for a private one.\n"
-		.. tomlWriter.encode({
-			name = Pesde.packageName(config.project.name),
-			version = "0.1.0",
-			indices = { default = DEFAULT_INDEX },
-			target = target,
-		})
+		.. tomlWriter.encode(document)
+end
+
+const function dependencyBlock(name: string, dependencies: types.PackageDependencies): string
+	if next(dependencies) == nil then
+		return ""
+	end
+	const section: { [string]: types.TomlValue } = {}
+	section[name] = dependencies :: { [string]: types.TomlValue }
+	return tomlWriter.encode(section)
+end
+
+--- Rewrite the dependency and index sections of an existing manifest from `[packages]`.
+function Pesde.applyPackages(text: string, config: types.SherpaConfig): string
+	if config.packages == nil then
+		return text
+	end
+
+	const packages = config.packages :: types.PackagesConfig
+	local result = text
+	result = tomlSections.upsert(result, "dependencies", dependencyBlock("dependencies", packages.dependencies), true)
+	result = tomlSections.upsert(
+		result,
+		"dev_dependencies",
+		dependencyBlock("dev_dependencies", packages.dev_dependencies),
+		true
+	)
+	result = tomlSections.upsert(
+		result,
+		"peer_dependencies",
+		dependencyBlock("peer_dependencies", packages.peer_dependencies),
+		true
+	)
+	result = tomlSections.upsert(result, "indices", tomlWriter.encode({ indices = indicesFor(packages) }), true)
+	return result
+end
+
+const function readDependencyTable(raw: unknown): types.PackageDependencies
+	const result: types.PackageDependencies = {}
+	if typeof(raw) ~= "table" then
+		return result
+	end
+	for alias, value in raw :: { [any]: unknown } do
+		if type(alias) == "string" and typeof(value) == "table" then
+			result[alias :: string] = value :: types.DependencySpec
+		end
+	end
+	return result
+end
+
+--- Read the dependency sections of a `pesde.toml` manifest back into the config shape.
+function Pesde.readPackages(text: string): types.PackagesConfig
+	const result: types.PackagesConfig = {
+		dependencies = {},
+		dev_dependencies = {},
+		peer_dependencies = {},
+		indices = {},
+	}
+
+	const ok, decoded = pcall(toml.deserialize, text)
+	if not ok or typeof(decoded) ~= "table" then
+		return result
+	end
+
+	const raw = decoded :: { [string]: unknown }
+	result.dependencies = readDependencyTable(raw.dependencies)
+	result.dev_dependencies = readDependencyTable(raw.dev_dependencies)
+	result.peer_dependencies = readDependencyTable(raw.peer_dependencies)
+
+	if typeof(raw.indices) == "table" then
+		for name, url in raw.indices :: { [any]: unknown } do
+			if type(name) == "string" and type(url) == "string" then
+				result.indices[name :: string] = url :: string
+			end
+		end
+	end
+
+	return result
 end
 
 const function decode(text: string): { [string]: unknown }?

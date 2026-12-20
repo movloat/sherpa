@@ -438,25 +438,25 @@ const function positiveNumber(value: unknown, path: string): number?
 	return number
 end
 
-const function parseLuaGlobals(raw: unknown): { [string]: types.TomlScalar }
-	const section = expectTable(raw, "tools.rocale.lua_globals")
+const function parseLuaGlobals(raw: unknown, path: string): { [string]: types.TomlScalar }
+	const section = expectTable(raw, path)
 	const result: { [string]: types.TomlScalar } = {}
 
 	for key, value in section do
 		if type(key) ~= "string" then
-			errors.config("tools.rocale.lua_globals: keys must be strings")
+			errors.config(`{path}: keys must be strings`)
 		end
 		const kind = type(value)
 		if kind ~= "string" and kind ~= "number" and kind ~= "boolean" then
-			errors.config(`tools.rocale.lua_globals.{key}: only string, number or boolean values are allowed`)
+			errors.config(`{path}.{key}: only string, number or boolean values are allowed`)
 		end
 
 		const text = tostring(value)
 		if string.find(key, ",", 1, true) or string.find(key, "=", 1, true) then
-			errors.config(`tools.rocale.lua_globals.{key}: keys must not contain "," or "="`)
+			errors.config(`{path}.{key}: keys must not contain "," or "="`)
 		end
 		if string.find(text, ",", 1, true) then
-			errors.config(`tools.rocale.lua_globals.{key}: values must not contain ","`)
+			errors.config(`{path}.{key}: values must not contain ","`)
 		end
 
 		result[key] = value :: types.TomlScalar
@@ -465,33 +465,34 @@ const function parseLuaGlobals(raw: unknown): { [string]: types.TomlScalar }
 	return result
 end
 
---- `[tools.rocale]`: Open Cloud options forwarded to `rocale-cli run`.
-const function parseRocale(raw: unknown): types.RocaleOptions
-	const section = expectTable(raw, "tools.rocale")
+--- `*.rocale`: Open Cloud options forwarded to `rocale-cli run`.
+const function parseRocale(raw: unknown, prefix: string): types.RocaleOptions
+	const path = `{prefix}.rocale`
+	const section = expectTable(raw, path)
 	const options: types.RocaleOptions = {}
 
-	options.universe_id = positiveInteger(section.universe_id, "tools.rocale.universe_id")
-	options.place_id = positiveInteger(section.place_id, "tools.rocale.place_id")
-	options.load_project = optionalString(section.load_project, "tools.rocale.load_project")
-	options.load_place = optionalString(section.load_place, "tools.rocale.load_place")
-	options.load_version = nonNegativeInteger(section.load_version, "tools.rocale.load_version")
+	options.universe_id = positiveInteger(section.universe_id, `{path}.universe_id`)
+	options.place_id = positiveInteger(section.place_id, `{path}.place_id`)
+	options.load_project = optionalString(section.load_project, `{path}.load_project`)
+	options.load_place = optionalString(section.load_place, `{path}.load_place`)
+	options.load_version = nonNegativeInteger(section.load_version, `{path}.load_version`)
 
 	const loadOptions = (if options.load_project then 1 else 0)
 		+ (if options.load_place then 1 else 0)
 		+ (if options.load_version then 1 else 0)
 	if loadOptions > 1 then
-		errors.config("tools.rocale: set only one of load_project, load_place or load_version")
+		errors.config(`{path}: set only one of load_project, load_place or load_version`)
 	end
 
-	options.output = optionalString(section.output, "tools.rocale.output")
-	options.timeout = positiveNumber(section.timeout, "tools.rocale.timeout")
-	options.poll_interval = positiveNumber(section.poll_interval, "tools.rocale.poll_interval")
-	options.binary_output = optionalString(section.binary_output, "tools.rocale.binary_output")
+	options.output = optionalString(section.output, `{path}.output`)
+	options.timeout = positiveNumber(section.timeout, `{path}.timeout`)
+	options.poll_interval = positiveNumber(section.poll_interval, `{path}.poll_interval`)
+	options.binary_output = optionalString(section.binary_output, `{path}.binary_output`)
 	if section.lua_globals ~= nil then
-		options.lua_globals = parseLuaGlobals(section.lua_globals)
+		options.lua_globals = parseLuaGlobals(section.lua_globals, `{path}.lua_globals`)
 	end
 	if section.verbose ~= nil then
-		options.verbose = expectBoolean(section.verbose, "tools.rocale.verbose", false)
+		options.verbose = expectBoolean(section.verbose, `{path}.verbose`, false)
 	end
 
 	return options
@@ -585,53 +586,45 @@ const function parseHooks(raw: unknown, tasks: types.TasksConfig): types.HooksCo
 	return result
 end
 
-const function parseTools(raw: unknown, test: types.TestConfig?): types.ToolOverrides
-	const section = optionalTable(raw, "tools")
-	if section == nil then
-		if test ~= nil and test.runner == "rocale" then
-			errors.config('[test].runner = "rocale" requires a [tools.rocale] section')
-		end
-		return {}
-	end
+const TOOL_OPTION_NAMES: { string } = { "stylua", "darklua", "rojo", "rocale" }
 
-	const result: types.ToolOverrides = {}
-
-	const stylua = optionalTable(section.stylua, "tools.stylua")
+const function parseToolOptions(section: Raw, prefix: string, result: types.ToolOverrides)
+	const stylua = optionalTable(section.stylua, `{prefix}.stylua`)
 	if stylua then
 		const options: types.StyluaOptions = {}
 
-		const columnWidth = optionalNumber(stylua.column_width, "tools.stylua.column_width")
+		const columnWidth = optionalNumber(stylua.column_width, `{prefix}.stylua.column_width`)
 		if columnWidth then
 			options.column_width = columnWidth
 		end
 
-		const lineEndings = optionalString(stylua.line_endings, "tools.stylua.line_endings")
+		const lineEndings = optionalString(stylua.line_endings, `{prefix}.stylua.line_endings`)
 		if lineEndings then
 			options.line_endings = lineEndings
 		end
 
-		const indentType = optionalString(stylua.indent_type, "tools.stylua.indent_type")
+		const indentType = optionalString(stylua.indent_type, `{prefix}.stylua.indent_type`)
 		if indentType then
 			options.indent_type = indentType
 		end
 
-		const indentWidth = optionalNumber(stylua.indent_width, "tools.stylua.indent_width")
+		const indentWidth = optionalNumber(stylua.indent_width, `{prefix}.stylua.indent_width`)
 		if indentWidth then
 			options.indent_width = indentWidth
 		end
 
-		const quoteStyle = optionalString(stylua.quote_style, "tools.stylua.quote_style")
+		const quoteStyle = optionalString(stylua.quote_style, `{prefix}.stylua.quote_style`)
 		if quoteStyle then
 			options.quote_style = quoteStyle
 		end
 
-		const callParentheses = optionalString(stylua.call_parentheses, "tools.stylua.call_parentheses")
+		const callParentheses = optionalString(stylua.call_parentheses, `{prefix}.stylua.call_parentheses`)
 		if callParentheses then
 			options.call_parentheses = callParentheses
 		end
 
 		const collapseSimple =
-			optionalString(stylua.collapse_simple_statement, "tools.stylua.collapse_simple_statement")
+			optionalString(stylua.collapse_simple_statement, `{prefix}.stylua.collapse_simple_statement`)
 		if collapseSimple then
 			options.collapse_simple_statement = collapseSimple
 		end
@@ -639,12 +632,12 @@ const function parseTools(raw: unknown, test: types.TestConfig?): types.ToolOver
 		result.stylua = options
 	end
 
-	const darklua = optionalTable(section.darklua, "tools.darklua")
+	const darklua = optionalTable(section.darklua, `{prefix}.darklua`)
 	if darklua then
 		const extra: { types.TomlValue } = {}
 		if darklua.extra_rules ~= nil then
 			if typeof(darklua.extra_rules) ~= "table" then
-				errors.config("tools.darklua.extra_rules must be an array")
+				errors.config(`{prefix}.darklua.extra_rules must be an array`)
 			end
 			for _, rule in darklua.extra_rules :: { unknown } do
 				table.insert(extra, rule :: types.TomlValue)
@@ -653,22 +646,87 @@ const function parseTools(raw: unknown, test: types.TestConfig?): types.ToolOver
 		result.darklua = { extra_rules = extra }
 	end
 
-	const rojo = optionalTable(section.rojo, "tools.rojo")
+	const rojo = optionalTable(section.rojo, `{prefix}.rojo`)
 	if rojo then
-		result.rojo = { port = optionalNumber(rojo.port, "tools.rojo.port") }
+		result.rojo = { port = optionalNumber(rojo.port, `{prefix}.rojo.port`) }
 	end
 
-	const rocale = section.rocale
-	if rocale ~= nil then
-		if test == nil or test.runner ~= "rocale" then
-			errors.config('[tools.rocale] requires [test] with runner = "rocale"')
+	if section.rocale ~= nil then
+		result.rocale = parseRocale(section.rocale, prefix)
+	end
+end
+
+--- Parse `[tools]` pins and both the canonical `[tool_options]` and legacy `[tools.<option>]`
+--- option tables.
+const function parseTools(
+	rawTools: unknown,
+	rawToolOptions: unknown,
+	test: types.TestConfig?
+): (types.ToolOverrides, types.ToolPins?)
+	const result: types.ToolOverrides = {}
+
+	const toolsSection = optionalTable(rawTools, "tools")
+	local pins: types.ToolPins? = nil
+
+	if toolsSection ~= nil then
+		const legacyOptions: Raw = {}
+		const pinMap: types.ToolPins = {}
+		local scalarCount = 0
+		local entryCount = 0
+
+		for name, value in toolsSection do
+			entryCount += 1
+			if type(name) ~= "string" then
+				errors.config("tools: tool names must be strings")
+			end
+			const toolName = name :: string
+			if type(value) == "string" then
+				const spec = string.match(value :: string, "^%s*(.-)%s*$") or ""
+				const separator = string.find(spec, "@", 1, true)
+				if
+					spec == ""
+					or separator == nil
+					or separator == 1
+					or separator == #spec
+					or string.find(spec, "@", separator + 1, true) ~= nil
+				then
+					errors.config(
+						`tools.{toolName}: expected a Rokit tool spec with an exact version, for example "owner/name@1.2.3"`
+					)
+				end
+				pinMap[toolName] = spec
+				scalarCount += 1
+			elseif typeof(value) == "table" and contains(TOOL_OPTION_NAMES, toolName) then
+				legacyOptions[toolName] = value
+			else
+				errors.config(`tools.{toolName}: expected a tool specification string`)
+			end
 		end
-		result.rocale = parseRocale(rocale)
-	elseif test ~= nil and test.runner == "rocale" then
-		errors.config('[test].runner = "rocale" requires a [tools.rocale] section')
+
+		if next(legacyOptions) ~= nil then
+			parseToolOptions(legacyOptions, "tools", result)
+		end
+		if scalarCount > 0 or entryCount == 0 then
+			pins = pinMap
+		end
 	end
 
-	return result
+	const optionsSection = optionalTable(rawToolOptions, "tool_options")
+	if optionsSection ~= nil then
+		parseToolOptions(optionsSection, "tool_options", result)
+	end
+
+	if result.rocale ~= nil then
+		if test == nil or test.runner ~= "rocale" then
+			errors.config('[tool_options.rocale] (or legacy [tools.rocale]) requires [test] with runner = "rocale"')
+		end
+	elseif test ~= nil and test.runner == "rocale" then
+		errors.config(
+			'[test].runner = "rocale" requires a [tool_options.rocale] section (legacy [tools.rocale] is accepted)'
+		)
+	end
+
+	return result, pins
 end
 
 --- `[plugins.<name>]`: plugin-owned tables. Only the outer shape is validated.
@@ -692,6 +750,140 @@ const function parsePlugins(raw: unknown): types.PluginsConfig
 	return result
 end
 
+const function copyTomlValue(value: unknown, path: string): types.TomlValue
+	const kind = type(value)
+	if kind == "string" or kind == "number" or kind == "boolean" then
+		return value :: types.TomlValue
+	end
+	if typeof(value) ~= "table" then
+		errors.config(`{path}: unsupported TOML value`)
+	end
+
+	const tableValue = value :: { [any]: any }
+	local count = 0
+	local isArray = true
+	for key in tableValue do
+		count += 1
+		if type(key) ~= "number" then
+			isArray = false
+		end
+	end
+
+	if count > 0 and isArray then
+		const items: { types.TomlValue } = {}
+		for index = 1, count do
+			table.insert(items, copyTomlValue(tableValue[index], `{path}[{index}]`))
+		end
+		return items
+	end
+
+	const map: { [string]: types.TomlValue } = {}
+	for key, item in tableValue do
+		if type(key) ~= "string" then
+			errors.config(`{path}: table keys must be strings`)
+		end
+		map[key :: string] = copyTomlValue(item, `{path}.{key}`)
+	end
+	return map
+end
+
+const function parseDependencyMap(raw: unknown, path: string): types.PackageDependencies
+	const section = expectTable(raw, path)
+	const result: types.PackageDependencies = {}
+
+	for alias, value in section do
+		if type(alias) ~= "string" then
+			errors.config(`{path}: package aliases must be strings`)
+		end
+		if typeof(value) ~= "table" then
+			errors.config(`{path}.{alias}: expected a dependency table`)
+		end
+
+		local hasKeys = false
+		for _ in value :: { [any]: any } do
+			hasKeys = true
+			break
+		end
+		if not hasKeys then
+			errors.config(`{path}.{alias}: dependency table must not be empty`)
+		end
+
+		const copied = copyTomlValue(value, `{path}.{alias}`)
+		result[alias :: string] = copied :: { [string]: types.TomlValue }
+	end
+
+	return result
+end
+
+const function mergeDependencies(target: types.PackageDependencies, source: types.PackageDependencies, path: string)
+	for alias, spec in source do
+		if target[alias] ~= nil then
+			errors.config(`{path}.{alias}: duplicate package alias`)
+		end
+		target[alias] = spec
+	end
+end
+
+--- `[packages]`: declarative pesde dependencies, either under `packages.<category>` or flat under
+--- `packages.<alias>` for regular dependencies.
+const function parsePackages(raw: unknown): types.PackagesConfig?
+	if raw == nil then
+		return nil
+	end
+
+	const section = expectTable(raw, "packages")
+	const result: types.PackagesConfig = {
+		dependencies = {},
+		dev_dependencies = {},
+		peer_dependencies = {},
+		indices = {},
+	}
+
+	for key, value in section do
+		if type(key) ~= "string" then
+			errors.config("packages: keys must be strings")
+		end
+		const name = key :: string
+		if name == "dependencies" then
+			mergeDependencies(
+				result.dependencies,
+				parseDependencyMap(value, "packages.dependencies"),
+				"packages.dependencies"
+			)
+		elseif name == "dev_dependencies" then
+			mergeDependencies(
+				result.dev_dependencies,
+				parseDependencyMap(value, "packages.dev_dependencies"),
+				"packages.dev_dependencies"
+			)
+		elseif name == "peer_dependencies" then
+			mergeDependencies(
+				result.peer_dependencies,
+				parseDependencyMap(value, "packages.peer_dependencies"),
+				"packages.peer_dependencies"
+			)
+		elseif name == "indices" then
+			const indices = expectTable(value, "packages.indices")
+			for indexName, url in indices do
+				if type(indexName) ~= "string" or type(url) ~= "string" then
+					errors.config("packages.indices: keys and values must be strings")
+				end
+				result.indices[indexName :: string] = url :: string
+			end
+		else
+			const single: Raw = {}
+			single[name] = value
+			const parsed = parseDependencyMap(single, "packages")
+			if result.dependencies[name] ~= nil then
+				errors.config(`packages.dependencies.{name}: duplicate package alias`)
+			end
+			result.dependencies[name] = parsed[name] :: types.DependencySpec
+		end
+	end
+
+	return result
+end
+
 --- Parse the contents of `sherpa.toml`.
 function Config.parse(text: string): types.SherpaConfig
 	const ok, decoded = pcall(toml.deserialize, text)
@@ -706,6 +898,7 @@ function Config.parse(text: string): types.SherpaConfig
 	const tasks = parseTasks(raw.tasks)
 	const project = parseProject(raw.project)
 	const test = parseTest(raw.test)
+	const toolOptions, toolPins = parseTools(raw.tools, raw.tool_options, test)
 
 	if test ~= nil and test.runner == "rocale" and project.runtime ~= "roblox" then
 		errors.config('[test].runner = "rocale" is only supported for the roblox runtime')
@@ -720,7 +913,9 @@ function Config.parse(text: string): types.SherpaConfig
 		hooks = parseHooks(raw.hooks, tasks),
 		test = test,
 		check = parseCheck(raw.check),
-		tools = parseTools(raw.tools, test),
+		tools = toolOptions,
+		toolPins = toolPins,
+		packages = parsePackages(raw.packages),
 		plugins = parsePlugins(raw.plugins),
 	}
 end

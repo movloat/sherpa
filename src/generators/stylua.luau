@@ -1,4 +1,4 @@
--- Generator for `stylua.toml`: defaults + `[tools.stylua]`.
+-- Generator for `stylua.toml`: defaults + `[tool_options.stylua]`.
 
 const tomlWriter = require("@utils/toml_writer")
 const types = require("@src/types")

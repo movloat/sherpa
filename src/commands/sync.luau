@@ -138,11 +138,12 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 	if pesdeText == nil then
 		writeTracked(ctx, "pesde.toml", pesdeGenerator.generate(ctx.config), summary)
 	else
-		const repaired, fixes = pesdeGenerator.repair(pesdeText, ctx.config)
-		if #fixes > 0 then
+		const withPackages = pesdeGenerator.applyPackages(pesdeText, ctx.config)
+		const repaired, fixes = pesdeGenerator.repair(withPackages, ctx.config)
+		if repaired ~= pesdeText then
 			fsExtra.writeFile(pesdePath, repaired)
 			table.insert(summary.changed, "pesde.toml")
-			if not opts.silent then
+			if #fixes > 0 and not opts.silent then
 				ui.warn(`pesde.toml needed a fix for pesde ({table.concat(fixes, ", ")}); updated it`)
 			end
 		end

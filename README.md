@@ -97,6 +97,13 @@ entrypoint = "tests/run.luau"
 
 [editor]
 type = "vscode"             # auto-configures extensions, tasks, and file nesting
+
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+rojo = "rojo-rbx/rojo@7.7.1"
+
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
 ```
 
 ---

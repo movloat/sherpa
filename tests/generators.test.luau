@@ -10,6 +10,7 @@ const rojoGenerator = require("@generators/rojo")
 const styluaGenerator = require("@generators/stylua")
 const fsExtra = require("@utils/fs_extra")
 const helpers = require("@tests/helpers")
+const types = require("@src/types")
 
 const function asTable(value: any): { [string]: any }
 	return value :: { [string]: any }
@@ -439,6 +440,67 @@ sentinelnet = { name = "movloat/sentinelnet", version = "^3.0.0" }
 		const after, fixes = pesdeGenerator.repair(before, ctx.config)
 		assert.eq(#fixes, 0)
 		assert.eq(after, before)
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("writes [packages] dependencies into the generated manifest", function(assert)
+		const ctx = helpers.project(
+			"pesde-packages-generate",
+			[[
+[project]
+name = "demo"
+runtime = "lute"
+
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
+
+[packages.dev_dependencies]
+testkit = { name = "acme/testkit", version = "^2.0.0" }
+]]
+		)
+		const generated = pesdeGenerator.generate(ctx.config)
+		assert.strContains(generated, "[dependencies")
+		assert.strContains(generated, "acme/signal")
+		assert.strContains(generated, "[dev_dependencies")
+		assert.strContains(generated, "acme/testkit")
+		assert.strContains(generated, 'version = "^1.0.0"')
+		helpers.cleanup(ctx.root)
+	end)
+
+	suite:case("applies [packages] to an existing manifest and preserves unrelated sections", function(assert)
+		const ctx = helpers.project(
+			"pesde-packages-apply",
+			[[
+[project]
+name = "demo"
+runtime = "lute"
+
+[packages.dependencies]
+signal = { name = "acme/signal", version = "^1.0.0" }
+]]
+		)
+		const before = [=[
+name = "demo/demo"
+version = "0.1.0"
+
+[scripts]
+build = "scripts/build.luau"
+
+[dependencies]
+old = { name = "acme/old", version = "^1.0.0" }
+
+[target]
+environment = "luau"
+]=]
+		const after = pesdeGenerator.applyPackages(before, ctx.config)
+		assert.strContains(after, "[scripts]")
+		assert.strContains(after, 'build = "scripts/build.luau"')
+		assert.strContains(after, "acme/signal")
+		assert.strNotContains(after, "acme/old")
+		assert.eq(pesdeGenerator.applyPackages(after, ctx.config), after)
+
+		const read = pesdeGenerator.readPackages(after)
+		assert.eq((read.dependencies.signal :: types.DependencySpec).name, "acme/signal")
 		helpers.cleanup(ctx.root)
 	end)
 end)

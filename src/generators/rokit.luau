@@ -5,6 +5,7 @@
 -- generated carries a marker comment and is regenerated from scratch; a hand-written file is
 -- only extended with the pins it is missing, so nobody loses tools they added themselves.
 
+const toml = require("@batteries/toml")
 const toolchain = require("@src/toolchain")
 const types = require("@src/types")
 
@@ -67,6 +68,55 @@ function Rokit.readTools(text: string): { [string]: boolean }
 	end
 
 	return present
+end
+
+--- Tool pins already present in a `rokit.toml` text.
+function Rokit.readPins(text: string): { [string]: string }
+	const result: { [string]: string } = {}
+	const ok, decoded = pcall(toml.deserialize, text)
+	if not ok or typeof(decoded) ~= "table" then
+		return result
+	end
+
+	const tools = (decoded :: { [string]: unknown }).tools
+	if typeof(tools) ~= "table" then
+		return result
+	end
+
+	for name, value in tools :: { [string]: unknown } do
+		if type(name) == "string" and type(value) == "string" then
+			result[name] = value :: string
+		end
+	end
+	return result
+end
+
+--- Remove one tool pin from a `rokit.toml` text, leaving the rest of the file alone.
+function Rokit.remove(text: string, name: string): string
+	const lines = string.split(text, "\n")
+	const kept: { string } = {}
+	local inTools = false
+	local removed = false
+
+	for _, line in lines do
+		const trimmed = string.match(line, "^%s*(.-)%s*$") or ""
+		const section = string.match(trimmed, "^%[(.-)%]$")
+		local drop = false
+		if section then
+			inTools = section == "tools"
+		elseif inTools and not removed then
+			const key = string.match(trimmed, "^([%w_%-%.]+)%s*=")
+			if key == name then
+				removed = true
+				drop = true
+			end
+		end
+		if not drop then
+			table.insert(kept, line)
+		end
+	end
+
+	return if removed then table.concat(kept, "\n") else text
 end
 
 --- Add the missing pins to a hand-written manifest, leaving every existing line alone.
@@ -135,6 +185,10 @@ function Rokit.update(existing: string?, config: types.SherpaConfig): string
 	end
 
 	const text = existing :: string
+	--- An explicit `[tools]` table is the single source of truth, even for a hand-written file.
+	if config.toolPins ~= nil then
+		return Rokit.generate(config)
+	end
 	if Rokit.isManaged(text) then
 		return Rokit.generate(config)
 	end

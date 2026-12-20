@@ -73,7 +73,7 @@ sherpa metadata --format-version=1
 
 It prints deterministic JSON (sorted keys) containing:
 * `format_version`: `1`
-* `project`, `aliases`, `editor`, `build` (with `dev`, `prod`, and custom profiles fully resolved), `tasks`, `hooks`, `test`, `check`, `tools`
+* `project`, `aliases`, `editor`, `build` (with `dev`, `prod`, and custom profiles fully resolved), `tasks`, `hooks`, `test`, `check`, `tools` (tool options), `tool_pins` (effective Rokit pins) and `packages`
 * `plugins`: all raw `[plugins.<name>]` tables
 * `paths`: absolute paths to root, manifest, `.sherpa/`, `src`, `entry`, `sourcemap.json`, generated Rojo project files, `globalTypes.d.luau`, `state.json`, and package directories
 

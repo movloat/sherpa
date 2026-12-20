@@ -7,6 +7,7 @@ const context = require("@core/context")
 const errors = require("@utils/errors")
 const fsExtra = require("@utils/fs_extra")
 const git = require("@tools/git")
+const manifest = require("@core/manifest")
 const presets = require("@core/presets")
 const runner = require("@tools/runner")
 const rokitGenerator = require("@generators/rokit")
@@ -42,14 +43,14 @@ const RUNTIMES: { types.Runtime } = { "roblox", "lune", "lute" }
 --- Test runner choices; `none` means "no [test] section". Open Cloud execution is Roblox-only.
 const function testChoicesFor(runtime: types.Runtime): { string }
 	if runtime == "roblox" then
-		return { "lute", "lune", "rocale", "none" }
+		return { "rocale", "lute", "lune", "none" }
 	end
 	return { "lute", "lune", "none" }
 end
 
 --- Runner picked for `--yes` when the user did not choose one.
 const DEFAULT_RUNNER: { [string]: string } = {
-	roblox = "lute",
+	roblox = "rocale",
 	lune = "lune",
 	lute = "lute",
 }
@@ -161,12 +162,12 @@ expect(#("sherpa") == 6, "string length survives")
 print(`ok - {checks} checks passed`)
 ]]
 
---- Commented skeleton for `[tools.rocale]`, added only when rocale is the chosen test runner.
+--- Commented skeleton for `[tool_options.rocale]`, added only when rocale is the chosen runner.
 const ROCALE_HINT = [[
 
 # Open Cloud settings for `sherpa test` (runner = "rocale").
 # Fill in the IDs from the Creator Dashboard and set ROBLOX_API_KEY in the environment.
-[tools.rocale]
+[tool_options.rocale]
 # universe_id = 1234567890
 # place_id = 9876543210
 # load_project = "default.project.json"
@@ -221,6 +222,33 @@ const function installToolchain(ctx: types.ProjectContext): boolean
 	end
 
 	return true
+end
+
+--- Resolve the latest tool versions with one `rokit update`, then record them in `[tools]`.
+const function resolveToolchain(ctx: types.ProjectContext): types.ProjectContext
+	ui.info("resolving latest tool versions (rokit update)")
+
+	const code = runner.runInherit({ "rokit", "update" }, { cwd = ctx.root })
+	if code ~= 0 then
+		ui.warn(`rokit update exited with code {code}; keeping baseline tool versions`)
+		return ctx
+	end
+
+	const rokitText = fsExtra.readFile(context.pathOf(ctx, "rokit.toml"))
+	if rokitText == nil then
+		return ctx
+	end
+	const pins = rokitGenerator.readPins(rokitText :: string)
+	if next(pins) == nil then
+		return ctx
+	end
+
+	const configText = fsExtra.readFile(ctx.configPath)
+	if configText == nil then
+		return ctx
+	end
+	fsExtra.writeFile(ctx.configPath, manifest.writeTools(configText :: string, pins))
+	return context.create(ctx.root)
 end
 
 const function runtimeFrom(value: string?): types.Runtime?
@@ -376,7 +404,7 @@ function Init.run(options: Options?)
 	const configText = tomlWriter.encode(generated) .. if choice.testRunner == "rocale" then ROCALE_HINT else ""
 	fsExtra.writeFile(configPath, configText)
 
-	const ctx = context.create(root)
+	local ctx = context.create(root)
 	const written = scaffold(ctx, choice.runtime, choice.target)
 
 	if choice.testRunner then
@@ -393,7 +421,12 @@ function Init.run(options: Options?)
 	ui.ok(`created files: {table.concat(written, ", ")}`)
 
 	if not opts.noInstall then
-		installToolchain(ctx)
+		if runner.which("rokit") == nil then
+			ui.warn("rokit not found in PATH - run 'rokit install' yourself after installing rokit")
+		else
+			ctx = resolveToolchain(ctx)
+			installToolchain(ctx)
+		end
 	end
 
 	sync.run(ctx, { silent = false })

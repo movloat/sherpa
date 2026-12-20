@@ -43,6 +43,16 @@ test.suite("presets", function(suite)
 		assert.eq(#labels, #presets.list)
 		assert.strContains(labels[1], "roblox-game - ")
 	end)
+
+	suite:case("roblox presets default to the rocale test runner", function(assert)
+		for _, preset in presets.list do
+			if preset.runtime == "roblox" then
+				assert.eq(preset.testRunner, "rocale", `{preset.name} should default to rocale`)
+			else
+				assert.eq(preset.testRunner ~= "rocale", true, `{preset.name} must not use rocale`)
+			end
+		end
+	end)
 end)
 
 test.suite("toolchain", function(suite)
@@ -108,10 +118,33 @@ place_id = 456
 		assert.eq(toolchain.runnerBinary("rocale"), "rocale-cli")
 	end)
 
+	suite:case("explicit [tools] pins replace the preset defaults", function(assert)
+		const text = helpers.minimalConfig("roblox", "game")
+			.. [[
+
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+custom = "acme/custom@1.2.3"
+]]
+		const parsed = parse(text)
+		const pins = toolchain.pinsFor(parsed)
+
+		assert.eq(pins.stylua, "JohnnyMorganz/stylua@2.6.0")
+		assert.eq(pins.custom, "acme/custom@1.2.3")
+		assert.eq(pins.rojo, nil)
+		assert.eq(toolchain.namesFor(parsed)[1], "custom")
+		assert.eq(toolchain.defaultPinsFor("roblox", "rocale")["rocale-cli"], toolchain.versions["rocale-cli"])
+		assert.eq(toolchain.defaultPinsFor("roblox", "rocale").lute, nil)
+	end)
+
 	suite:case("presets pin only the runtime, core and test runner tools", function(assert)
 		for _, preset in presets.list do
+			const rocaleSection = if preset.testRunner == "rocale"
+				then "\n[tools.rocale]\nuniverse_id = 123\nplace_id = 456\n"
+				else ""
 			const text = helpers.minimalConfig(preset.runtime, preset.target)
 				.. `\n[test]\nrunner = "{preset.testRunner}"\nentrypoint = "tests/run.luau"\n`
+				.. rocaleSection
 			const names = toolchain.namesFor(parse(text))
 			const expected: { [string]: boolean } = {}
 			const function add(list: { string })
@@ -213,6 +246,35 @@ keep = true
 		assert.eq(present.a, true)
 		assert.eq(present.b, true)
 		assert.eq(present.c, nil)
+	end)
+
+	suite:case("an explicit [tools] table regenerates even a hand-written rokit.toml", function(assert)
+		const handwritten = '[tools]\nrojo = "rojo-rbx/rojo@7.7.1"\n'
+		const text = helpers.minimalConfig("roblox", "game")
+			.. [[
+
+[tools]
+stylua = "JohnnyMorganz/stylua@2.6.0"
+rojo = "rojo-rbx/rojo@9.0.0"
+]]
+		const updated = rokitGenerator.update(handwritten, parse(text))
+		assert.strContains(updated, 'rojo = "rojo-rbx/rojo@9.0.0"')
+		assert.strContains(updated, 'stylua = "JohnnyMorganz/stylua@2.6.0"')
+		assert.eq(rokitGenerator.isManaged(updated), true)
+	end)
+
+	suite:case("reads and removes individual tool pins", function(assert)
+		const pins = rokitGenerator.readPins([[ 
+[tools]
+rojo = "rojo-rbx/rojo@7.7.1"
+stylua = "JohnnyMorganz/stylua@2.6.0"
+]])
+		assert.eq(pins.rojo, "rojo-rbx/rojo@7.7.1")
+		assert.eq(pins.stylua, "JohnnyMorganz/stylua@2.6.0")
+
+		const reduced = rokitGenerator.remove('[tools]\nrojo = "rojo-rbx/rojo@7.7.1"\nstylua = "stylua@1"\n', "rojo")
+		assert.strNotContains(reduced, "rojo")
+		assert.strContains(reduced, "stylua")
 	end)
 end)
 

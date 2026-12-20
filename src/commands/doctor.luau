@@ -252,7 +252,7 @@ function Doctor.run(ctx: types.ProjectContext, options: Options?): number
 			if rocale and rocale.universe_id ~= nil and rocale.place_id ~= nil then
 				addRow(rows, "rocale settings", "pass", `universe {rocale.universe_id}, place {rocale.place_id}`)
 			else
-				addRow(rows, "rocale settings", "warn", "[tools.rocale] needs universe_id and place_id")
+				addRow(rows, "rocale settings", "warn", "[tool_options.rocale] needs universe_id and place_id")
 			end
 
 			if process.env.ROBLOX_API_KEY ~= nil and process.env.ROBLOX_API_KEY ~= "" then

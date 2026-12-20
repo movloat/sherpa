@@ -11,7 +11,8 @@ const types = require("@src/types")
 
 const Toolchain = {}
 
---- Every version sherpa knows about. One line per tool, so an upgrade touches this table only.
+--- Baseline versions used to seed `rokit.toml` before `rokit update` resolves the latest releases
+--- during `init`, and as the offline/fallback pin set. One line per tool.
 Toolchain.versions = {
 	stylua = "JohnnyMorganz/stylua@2.6.0",
 	darklua = "seaofvoices/darklua@0.19.0",
@@ -60,15 +61,15 @@ const function addMissing(target: { string }, seen: { [string]: boolean }, names
 end
 
 --- Ordered list of tool names the given config pins in `rokit.toml`.
-function Toolchain.namesFor(config: types.SherpaConfig): { string }
+const function defaultNames(runtime: types.Runtime, testRunner: string?): { string }
 	const result: { string } = {}
 	const seen: { [string]: boolean } = {}
 
 	addMissing(result, seen, Toolchain.core)
-	addMissing(result, seen, Toolchain.byRuntime[config.project.runtime] or {})
+	addMissing(result, seen, Toolchain.byRuntime[runtime] or {})
 
-	if config.test then
-		const binary = Toolchain.runnerBinary(config.test.runner)
+	if testRunner ~= nil then
+		const binary = Toolchain.runnerBinary(testRunner :: types.TestRunner)
 		if Toolchain.versions[binary] then
 			addMissing(result, seen, { binary })
 		end
@@ -77,8 +78,42 @@ function Toolchain.namesFor(config: types.SherpaConfig): { string }
 	return result
 end
 
+--- Ordered list of tool names the given config pins in `rokit.toml`.
+function Toolchain.namesFor(config: types.SherpaConfig): { string }
+	if config.toolPins ~= nil then
+		const names: { string } = {}
+		for name in config.toolPins :: types.ToolPins do
+			table.insert(names, name)
+		end
+		table.sort(names)
+		return names
+	end
+
+	return defaultNames(config.project.runtime, if config.test then config.test.runner else nil)
+end
+
+--- Default `name -> pin` map for a preset runtime/runner, before `[tools]` overrides.
+function Toolchain.defaultPinsFor(runtime: types.Runtime, testRunner: string?): { [string]: string }
+	const pins: { [string]: string } = {}
+	for _, name in defaultNames(runtime, testRunner) do
+		const pin = Toolchain.versions[name]
+		if pin then
+			pins[name] = pin
+		end
+	end
+	return pins
+end
+
 --- `name -> pin` map for the given config.
 function Toolchain.pinsFor(config: types.SherpaConfig): { [string]: string }
+	if config.toolPins ~= nil then
+		const explicit: { [string]: string } = {}
+		for name, pin in config.toolPins :: types.ToolPins do
+			explicit[name] = pin
+		end
+		return explicit
+	end
+
 	const pins: { [string]: string } = {}
 	for _, name in Toolchain.namesFor(config) do
 		const pin = Toolchain.versions[name]

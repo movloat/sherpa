@@ -18,7 +18,7 @@ export type TomlScalar = string | number | boolean
 --- TOML value (what the `sherpa.toml` parser returns).
 export type TomlValue = TomlScalar | { TomlValue } | { [string]: TomlValue }
 
---- `stylua` overrides from `[tools.stylua]`.
+--- `stylua` overrides from `[tool_options.stylua]` (legacy `[tools.stylua]` is accepted).
 export type StyluaOptions = {
 	column_width: number?,
 	line_endings: string?,
@@ -29,17 +29,17 @@ export type StyluaOptions = {
 	collapse_simple_statement: string?,
 }
 
---- `darklua` overrides from `[tools.darklua]`.
+--- `darklua` overrides from `[tool_options.darklua]`.
 export type DarkluaOptions = {
 	extra_rules: { TomlValue }?,
 }
 
---- `rojo` overrides from `[tools.rojo]`.
+--- `rojo` overrides from `[tool_options.rojo]`.
 export type RojoOptions = {
 	port: number?,
 }
 
---- `[tools.rocale]`: Open Cloud settings used by `sherpa test` when `[test].runner = "rocale"`.
+--- `[tool_options.rocale]`: Open Cloud settings used by `sherpa test` when `[test].runner = "rocale"`.
 export type RocaleOptions = {
 	universe_id: number?,
 	place_id: number?,
@@ -54,12 +54,29 @@ export type RocaleOptions = {
 	verbose: boolean?,
 }
 
---- The whole `[tools.*]` section (escape hatches).
+--- Tool behavior overrides from `[tool_options.*]` (legacy `[tools.*]` tables are accepted).
 export type ToolOverrides = {
 	stylua: StyluaOptions?,
 	darklua: DarkluaOptions?,
 	rojo: RojoOptions?,
 	rocale: RocaleOptions?,
+}
+
+--- Explicit Rokit pins from `[tools]`: tool name -> specification.
+export type ToolPins = { [string]: string }
+
+--- One pesde dependency specifier table (`{ name = "...", version = "..." }`).
+export type DependencySpec = { [string]: TomlValue }
+
+--- Package aliases in one dependency category.
+export type PackageDependencies = { [string]: DependencySpec }
+
+--- `[packages]`: dependencies that drive `pesde.toml`.
+export type PackagesConfig = {
+	dependencies: PackageDependencies,
+	dev_dependencies: PackageDependencies,
+	peer_dependencies: PackageDependencies,
+	indices: { [string]: string },
 }
 
 --- `[project]`
@@ -154,6 +171,10 @@ export type SherpaConfig = {
 	test: TestConfig?,
 	check: CheckConfig,
 	tools: ToolOverrides,
+	--- Explicit `[tools]` pins; nil means derive defaults from the preset.
+	toolPins: ToolPins?,
+	--- Explicit `[packages]` section; nil means `pesde.toml` remains the source.
+	packages: PackagesConfig?,
 	plugins: PluginsConfig,
 }
 
