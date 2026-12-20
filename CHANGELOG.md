@@ -8,7 +8,8 @@ Released 2026-12-20, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.2
 
 A distribution and extensibility release: projects can inspect their normalized context through
 `sherpa metadata` and external subcommands, the documentation set was rebuilt around a landing-page
-README, and release automation ships Linux and Windows binaries with package-manager inputs.
+README, and release automation ships Linux x86_64, Windows x86_64 and macOS arm64 binaries with
+package-manager inputs.
 
 ### Added
 
@@ -26,9 +27,12 @@ README, and release automation ships Linux and Windows binaries with package-man
   copyright and original filename on the executable; the Lute bytecode payload is preserved.
 * **Linux install script.** `install.sh` installs `sherpa-linux-x86_64` from the latest or a pinned
   release into `$HOME/.local/bin`, with optional `SHA256SUMS` verification.
-* **Rokit-compatible zip archives.** The Release workflow publishes `sherpa-windows-x86_64.zip` and
-  `sherpa-linux-x86_64.zip` next to the raw binaries, and the README documents
-  `rokit add --global movloat/sherpa`.
+* **Rokit-compatible zip archives.** The Release workflow publishes `sherpa-windows-x86_64.zip`,
+  `sherpa-linux-x86_64.zip` and `sherpa-macos-arm64.zip` next to the raw binaries, and the README
+  documents `rokit add --global movloat/sherpa`.
+* **macOS arm64 release.** `macos-latest` builds `sherpa-macos-arm64` and
+  `sherpa-macos-arm64.zip`; the Homebrew formula installs the macOS arm64 archive on Apple Silicon
+  and the Linux x86_64 archive on Linux.
 * **Distribution packaging.** Added initial WinGet manifests (`movloat.sherpa`), a Homebrew tap
   formula/template, release jobs for updating both, and `SHA256SUMS` generation in the Release
   workflow. WinGet and Homebrew automation is guarded by `WINGET_ENABLED` and
@@ -42,7 +46,9 @@ README, and release automation ships Linux and Windows binaries with package-man
   `CONTRIBUTING.md` covers architecture and quality gates, and `docs/PLUGINS.md` documents the
   external subcommand contract.
 * The Release workflow publishes `docs/release-notes/<tag>.md` as the release body, generates
-  `SHA256SUMS`, and keeps WinGet and Homebrew publishing opt-in.
+  `SHA256SUMS`, and keeps WinGet and Homebrew publishing opt-in. It authenticates Rokit installer
+  downloads with `GITHUB_TOKEN` and accepts a `workflow_dispatch` tag input to republish an
+  existing release.
 * `README.md` marks WinGet as pending moderation until `microsoft/winget-pkgs#509752` is merged.
 
 ### Removed

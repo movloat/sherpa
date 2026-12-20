@@ -117,7 +117,7 @@ request is merged, install with:
 winget install movloat.sherpa
 ```
 
-### Homebrew (Linux)
+### Homebrew (macOS arm64 / Linux x86_64)
 ```bash
 brew install movloat/tap/sherpa
 ```
@@ -130,14 +130,22 @@ curl -fsSL https://raw.githubusercontent.com/movloat/sherpa/main/install.sh | sh
 <details>
 <summary>Manual binary download & PATH setup</summary>
 
-Download the archive for your OS from the [releases page](https://github.com/movloat/sherpa/releases) and place the binary on your `PATH`.
+Download the archive for your OS from the [releases page](https://github.com/movloat/sherpa/releases) and place the binary on your `PATH`. Use `sherpa-linux-x86_64` on Linux x86_64 and `sherpa-macos-arm64` on macOS arm64.
 
-**bash / zsh:**
+**Linux x86_64 (bash / zsh):**
 ```bash
 mkdir -p ~/.local/bin
 cp sherpa-linux-x86_64 ~/.local/bin/sherpa
 chmod +x ~/.local/bin/sherpa
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
+```
+
+**macOS arm64 (zsh):**
+```bash
+mkdir -p ~/.local/bin
+cp sherpa-macos-arm64 ~/.local/bin/sherpa
+chmod +x ~/.local/bin/sherpa
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc
 ```
 
 **PowerShell:**

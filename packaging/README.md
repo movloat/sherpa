@@ -51,7 +51,7 @@ versions. The package manifest uses `InstallerType: portable` and installs the `
 ## Homebrew tap
 
 The tap lives at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
-The formula is Linux-only because the current prebuilt release targets Linux x86_64.
+The formula supports macOS arm64 and Linux x86_64.
 
 The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the rendered formula for the
 latest release. The Release workflow updates the tap for every new `v*` tag while
@@ -62,8 +62,8 @@ latest release. The Release workflow updates the tap for every new `v*` tag whil
 3. Create a GitHub Actions secret `HOMEBREW_TAP_TOKEN` with `Contents: Read and write` access to the
    tap repository, and a repository variable `HOMEBREW_TAP_ENABLED=true`.
 
-After that, the `homebrew` job in the Release workflow downloads the Linux archive, computes its
-SHA-256, renders [sherpa.rb.in](homebrew/sherpa.rb.in) with
+After that, the `homebrew` job in the Release workflow downloads the Linux and macOS archives,
+computes both SHA-256 hashes, renders [sherpa.rb.in](homebrew/sherpa.rb.in) with
 [render.sh](homebrew/render.sh), and pushes the updated `Formula/sherpa.rb` to the tap.
 
 Users install it with:
@@ -73,8 +73,8 @@ brew tap movloat/tap
 brew install sherpa
 ```
 
-The formula currently has `depends_on :linux` and `depends_on arch: :x86_64`. Add macOS support once
-macOS release assets exist.
+The formula selects `sherpa-macos-arm64.zip` with `depends_on arch: :arm64` on macOS and
+`sherpa-linux-x86_64.zip` with `depends_on arch: :x86_64` on Linux.
 
 ## Version alignment
 

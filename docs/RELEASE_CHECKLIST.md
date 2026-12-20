@@ -1,8 +1,8 @@
 # Release checklist
 
 Gate for a public release. Every item was executed on 2026-12-20 against the working tree that was
-pushed for v1.0.0 (project metadata, plugins, documentation refresh and distribution packaging);
-commands are listed so the check can be repeated.
+pushed for v1.0.0 (project metadata, plugins, documentation refresh and distribution packaging,
+including macOS arm64); commands are listed so the check can be repeated.
 
 ## 1. Repository hygiene
 
@@ -43,7 +43,7 @@ commands are listed so the check can be repeated.
 | 3.7 | Metadata and plugin context | `sherpa metadata --format-version=1`, config/metadata tests | ✅ deterministic JSON, resolved profiles, raw `[plugins.<name>]`, `SHERPA_*` env covered by tests |
 | 3.8 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
 | 3.9 | Shell scripts parse | `sh -n install.sh packaging/homebrew/render.sh` | ✅ |
-| 3.10 | Rokit-compatible zip assets | `sherpa-windows-x86_64.zip` (`sherpa.exe`), `sherpa-linux-x86_64.zip` (`sherpa`, executable bit) | ✅ workflow packages both archives next to the raw binaries |
+| 3.10 | Rokit-compatible zip assets | `sherpa-windows-x86_64.zip` (`sherpa.exe`), `sherpa-linux-x86_64.zip` (`sherpa`, executable bit), `sherpa-macos-arm64.zip` (`sherpa`) | ✅ workflow packages all three archives next to the raw binaries |
 | 3.11 | Generated templates remain Lune-compatible | `lune-app` `test` and `build` | ✅ Lune 0.10.5 does not parse `const`; templates keep `local` |
 
 ## 4. CI/CD
@@ -51,13 +51,14 @@ commands are listed so the check can be repeated.
 | # | Check | Result |
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
-| 4.2 | Release workflow builds binaries, generates `SHA256SUMS` and publishes assets | ✅ `.github/workflows/release.yml` |
+| 4.2 | Release workflow builds Linux x86_64, Windows x86_64 and macOS arm64 binaries, generates `SHA256SUMS` and publishes assets | ✅ `.github/workflows/release.yml` |
 | 4.3 | Release workflow publishes the tag's release notes file as the release body | ✅ `docs/release-notes/<tag>.md` |
 | 4.4 | WinGet publisher is skipped without `WINGET_ENABLED` | ✅ job condition is gated by `vars.WINGET_ENABLED == 'true'`; variable and secret are unset while `microsoft/winget-pkgs#509752` is pending moderation |
-| 4.5 | Homebrew publisher is gated by `HOMEBREW_TAP_ENABLED` | ✅ repository variable `HOMEBREW_TAP_ENABLED=true` and `HOMEBREW_TAP_TOKEN` secret are configured; the v1.0.0 run updated `movloat/homebrew-tap` `Formula/sherpa.rb` to `1.0.0` |
+| 4.5 | Homebrew publisher is gated by `HOMEBREW_TAP_ENABLED` | ✅ repository variable `HOMEBREW_TAP_ENABLED=true` and `HOMEBREW_TAP_TOKEN` secret are configured; the v1.0.0 run updated `movloat/homebrew-tap` `Formula/sherpa.rb` to `1.0.0` with macOS arm64 and Linux x86_64 entries |
 | 4.6 | CI run on `main` is green | ✅ run [50569939072](https://github.com/movloat/sherpa/actions/runs/50569939072), commit `5288085`: Ubuntu and Windows jobs green |
-| 4.7 | Release workflow ran on the `v1.0.0` tag | ✅ run [50569943366](https://github.com/movloat/sherpa/actions/runs/50569943366): linux + windows builds, smoke tests, `publish release` and Homebrew update succeeded; the WinGet job was skipped as expected |
-| 4.8 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 565 006 B, SHA-256 `e16d5de4…34719`) prints `sherpa 1.0.0` and carries PE metadata `ProductName=sherpa`, `ProductVersion=1.0.0`; Linux `sherpa-linux-x86_64` (10 419 454 B, SHA-256 `ff7c1c01…311e8`) passed the workflow smoke test; both zip assets and `SHA256SUMS` are attached |
+| 4.7 | Release workflow ran for the `v1.0.0` tag | ✅ initial tag run [50569943366](https://github.com/movloat/sherpa/actions/runs/50569943366): linux + windows builds, smoke tests, `publish release` and Homebrew update succeeded; extended run [50571254697](https://github.com/movloat/sherpa/actions/runs/50571254697): rebuilt all three platforms, macOS arm64 build passed smoke tests, assets were republished and the Homebrew formula updated with both platform hashes; the WinGet job was skipped as expected |
+| 4.8 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 565 006 B, SHA-256 `e16d5de4…3b834719`) prints `sherpa 1.0.0` and carries PE metadata `ProductName=sherpa`, `ProductVersion=1.0.0`; Linux `sherpa-linux-x86_64` (10 419 454 B, SHA-256 `ff7c1c01…28f311e8`) passed the workflow smoke test; macOS `sherpa-macos-arm64` (9 055 478 B, SHA-256 `ae5b6ca6…01504c1e`) is a Mach-O arm64 executable and passed the workflow smoke test; all three zip archives and `SHA256SUMS` are attached |
+| 4.9 | macOS arm64 runner availability | ✅ `macos-latest` (arm64) built successfully; GitHub notes that macOS arm64 jobs may queue longer during high demand, but this is no longer a blocker |
 
 ## 5. Release mechanics
 
@@ -80,12 +81,12 @@ commands are listed so the check can be repeated.
 5. **WinGet is not connected yet.** The initial manifest pull request
    (<https://github.com/microsoft/winget-pkgs/pull/509752>) is pending moderation; the `WINGET_TOKEN`
    secret and `WINGET_ENABLED` variable are intentionally unset, so the `winget` job is skipped.
-6. **Homebrew formula is Linux x86_64 only** because only Linux x86_64 and Windows x86_64 binaries
-   are published.
+6. **Homebrew formula supports macOS arm64 and Linux x86_64 only**; other platforms build from
+   source.
 7. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
    in one tree are out of scope for v1.0.
-8. **macOS binary is not shipped.** Build from source on macOS
-   (`lute compile src/main.luau --output build/sherpa`) until the runner capacity issue is gone.
+8. **macOS Intel (x86_64) binary is not shipped.** Only macOS arm64 is published; build from source
+   on Intel macOS with `lute compile src/main.luau --output build/sherpa`.
 9. **`lune build` cannot bundle `require`** (Lune 0.10.5): the standalone binary only works for a
    single-file entrypoint, and `sherpa build` warns about it instead of hiding the limitation.
 10. **`sherpa dev` on Lune/Lute reruns the entrypoint synchronously**, so a long-running entrypoint
@@ -108,5 +109,5 @@ commands are listed so the check can be repeated.
 * Roadmap tracks after v1.0.0: workspaces and the plugin registry.
 * `sherpa logs`, Zed/Neovim editor integrations and incremental caching are minor releases, not
   roadmap gates.
-* macOS binary once the runner capacity issue is gone.
+* macOS Intel (x86_64) binary if there is demand; macOS arm64 is shipped from `macos-latest`.
 * Revisit `lune build` once Lune learns to bundle `require` in standalone builds.

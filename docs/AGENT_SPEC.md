@@ -771,11 +771,12 @@ Authoritative where it disagrees with sections 4–13.
 
 * `install.sh` installs the Linux x86_64 release into `$HOME/.local/bin` (or `--dir`) and verifies
   `SHA256SUMS` when available.
-* The Release workflow generates `SHA256SUMS` and publishes `docs/release-notes/<tag>.md` as the
-  release body.
+* The Release workflow builds Linux x86_64, Windows x86_64 and macOS arm64 (`sherpa-macos-arm64`),
+  generates `SHA256SUMS` and publishes `docs/release-notes/<tag>.md` as the release body. It can be
+  dispatched for an existing tag to republish assets.
 * A `winget` job updates the existing `movloat.sherpa` WinGet package when `WINGET_ENABLED=true`.
   The initial manifest pull request (<https://github.com/microsoft/winget-pkgs/pull/509752>) is
   pending moderation, so the job and its variables and secrets stay disabled until the package is
-  accepted. A `homebrew` job renders the Linux-only formula and pushes it to
+  accepted. A `homebrew` job renders the formula for macOS arm64 and Linux x86_64 and pushes it to
   `movloat/homebrew-tap` when `HOMEBREW_TAP_ENABLED=true`.
 * Initial WinGet manifests and the bootstrap Homebrew formula live under `packaging/`.
