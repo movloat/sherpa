@@ -40,14 +40,14 @@ so the check can be repeated.
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
 | 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 182/182 |
-| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa.exe` | ✅ checked after the final changes |
-| 3.6 | Released binary smoke | `sherpa --version`, `sherpa help` | ⏳ recorded after the v1.1.0 release |
+| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa.exe` | ✅ 8 571 947 B on Windows |
+| 3.6 | Released binary smoke | `sherpa --version`, `sherpa help` | ✅ `sherpa 1.1.0`; PE metadata `ProductName=sherpa`, `ProductVersion=1.1.0` |
 | 3.7 | `init` resolves latest versions | `sherpa init --yes --preset=lute-app`, then inspect `[tools]`/`rokit.toml` | ✅ one `rokit update` resolves latest versions and writes them into `[tools]` |
 | 3.8 | Declarative manifests are idempotent | edit `[packages]`, run `sherpa sync` twice | ✅ `pesde.toml` is updated and stays stable |
 | 3.9 | Package/tool commands work | `install pkg`, `update pkg`, `remove pkg`, `install tool`, `remove tool` | ✅ verified in temporary projects |
 | 3.10 | Roblox presets default to `rocale` | `init --preset=roblox-game|plugin|package --yes --no-install` | ✅ `runner = "rocale"`, `[tool_options.rocale]`, `rocale-cli` pinned |
 | 3.11 | Shell scripts parse | `sh -n install.sh packaging/homebrew/render.sh` | ✅ |
-| 3.12 | WinGet manifest with Rokit dependency validates | `winget validate --manifest packaging/winget/manifests/m/movloat/sherpa/1.1.0` | ⏳ recorded after the v1.1.0 manifests are generated |
+| 3.12 | WinGet manifest with Rokit dependency validates | `winget validate --manifest packaging/winget/manifests/m/movloat/sherpa/1.1.0` | ✅ passed; dependency `Rojo.Rokit [>= 1.2.0]` recognized |
 
 ## 4. CI/CD
 
@@ -56,22 +56,22 @@ so the check can be repeated.
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
 | 4.2 | Release workflow builds Linux x86_64, Windows x86_64 and macOS arm64 binaries, generates `SHA256SUMS` and publishes assets | ✅ `.github/workflows/release.yml` |
 | 4.3 | Release workflow publishes the tag's release notes file as the release body | ✅ `docs/release-notes/<tag>.md` |
-| 4.4 | Homebrew publisher copies both formulas and renders the sherpa formula | ✅ `Formula/sherpa.rb` (with `depends_on "movloat/tap/rokit"`) and `Formula/rokit.rb` |
+| 4.4 | Homebrew publisher copies both formulas and renders the sherpa formula | ✅ v1.1.0 run updated `movloat/homebrew-tap` `Formula/sherpa.rb` (`depends_on "movloat/tap/rokit"`) and `Formula/rokit.rb` (Rokit `1.2.0`) |
 | 4.5 | WinGet publisher is skipped without `WINGET_ENABLED` | ✅ job condition is gated by `vars.WINGET_ENABLED == 'true'`; variable and secret are unset while `microsoft/winget-pkgs#509752` is pending moderation |
 | 4.6 | WinGet manifests declare the Rokit dependency | ✅ `Rojo.Rokit >= 1.2.0` in `Dependencies.PackageDependencies` |
-| 4.7 | CI run on `main` is green | ⏳ recorded after the v1.1.0 push |
-| 4.8 | Release workflow ran for the `v1.1.0` tag | ⏳ recorded after the v1.1.0 tag |
-| 4.9 | Released artifacts are valid | ⏳ recorded after the v1.1.0 tag |
+| 4.7 | CI run on `main` is green | ✅ run [50583906911](https://github.com/movloat/sherpa/actions/runs/50583906911), commit `82d972a`: Ubuntu and Windows jobs green |
+| 4.8 | Release workflow ran for the `v1.1.0` tag | ✅ run [50583910156](https://github.com/movloat/sherpa/actions/runs/50583910156): macOS/Linux/Windows builds, smoke tests, `publish release` and Homebrew update succeeded; WinGet job skipped as expected |
+| 4.9 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 572 971 B, SHA-256 `e4857ca3…bc9bdbd7`) prints `sherpa 1.1.0` and carries PE metadata `ProductVersion=1.1.0`; Linux `sherpa-linux-x86_64` (10 427 419 B, SHA-256 `6b7ec8a3…674d531a`); macOS `sherpa-macos-arm64` (9 063 443 B, SHA-256 `dd3fbe1d…be649e3d`); all zip archives and `SHA256SUMS` are attached |
 
 ## 5. Release mechanics
 
 | # | Check | Result |
 | :--- | :--- | :--- |
 | 5.1 | Version is `1.1.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md`, release notes |
-| 5.2 | Git tag matches the release | ⏳ recorded after tagging `v1.1.0` |
+| 5.2 | Git tag matches the release | ✅ annotated tag `v1.1.0` points at commit `82d972a` |
 | 5.3 | Repository metadata (description, topics) | ✅ carried over from v1.0.0 |
 | 5.4 | Release notes | ✅ [docs/release-notes/v1.1.0.md](release-notes/v1.1.0.md), published as the release body |
-| 5.5 | Release URL | ⏳ recorded after the v1.1.0 release |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v1.1.0> |
 
 ## 6. Known limitations (accepted for v1.1.0)
 

@@ -19,8 +19,7 @@ version.
 
 ## WinGet
 
-The package identifier is `movloat.sherpa`. Initial manifests for the current release are checked in
-under:
+The package identifier is `movloat.sherpa`. The initial manifests are checked in under:
 
 ```text
 packaging/winget/manifests/m/movloat/sherpa/0.1.4/
@@ -29,7 +28,9 @@ packaging/winget/manifests/m/movloat/sherpa/0.1.4/
 The initial submission is pending moderation at
 <https://github.com/microsoft/winget-pkgs/pull/509752>. The `winget` job in the Release workflow is
 skipped while the repository variable `WINGET_ENABLED` is unset; neither that variable nor the
-`WINGET_TOKEN` secret is configured yet, so v1.0.0 and later tags publish without touching WinGet.
+`WINGET_TOKEN` secret is configured yet, so v1.1.0 and later tags publish without touching WinGet.
+The current release manifests, including the `Rojo.Rokit >= 1.2.0` dependency, are checked in under
+`packaging/winget/manifests/m/movloat/sherpa/1.1.0/`.
 
 The first version must be submitted manually once, because `winget-releaser` updates an existing
 package and does not create the first entry:
@@ -67,7 +68,8 @@ latest release. The Release workflow updates the tap for every new `v*` tag whil
 
 After that, the `homebrew` job in the Release workflow downloads the Linux and macOS archives,
 computes both SHA-256 hashes, renders [sherpa.rb.in](homebrew/sherpa.rb.in) with
-[render.sh](homebrew/render.sh), and pushes the updated `Formula/sherpa.rb` to the tap.
+[render.sh](homebrew/render.sh), copies [Formula/rokit.rb](homebrew/Formula/rokit.rb), and pushes
+the updated `Formula/sherpa.rb` and `Formula/rokit.rb` to the tap.
 
 Users install it with:
 
