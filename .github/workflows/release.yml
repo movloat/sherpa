@@ -17,6 +17,8 @@ jobs:
   build:
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
@@ -50,11 +52,15 @@ jobs:
 
       - name: Install rokit (unix)
         if: runner.os != 'Windows'
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: curl -fsSL https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
 
       - name: Install rokit (windows)
         if: runner.os == 'Windows'
         shell: pwsh
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
         run: irm https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.ps1 | iex
 
       - name: Add rokit to PATH (unix)
