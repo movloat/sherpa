@@ -4,6 +4,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (for example v1.0.0)"
+        required: true
+        default: "v1.0.0"
 
 permissions:
   contents: write
@@ -16,7 +21,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # macOS is a follow-up: GitHub's macos-latest (arm64) queue is capacity-limited.
           - os: ubuntu-latest
             binary: build/sherpa
             asset: sherpa-linux-x86_64
@@ -25,9 +29,24 @@ jobs:
             binary: build/sherpa.exe
             asset: sherpa-windows-x86_64.exe
             archive: sherpa-windows-x86_64.zip
+          - os: macos-latest
+            binary: build/sherpa
+            asset: sherpa-macos-arm64
+            archive: sherpa-macos-arm64.zip
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
+
+      - name: Verify macOS runner architecture
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          if [ "$(uname -m)" != "arm64" ]; then
+            echo "Expected an arm64 macOS runner, got $(uname -m)" >&2
+            exit 1
+          fi
 
       - name: Install rokit (unix)
         if: runner.os != 'Windows'
@@ -65,6 +84,8 @@ jobs:
         if: runner.os == 'Windows'
         id: version
         shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           $text = Get-Content -LiteralPath "src/version.luau" -Raw
           if ($text -notmatch 'version\s*=\s*"([^"]+)"') {
@@ -74,8 +95,11 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+$') {
             throw "Unsupported version format for Windows metadata: $version"
           }
-          if ($env:GITHUB_REF_TYPE -eq "tag" -and $env:GITHUB_REF_NAME -ne "v$version") {
-            throw "Tag $env:GITHUB_REF_NAME does not match src/version.luau ($version)"
+          if ($env:RELEASE_TAG -notmatch '^v(\d+\.\d+\.\d+)$') {
+            throw "Unsupported release tag '$env:RELEASE_TAG'; expected v<major>.<minor>.<patch>"
+          }
+          if ($Matches[1] -ne $version) {
+            throw "Tag $env:RELEASE_TAG does not match src/version.luau ($version)"
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
@@ -140,6 +164,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref_name }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -154,8 +180,10 @@ jobs:
         run: sha256sum * > SHA256SUMS
 
       - name: Resolve release notes
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
-          notes="docs/release-notes/${GITHUB_REF_NAME}.md"
+          notes="docs/release-notes/${RELEASE_TAG}.md"
           if [ -f "$notes" ]; then
             cp "$notes" release-body.md
           else
@@ -164,6 +192,7 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           files: dist/*
           body_path: release-body.md
           fail_on_unmatched_files: true
@@ -172,7 +201,7 @@ jobs:
     name: publish to WinGet
     needs: release
     # Skipped when WINGET_ENABLED is unset (the default until the initial package is accepted).
-    if: vars.WINGET_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: vars.WINGET_ENABLED == 'true' && startsWith(github.event.inputs.tag || github.ref_name, 'v') && !contains(github.event.inputs.tag || github.ref_name, '-')
     runs-on: ubuntu-latest
     steps:
       # winget-releaser v2. The initial package version must already be in microsoft/winget-pkgs.
@@ -181,33 +210,36 @@ jobs:
           identifier: movloat.sherpa
           installers-regex: '\.exe$'
           max-versions-to-keep: 5
-          release-tag: ${{ github.ref_name }}
-          release-notes-url: https://github.com/${{ github.repository }}/releases/tag/${{ github.ref_name }}
+          release-tag: ${{ github.event.inputs.tag || github.ref_name }}
+          release-notes-url: https://github.com/${{ github.repository }}/releases/tag/${{ github.event.inputs.tag || github.ref_name }}
           token: ${{ secrets.WINGET_TOKEN }}
 
   homebrew:
     name: publish to Homebrew tap
     needs: release
-    if: vars.HOMEBREW_TAP_ENABLED == 'true' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-')
+    if: vars.HOMEBREW_TAP_ENABLED == 'true' && startsWith(github.event.inputs.tag || github.ref_name, 'v') && !contains(github.event.inputs.tag || github.ref_name, '-')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download Linux archive
+      - name: Download release archives
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -eu
           version="${TAG#v}"
           curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/sherpa-linux-x86_64.zip" -o sherpa-linux-x86_64.zip
-          sha256="$(sha256sum sherpa-linux-x86_64.zip | awk '{ print $1 }')"
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/download/${TAG}/sherpa-macos-arm64.zip" -o sherpa-macos-arm64.zip
+          linux_sha256="$(sha256sum sherpa-linux-x86_64.zip | awk '{ print $1 }')"
+          macos_sha256="$(sha256sum sherpa-macos-arm64.zip | awk '{ print $1 }')"
           {
             echo "version=${version}"
-            echo "sha256=${sha256}"
+            echo "linux_sha256=${linux_sha256}"
+            echo "macos_sha256=${macos_sha256}"
           } >> "$GITHUB_ENV"
 
       - name: Render formula
-        run: sh packaging/homebrew/render.sh "$version" "$sha256" > sherpa.rb
+        run: sh packaging/homebrew/render.sh "$version" "$linux_sha256" "$macos_sha256" > sherpa.rb
 
       - name: Update tap
         env:
