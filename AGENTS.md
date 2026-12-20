@@ -29,6 +29,10 @@ lute compile src/main.luau --output build/sherpa
 
 ## Project docs
 
-* [docs/CONCEPT.md](docs/CONCEPT.md) — concept and roadmap
-* [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — v0.1 specification
+* [README.md](README.md) — overview, installation and documentation index
+* [CONTRIBUTING.md](CONTRIBUTING.md) — architecture, local setup and quality gates
+* [docs/COMMANDS.md](docs/COMMANDS.md) — command reference
+* [docs/CONFIG.md](docs/CONFIG.md) — `sherpa.toml` reference
+* [docs/PLUGINS.md](docs/PLUGINS.md) — plugin and external subcommand contract
+* [docs/AGENT_SPEC.md](docs/AGENT_SPEC.md) — specification and release sections
 * [docs/RELEASE_CHECKLIST.md](docs/RELEASE_CHECKLIST.md) — release gate

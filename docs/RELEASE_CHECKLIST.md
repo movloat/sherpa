@@ -1,8 +1,8 @@
 # Release checklist
 
-Gate for a public release. Every item was executed on 2026-12-16 against the working tree that was
-pushed for v0.1.4 (modern Luau, split docs, rocale configuration, preset/toolchain audit); commands
-are listed so the check can be repeated.
+Gate for a public release. Every item was executed on 2026-12-20 against the working tree that was
+pushed for v1.0.0 (project metadata, plugins, documentation refresh and distribution packaging);
+commands are listed so the check can be repeated.
 
 ## 1. Repository hygiene
 
@@ -19,14 +19,16 @@ are listed so the check can be repeated.
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 2.1 | Docs are in English | ✅ `README.md`, `CHANGELOG.md`, `AGENTS.md`, `docs/*.md` |
-| 2.2 | Relative markdown links resolve | ✅ checked during the v0.1.4 docs split |
-| 2.3 | README is a concise landing page with logo, install snippets and doc links | ✅ `docs/CONFIG.md`, `docs/COMMANDS.md`, `docs/CONCEPT.md` |
-| 2.4 | CHANGELOG has a `v0.1.4` section with changes and release date | ✅ |
-| 2.5 | Specification is current | ✅ `docs/AGENT_SPEC.md` has a v0.1.4 section |
+| 2.1 | Docs are in English | ✅ `README.md`, `CHANGELOG.md`, `AGENTS.md`, `CONTRIBUTING.md`, `docs/*.md` |
+| 2.2 | Relative markdown links resolve | ✅ checked against the v1.0.0 tree |
+| 2.3 | README is a landing page with logo, install snippets and doc links | ✅ Rokit, WinGet (pending moderation), Homebrew, `install.sh`; links to `docs/COMMANDS.md`, `docs/CONFIG.md`, `docs/PLUGINS.md`, `CONTRIBUTING.md` |
+| 2.4 | CHANGELOG has a `v1.0.0` section with changes and release date | ✅ |
+| 2.5 | Specification is current | ✅ `docs/AGENT_SPEC.md` section 14 covers v1.0.0 metadata, plugins, Windows metadata and distribution |
 | 2.6 | CLI output is in English | ✅ all user-facing strings in `src/` and `tests/` are English |
-| 2.7 | Configuration and command references are complete | ✅ `docs/CONFIG.md` (all sections, presets, generated files, tool pins) and `docs/COMMANDS.md` (all commands and tool order) |
-| 2.8 | Release notes exist | ✅ [docs/release-notes/v0.1.4.md](release-notes/v0.1.4.md), published as the release body |
+| 2.7 | Configuration and command references are complete | ✅ `docs/CONFIG.md` and `docs/COMMANDS.md`; `docs/PLUGINS.md` documents `SHERPA_*` and `sherpa metadata` |
+| 2.8 | Release notes exist | ✅ [docs/release-notes/v1.0.0.md](release-notes/v1.0.0.md), published as the release body |
+| 2.9 | Deferred signing preparation removed | ✅ signing docs, artifact configuration and workflow steps deleted; binaries remain unsigned |
+| 2.10 | WinGet availability is documented accurately | ✅ README marks WinGet as pending moderation and links `microsoft/winget-pkgs#509752` |
 
 ## 3. Build and quality
 
@@ -35,74 +37,75 @@ are listed so the check can be repeated.
 | 3.1 | Type checking | `lute check src tests` | ✅ exit 0 |
 | 3.2 | Linting | `lute lint src tests` | ✅ exit 0 |
 | 3.3 | Formatting | `stylua --check src tests` | ✅ exit 0 |
-| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 157/157 |
-| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa.exe` | ✅ 8 561 824 B on Windows; Linux asset 10 417 296 B |
-| 3.6 | Released binary smoke | `sherpa --version`, `sherpa help` | ✅ `sherpa 0.1.4`; help prints the command overview |
-| 3.7 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
-| 3.8 | Presets scaffold and run their gates | `init --yes --preset=<name> --editor=none --no-install`, then `check` / `test` / `build` | ✅ all seven presets scaffold; `check`/`build` smoke on `roblox-game`, `lune-app`, `lute-app`, `lute-package`; `lute-app` and `lune-app` starter tests pass |
-| 3.9 | Preset-generated `pesde.toml` is accepted | `pesde install` in scaffolded projects | ✅ `roblox-package`, `lute-app`, `lune-package` exit 0 |
-| 3.10 | `[tools.rocale]` behavior | `init --test=rocale`, config/argv unit tests, `sherpa test` without IDs, `doctor` | ✅ skeleton written only for the Roblox runner, `rocale-cli` pinned, clear missing-ID and missing-key rows, argv covered by tests |
-| 3.11 | Git initialization safety | `init` inside a parent repo and in a fresh directory | ✅ existing/parent repository is untouched; fresh directory gets its first commit |
-| 3.12 | Generated templates remain Lune-compatible | `lune-app` `test` and `build` | ✅ Lune 0.10.5 does not parse `const`; templates keep `local` |
-| 3.13 | Rokit-compatible zip assets | `sherpa-windows-x86_64.zip` (`sherpa.exe`), `sherpa-linux-x86_64.zip` (`sherpa`, executable bit) | ✅ attached to v0.1.4; the release workflow now publishes both raw and zip assets |
-| 3.14 | Rokit installation works | `rokit.toml` with `sherpa = "movloat/sherpa@0.1.4"`, then `rokit install --no-trust-check` | ✅ installed and the shim runs `sherpa 0.1.4`; `rokit add --global movloat/sherpa` also works after trusting the tool |
+| 3.4 | Unit tests | `lute run tests/run.luau` | ✅ 162/162 |
+| 3.5 | Standalone binary builds | `lute compile src/main.luau --output build/sherpa.exe` | ✅ 8 563 982 B on Windows |
+| 3.6 | Released binary smoke | `sherpa --version`, `sherpa help` | ✅ `sherpa 1.0.0`; help prints the command overview |
+| 3.7 | Metadata and plugin context | `sherpa metadata --format-version=1`, config/metadata tests | ✅ deterministic JSON, resolved profiles, raw `[plugins.<name>]`, `SHERPA_*` env covered by tests |
+| 3.8 | Templates are embedded | smoke test runs outside the repository, so no `src/templates/` is reachable | ✅ |
+| 3.9 | Shell scripts parse | `sh -n install.sh packaging/homebrew/render.sh` | ✅ |
+| 3.10 | Rokit-compatible zip assets | `sherpa-windows-x86_64.zip` (`sherpa.exe`), `sherpa-linux-x86_64.zip` (`sherpa`, executable bit) | ✅ workflow packages both archives next to the raw binaries |
+| 3.11 | Generated templates remain Lune-compatible | `lune-app` `test` and `build` | ✅ Lune 0.10.5 does not parse `const`; templates keep `local` |
 
 ## 4. CI/CD
 
 | # | Check | Result |
 | :--- | :--- | :--- |
 | 4.1 | CI workflow for Windows + Ubuntu | ✅ `.github/workflows/ci.yml` |
-| 4.2 | Release workflow builds binaries and publishes assets | ✅ `.github/workflows/release.yml` |
-| 4.3 | CI run on `main` is green | ✅ run [49664910950](https://github.com/movloat/sherpa/actions/runs/49664910950), commit `28c87b7`: Windows green on the first try; Ubuntu failed only in `Install rokit (unix)` (curl exit 22, GitHub throttling) and passed on rerun |
-| 4.4 | Release workflow ran on the `v0.1.4` tag | ✅ run [49664944615](https://github.com/movloat/sherpa/actions/runs/49664944615): linux + windows built, smoke tests passed, `publish release` succeeded |
-| 4.5 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 561 824 B, SHA-256 `f09c014d…eaf9`) prints `sherpa 0.1.4`; Linux `sherpa-linux-x86_64` (10 417 296 B, SHA-256 `cbb412f3…dc67`) passed the workflow smoke test; both zip assets are attached to the release |
+| 4.2 | Release workflow builds binaries, generates `SHA256SUMS` and publishes assets | ✅ `.github/workflows/release.yml` |
+| 4.3 | Release workflow publishes the tag's release notes file as the release body | ✅ `docs/release-notes/<tag>.md` |
+| 4.4 | WinGet publisher is skipped without `WINGET_ENABLED` | ✅ job condition is gated by `vars.WINGET_ENABLED == 'true'`; variable and secret are unset while `microsoft/winget-pkgs#509752` is pending moderation |
+| 4.5 | Homebrew publisher is gated by `HOMEBREW_TAP_ENABLED` | ✅ repository variable `HOMEBREW_TAP_ENABLED=true` and `HOMEBREW_TAP_TOKEN` secret are configured |
+| 4.6 | CI run on `main` is green | ⏳ recorded after the v1.0.0 push |
+| 4.7 | Release workflow ran on the `v1.0.0` tag | ⏳ recorded after the v1.0.0 tag |
+| 4.8 | Released artifacts are valid | ⏳ recorded after the v1.0.0 tag |
 
 ## 5. Release mechanics
 
 | # | Check | Result |
 | :--- | :--- | :--- |
-| 5.1 | Version is `0.1.4` everywhere | ✅ `src/version.luau`, `CHANGELOG.md`, release notes |
-| 5.2 | Git tag matches the release | ✅ `v0.1.4` at commit `28c87b7` |
-| 5.3 | Repository metadata (description, topics) | ✅ carried over from v0.1.3 |
-| 5.4 | Release notes | ✅ [docs/release-notes/v0.1.4.md](release-notes/v0.1.4.md), published as the release body |
-| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v0.1.4> |
+| 5.1 | Version is `1.0.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md`, release notes |
+| 5.2 | Git tag matches the release | ⏳ recorded after tagging `v1.0.0` |
+| 5.3 | Repository metadata (description, topics) | ✅ carried over from v0.1.4 |
+| 5.4 | Release notes | ✅ [docs/release-notes/v1.0.0.md](release-notes/v1.0.0.md), published as the release body |
+| 5.5 | Release URL | ⏳ recorded after the v1.0.0 release |
 
-## 6. Known limitations (accepted for v0.1)
+## 6. Known limitations (accepted for v1.0.0)
 
 1. **Lute only publishes nightly tags** (`1.0.1-nightly.20261210` in the pins) and `process.onSignal`
    lives on that line. Move to stable once `luau-lang/lute` tags a release and re-run the matrix.
 2. **`@batteries/*` are vendored** because Lute 1.0.1 does not expose them at runtime.
 3. **`fs.watch` is not recursive on Windows**, so the watcher subscribes per directory; a very deep
    tree costs more handles.
-4. **No Windows code signing / notarisation yet.** Binaries are unsigned. The SignPath Foundation
-   policy, artifact configuration and guarded release-workflow step are prepared, but signing is
-   deferred and stays inactive until SignPath is revisited, approved and `SIGNPATH_ENABLED` is set.
-5. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
-   in one tree are out of scope for v0.1.
-6. **macOS binary is not shipped.** Build from source on macOS
+4. **No Windows code signing / notarisation yet.** Binaries are unsigned.
+5. **WinGet is not connected yet.** The initial manifest pull request
+   (<https://github.com/microsoft/winget-pkgs/pull/509752>) is pending moderation; the `WINGET_TOKEN`
+   secret and `WINGET_ENABLED` variable are intentionally unset, so the `winget` job is skipped.
+6. **Homebrew formula is Linux x86_64 only** because only Linux x86_64 and Windows x86_64 binaries
+   are published.
+7. **`sherpa check` depends on `luau-lsp` platform mode**; projects that mix Roblox and non-Roblox code
+   in one tree are out of scope for v1.0.
+8. **macOS binary is not shipped.** Build from source on macOS
    (`lute compile src/main.luau --output build/sherpa`) until the runner capacity issue is gone.
-7. **`lune build` cannot bundle `require`** (Lune 0.10.5): the standalone binary only works for a
+9. **`lune build` cannot bundle `require`** (Lune 0.10.5): the standalone binary only works for a
    single-file entrypoint, and `sherpa build` warns about it instead of hiding the limitation.
-8. **`sherpa dev` on Lune/Lute reruns the entrypoint synchronously**, so a long-running entrypoint
-   blocks the watcher — `sherpa run` exists for those.
-9. **`pesde` is not pinned in `rokit.toml`**: rokit asks for trust per tool on install, so sherpa keeps
-   the package manager a `PATH` tool (install it once with `rokit add pesde-pkg/pesde`).
-10. **`[tasks]` are shell command lines.** They run through `cmd /c` / `sh -c`, and forwarded
+10. **`sherpa dev` on Lune/Lute reruns the entrypoint synchronously**, so a long-running entrypoint
+    blocks the watcher — `sherpa run` exists for those.
+11. **`pesde` is not pinned in `rokit.toml`**: rokit asks for trust per tool on install, so sherpa keeps
+    the package manager a `PATH` tool (install it once with `rokit add pesde-pkg/pesde`).
+12. **`[tasks]` are shell command lines.** They run through `cmd /c` / `sh -c`, and forwarded
     arguments are quoted only when they contain characters outside a conservative safe set — the same
     contract as `npm run` / `cargo` wrappers. A task that calls `sherpa build` is not detected as
     recursion.
-11. **`rocale` tests need Roblox Open Cloud**: `[test].runner = "rocale"` is Roblox-only, requires
+13. **`rocale` tests need Roblox Open Cloud**: `[test].runner = "rocale"` is Roblox-only, requires
     `[tools.rocale]` with a universe/place ID and a `ROBLOX_API_KEY` (or `--apiKey`); it is not a
     local runner.
 
 ## 7. Follow-ups after the release
 
-* Pin `sherpa` itself in `rokit.toml` (needs the release assets to be rokit-resolvable).
-* Distribution priority: publish the Linux install script, WinGet (`movloat.sherpa`) and the
-  Homebrew tap; keep Rokit as the recommended install path.
+* WinGet: once <https://github.com/microsoft/winget-pkgs/pull/509752> is merged, create the
+  `WINGET_TOKEN` secret and set `WINGET_ENABLED=true` so future tags update `movloat.sherpa`.
 * Release workflow: cache rokit tool downloads to speed up matrix builds.
-* SignPath Foundation: revisit later; signing is deferred while distribution work is prioritized.
-* Roadmap tracks after the MVP: tasks, external subcommands/plugins, workspaces, plugin registry.
+* Roadmap tracks after v1.0.0: workspaces and the plugin registry.
 * `sherpa logs`, Zed/Neovim editor integrations and incremental caching are minor releases, not
   roadmap gates.
 * macOS binary once the runner capacity issue is gone.

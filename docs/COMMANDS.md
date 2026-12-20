@@ -1,294 +1,240 @@
-# sherpa commands
+# CLI Commands Reference
 
-Every command works from anywhere inside a project: sherpa walks up until it finds `sherpa.toml`.
-Commands that need generated files first call the same check as `sync`, so editing `sherpa.toml` or
-installing a package refreshes `.luaurc`, Rojo projects, IDE files and tool pins before the command
-runs.
+Every command can be run from any subdirectory inside a project—Sherpa walks up until it finds `sherpa.toml`. Commands that rely on generated files automatically synchronize `.luaurc`, Rojo projects, IDE settings, and tool pins whenever `sherpa.toml` or installed packages change.
 
-| Command | Purpose |
+---
+
+## Command Overview
+
+| Command | Description |
 | :--- | :--- |
-| `sherpa init [dir]` | Create a project from a preset or the interactive wizard. |
-| `sherpa sync` | Generate/update configs, tool pins, typedefs and IDE files. |
-| `sherpa dev [--profile=<name>]` | Watch `src/`: `rojo serve` + darklua for Roblox, rerun the entrypoint for Lune/Lute. |
-| `sherpa build [--profile=<name>] [--dev]` | Build with a profile; its `output` becomes the artifact. |
-| `sherpa run [-- args...]` | Run the entrypoint once on Lune/Lute. |
-| `sherpa task [<name>] [-- args...]` | Run a `[tasks]` command, or list tasks and hooks. |
-| `sherpa check` | Formatting, type checking and Lute-native checks. |
-| `sherpa test [-- args...]` | Run the `[test]` entrypoint with the configured runner. |
-| `sherpa ci` | Fail-fast `pesde install` -> `sync` -> `check` -> `test` -> `build`. |
-| `sherpa doctor [--fix]` | Environment and config diagnostics; `--fix` repairs first. |
-| `sherpa hooks install\|uninstall` | Manage the Git `pre-commit` block that runs `sherpa check`. |
-| `sherpa add\|install\|upgrade` | Pass through to `pesde`, then refresh derived configs. |
-| `sherpa metadata [--format-version=1]` | Print normalized project metadata as deterministic JSON. |
-| `sherpa <name>` | External command: run `sherpa-<name>` from `.sherpa/bin/` or `PATH`, with `SHERPA_*` context. |
-| `sherpa help [command]` | Command overview, or syntax and details for one command. |
+| `sherpa init [dir]` | Scaffold a new project from a preset or interactive wizard. |
+| `sherpa sync` | Regenerate configs, tool pins, runtime typedefs, and IDE files. |
+| `sherpa dev` | Start dev mode (`rojo serve` + Darklua on Roblox; auto-rerun on Lune/Lute). |
+| `sherpa build` | Build a project artifact using a target profile (`prod` by default). |
+| `sherpa run` | Run the project entrypoint once *(Lune and Lute only)*. |
+| `sherpa task [<name>]` | Run a `[tasks]` command, or list configured tasks and hooks. |
+| `sherpa check` | Run formatting, static type analysis, and Lute lint gates. |
+| `sherpa test` | Run the test suite using the configured runner (`lune`, `lute`, or `rocale`). |
+| `sherpa ci` | Execute a strict fail-fast CI pipeline (`install` → `sync` → `check` → `test` → `build`). |
+| `sherpa doctor` | Diagnose environment, tool versions, and configuration health. |
+| `sherpa hooks` | Install or uninstall the Git `pre-commit` hook (`sherpa check`). |
+| `sherpa add \| install \| upgrade` | Forward package operations to `pesde` and refresh derived configs. |
+| `sherpa metadata` | Print normalized project configuration and paths as deterministic JSON. |
+| `sherpa <name>` | Invoke an external `sherpa-<name>` plugin from `.sherpa/bin/` or `PATH`. |
+| `sherpa help [command]` | Show command overview or detailed usage for a specific command. |
 
-Global flags: `--version`, `--help`, `--no-color` (or `NO_COLOR`). `--dev` on `dev`/`build` remains
-an alias for `--profile=dev`.
+### Global Flags
+* `--version` — Print Sherpa version and exit.
+* `--help` — Print help information.
+* `--no-color` — Disable ANSI color output (also respects the `NO_COLOR` environment variable).
 
-## `sherpa init [dir]`
+---
 
-Options: `--preset=<name>`, `--runtime=<runtime>`, `--target=<target>`, `--test=<runner>`,
-`--editor=<editor>`, `--name=<name>`, `--yes`, `--force`, `--no-install`.
+## Project Setup & Sync
 
-Seven presets exist: `roblox-game`, `roblox-plugin`, `roblox-package`, `lune-app`, `lune-package`,
-`lute-app`, `lute-package`. `--preset` selects the runtime, target and default test runner; an
-explicit `--runtime` must match the preset. The interactive flow starts with the preset menu whose
-last entry is `custom` (runtime/target/test-runner prompts). `--test` refuses `rocale` outside
-Roblox. `--yes` skips prompts; `--force` overwrites an existing `sherpa.toml`.
+### `sherpa init [dir]`
+Creates a new project directory (or initializes the current one) with `sherpa.toml`, source templates, `rokit.toml`, `pesde.toml`, IDE configs, and an initial Git repository if not already inside one.
 
-Order of operations:
-
-1. Resolve preset/runtime/target/test runner and write `sherpa.toml`.
-2. Scaffold the template files (`src/...`), and `tests/run.luau` when a test runner is selected.
-3. Write `rokit.toml` if it does not exist.
-4. Run `rokit install --no-trust-check` unless `--no-install` is passed.
-5. Run `sync`: generate `.luaurc`, formatting/darklua/Rojo configs, typedefs, `pesde.toml`,
-   `.gitignore`, editor files and tool pins.
-6. If the project is not already inside a Git repository, run `git init` and create the first commit
-   when a git identity is configured. An existing repository (including a parent repository) is
-   left untouched and no automatic commit is made.
-
-`--test=rocale` adds a commented `[tools.rocale]` skeleton to `sherpa.toml`; fill in the Open Cloud
-IDs before running `sherpa test`.
-
-## `sherpa sync`
-
-Flag: `--force-rojo` regenerates `default.project.json` even when one already exists.
-
-Order of operations:
-
-1. Ensure `.sherpa/` exists.
-2. Run the runtime typedef generator in `.sherpa/typedefs`: `lune setup` for Lune,
-   `lute setup --with-luaurc` for Lute. The resulting aliases are merged into `.luaurc`.
-3. Write `.luaurc`, `stylua.toml`, and `.sherpa/darklua.<profile>.json` for every profile.
-4. For Roblox: write `default.project.json` when missing (or forced), link existing package
-   directories into it, and derive `.sherpa/build.project.json` and `.sherpa/dev.project.json`.
-5. Update the `# sherpa` block in `.gitignore`.
-6. Regenerate a managed `rokit.toml`, or add missing pins to a hand-written one.
-7. Generate `pesde.toml` if missing; repair an invalid package name or missing `[indices] default`.
-8. Download `.sherpa/globalTypes.d.luau` for Roblox when it is missing (soft warning on network
-   failure).
-9. Patch VS Code files when `editor.type` is `vscode`.
-10. Store the config hash and version in `.sherpa/state.json`.
-
-## `sherpa dev [--profile=<name>]`
-
-1. Ensure generated files are current.
-2. Run `[hooks].pre_build` tasks; a failure stops dev mode.
-3. Cold start: for Roblox, clean `.sherpa/dist-dev`, refresh `.sherpa/dev.project.json`, refresh
-   `sourcemap.json` when the dev profile's `sourcemap` is enabled or the file is missing, then run
-   darklua into `.sherpa/dist-dev`. Lune/Lute have no cold-start preprocessing.
-4. Start the watcher (80 ms debounce, serialized rebuilds) on `src/`, `sherpa.toml`,
-   `default.project.json` (Roblox) and the directories of watched task globs.
-5. Roblox: start `rojo serve .sherpa/dev.project.json --port <tools.rojo.port>` in the background.
-   Lune/Lute: run the entrypoint once, then rerun it when a source file or the entrypoint changes.
-6. On a change batch, watched tasks that match the changed files run first (a failure skips that
-   rebuild). Then Roblox reruns `rojo sourcemap` for renames and darklua; Lune/Lute rerun the
-   entrypoint only if a file under `src/` (or the entrypoint) changed.
-7. `SIGINT`/`SIGTERM`/`SIGBREAK` stop the watcher and shut down cleanly.
-
-`post_build` hooks are not part of dev mode; they run after `sherpa build` only.
-
-## `sherpa build [--profile=<name>] [--dev]`
-
-Default profile is `prod`. `--profile` accepts `dev`, `prod` or any `[build.profiles.<name>]`.
-
-1. Ensure generated files are current.
-2. Run `[hooks].pre_build`.
-3. Roblox: clean `.sherpa/dist`, refresh `.sherpa/build.project.json`, run `rojo sourcemap`, then
-   darklua with the selected profile into `.sherpa/dist`. If the profile has `output`, run
-   `rojo build .sherpa/build.project.json -o <output>`.
-4. Lune: if `output` is set, `lune build <project.entry> -o <output>` (the standalone binary only
-   works for single-file entrypoints; sherpa warns). Lute: `lute compile <project.entry> --output
-   <output>`.
-5. Run `[hooks].post_build`; its exit code becomes the command's exit code.
-
-The artifact path is the selected profile's `output`. Without `output`, Roblox builds leave the
-darklua tree in `.sherpa/dist`; Lune/Lute report that there is nothing to pre-process.
-
-## `sherpa run [-- args...]`
-
-Lune and Lute only. Ensures generated files are current, then runs the project entrypoint with
-`lune run` or `lute run`. Everything after `--` is forwarded. Roblox projects have no local
-entrypoint; use `sherpa dev` or `sherpa build`.
-
-## `sherpa task [<name>] [-- args...]`
-
-Without a name, prints the `[tasks]` table with watch globs and the `[hooks]` that reference each
-task. With a name, runs its command line through the platform shell (`cmd /c` on Windows, `sh -c`
-elsewhere) from the project root. Arguments after `--` are appended with conservative quoting.
-
-## `sherpa check`
-
-1. Ensure generated files are current.
-2. Run `[hooks].pre_check`.
-3. Roblox only: if `sourcemap.json` is missing, try `rojo sourcemap` (a failure is a warning).
-4. `stylua --check <project.src>` when `[check].format` is true.
-5. `luau-lsp analyze <project.src>` with platform/sourcemap/global types flags appropriate for the
-   runtime.
-6. Lute runtime, `[check].lute` true and Lute available: `lute check <project.src>` and
-   `lute lint <project.src>` (both are reported as separate rows).
-
-All rows are reported together; the exit code is 1 if any row failed.
-
-## `sherpa test [-- args...]`
-
-1. Ensure generated files are current.
-2. Run `[hooks].pre_test`.
-3. Require `[test]` with `runner` and `entrypoint`.
-4. Build the runner command:
-   * `lune`: `lune run <entrypoint> [args...]`
-   * `lute`: `lute <entrypoint> [args...]`
-   * `rocale`: `rocale-cli run --script <entrypoint>` plus options from `[tools.rocale]`, then
-     `[args...]`.
-5. Run with inherited stdio and return the runner's exit code.
-
-For `rocale`:
-
-* `[project].runtime` must be `roblox`;
-* `[tools.rocale]` must exist and must provide `universe_id` and `place_id` to run;
-* other launch options are added from `[tools.rocale]` (`load_project`/`load_place`/`load_version`,
-  `output`, `timeout`, `poll_interval`, `lua_globals`, `binary_output`, `verbose`; see
-  [CONFIG.md](CONFIG.md));
-* the API key comes from `ROBLOX_API_KEY`, or from `--apiKey <key>` after `--`;
-* rocale-cli is pinned as `Roblox/rocale-cli@0.1.3` when it is the selected test runner.
-
-## `sherpa ci`
-
-Strictly sequential and fail-fast:
-
-1. If `pesde.toml` exists and `pesde` is available: `pesde install --locked` when `pesde.lock` exists,
-   otherwise `pesde install`.
-2. `sherpa sync`.
-3. `sherpa check` (including `pre_check`).
-4. `sherpa test` when `[test]` is configured (including `pre_test`).
-5. `sherpa build` with the `prod` profile (including `pre_build`/`post_build`).
-
-The first failing step's exit code is returned.
-
-## `sherpa doctor [--fix]`
-
-Without `--fix`, nothing on disk changes. With `--fix`, it first runs `rokit install
---no-trust-check` when `rokit` and `rokit.toml` exist, then `sync`.
-
-Checks, in order:
-
-* `sherpa.toml` is readable;
-* `git` (warning if missing);
-* every tool pinned for the current preset (listed in `toolchain.doctorTools`), including the
-  runtime, core tools and the selected test runner;
-* `pesde` (expected on `PATH`, not pinned);
-* `rokit` and `rokit.toml`;
-* Rojo Studio plugin for Roblox, or a skip row for other runtimes;
-* test runner binary, and for `rocale` the `[tools.rocale]` IDs and `ROBLOX_API_KEY`;
-* `.luaurc`, the runtime typedef alias, `.sherpa/globalTypes.d.luau` (Roblox), package linking in
-  `default.project.json` (Roblox);
-* `.sherpa/state.json` freshness;
-* editor settings validity.
-
-It returns 1 if any row failed.
-
-## `sherpa hooks install|uninstall`
-
-Resolves the Git hooks directory, then adds/removes a marked block:
-
-```sh
-# >>> sherpa hook >>>
-sherpa check || exit 1
-# <<< sherpa hook <<<
+```bash
+sherpa init                         # Interactive wizard
+sherpa init my-game --preset=roblox-game
+sherpa init . --yes --preset=lute-app --editor=none
 ```
 
-Other hook content is left untouched. On Unix the hook file is made executable.
+**Presets:** `roblox-game`, `roblox-plugin`, `roblox-package`, `lune-app`, `lune-package`, `lute-app`, `lute-package`.
 
-## `sherpa add|install|upgrade`
+**Flags:**
+* `--preset=<name>` — Select runtime, target, and default test runner.
+* `--runtime=<runtime>` — Override runtime (`roblox`, `lune`, `lute`; must match preset if both are given).
+* `--target=<target>` — Override target (`game`, `plugin`, `package`, `general`).
+* `--test=<runner>` — Set test runner (`lune`, `lute`, `rocale`). Selecting `rocale` adds a commented `[tools.rocale]` skeleton to `sherpa.toml`.
+* `--editor=<editor>` — Configure IDE integration (`vscode`, `zed`, `neovim`, `none`).
+* `--name=<name>` — Set `[project].name` explicitly.
+* `--yes` — Skip interactive prompts and use defaults.
+* `--force` — Overwrite an existing `sherpa.toml`.
+* `--no-install` — Skip running `rokit install --no-trust-check` after scaffolding.
 
-Passes the subcommand and its arguments straight to `pesde` with inherited stdio, from the project
-root. A failed pesde call returns its exit code immediately.
+---
 
-On success, sherpa:
+### `sherpa sync`
+Synchronizes all derived files from `sherpa.toml`: updates `.luaurc` (aliases, runtime typedefs, strict mode), `stylua.toml`, Darklua profiles, Rojo project trees, `.gitignore`, `rokit.toml` pins, `pesde.toml`, Roblox `globalTypes.d.luau`, and `.vscode/*` settings.
 
-1. refreshes generated files when the state hash changed (the hash includes package-directory
-   presence, so a new `roblox_packages/`, `roblox_server_packages/` or `luau_packages/` triggers a
-   sync and `.luaurc` package aliases appear);
-2. for Roblox, links existing package directories into `default.project.json`;
-3. for Roblox, regenerates `sourcemap.json` (warning on failure).
-
-`pesde` is deliberately unpinned in `rokit.toml`; install it with `pesde self install` or
-`rokit add pesde-pkg/pesde`. See [CONFIG.md](CONFIG.md) for the generated `pesde.toml` structure.
-
-## `sherpa metadata [--format-version=1]`
-
-Prints the normalized project state as deterministic JSON (sorted object keys) and exits 0. The
-current output contract is `format_version: 1`; an unknown `--format-version` is a usage error.
-
-The document contains:
-
-* `project`, `aliases`, `editor`, `build`, `tasks`, `hooks`, `test`, `check` and `tools` with
-  defaults applied; `build.dev`, `build.prod` and every named profile are already resolved through
-  `inherits`;
-* `plugins` — every raw `[plugins.<name>]` table from `sherpa.toml`;
-* `paths` — absolute paths to the project root, manifest, `.sherpa/`, sources, entrypoint,
-  `sourcemap.json`, build/dev project files, `globalTypes.d.luau`, `state.json` and the three
-  package directories.
-
-```
-$ sherpa metadata --format-version=1 | jq '.paths.sourcemap'
-"C:/work/demo/sourcemap.json"
+```bash
+sherpa sync
+sherpa sync --force-rojo
 ```
 
-## `sherpa <name>` (external commands)
+**Flags:**
+* `--force-rojo` — Overwrite `default.project.json` even if it already exists.
 
-If a command is not built in, sherpa looks for `sherpa-<name>` in `.sherpa/bin/` and then `PATH`
-(with `.exe`, `.cmd`, `.bat`, `.com` candidates on Windows). It forwards the raw argument tail,
-keeps stdio attached, leaves the working directory at the caller's directory and propagates the exit
-code. `sherpa help` lists discovered plugins under `External commands:`.
+---
 
-When a valid project is found, sherpa also injects read-only context as environment variables:
+## Development & Building
 
-| Variable | Value |
-| :--- | :--- |
-| `SHERPA_MANIFEST_PATH` | Absolute path to `sherpa.toml`. |
-| `SHERPA_PROJECT_ROOT` | Absolute project root. |
-| `SHERPA_PROJECT_NAME` | Normalized `[project].name`. |
-| `SHERPA_RUNTIME` | `roblox`, `lune` or `lute`. |
-| `SHERPA_TARGET` | `game`, `plugin`, `package` or `general`. |
-| `SHERPA_SRC_DIR` | Absolute `[project].src` path. |
-| `SHERPA_ENTRY` | Absolute `[project].entry` path. |
-| `SHERPA_CACHE_DIR` | Absolute `.sherpa/` directory. |
-| `SHERPA_SOURCEMAP_PATH` | Absolute `sourcemap.json` path (Roblox runtime only). |
-| `SHERPA_BIN` | Absolute path of the invoking executable. |
-| `SHERPA_SYNC_NEEDED` | `1` when generated files are stale or missing, otherwise `0`. |
-| `SHERPA_PLUGIN_CONFIG` | JSON object from `[plugins.<name>]` for this plugin; `{}` if absent. |
+### `sherpa dev [--profile=<name>]`
+Starts a serialized, race-free watch loop over `src/`, `sherpa.toml`, `default.project.json`, and watched task globs (80 ms debounce). Runs `[hooks].pre_build` on startup.
 
-The variables are a snapshot, not a lock: run `sherpa sync` when `SHERPA_SYNC_NEEDED=1` before
-relying on generated files. `SHERPA_PLUGIN_CONFIG` is untrusted plugin-owned data; parse it as JSON
-and validate its schema in the plugin. Plugins are ordinary processes with the user's permissions
-and are not sandboxed.
+* **Roblox:** Generates `sourcemap.json`, compiles through Darklua into `.sherpa/dist-dev`, and starts `rojo serve` on `[tools.rojo].port`. Re-runs `rojo sourcemap` and Darklua cleanly on file changes.
+* **Lune / Lute:** Runs the entrypoint immediately and restarts it whenever source files change.
 
-Outside a project (or when `sherpa.toml` cannot be loaded) an external command from `PATH` still
-runs, but project-specific variables are not injected. `sherpa metadata` exposes the same context as
-JSON; see [CONFIG.md](CONFIG.md#pluginsname) for the `[plugins.<name>]` config section.
+```bash
+sherpa dev
+sherpa dev --profile=staging
+```
 
-## `sherpa help [command]`
+**Flags:**
+* `--profile=<name>` — Use a specific build profile (defaults to `dev`).
+* `--dev` — Legacy alias for `--profile=dev`.
 
-Prints the command list and flags, or one command's usage and details. `--help` is equivalent.
+*(Note: `[hooks].post_build` does not run during `sherpa dev`.)*
 
-## Tools sherpa drives
+---
 
-| Tool | Role | Version |
+### `sherpa build [--profile=<name>]`
+Executes a one-shot build using the selected profile (`prod` by default), wrapped by `[hooks].pre_build` and `[hooks].post_build`.
+
+* **Roblox:** Processes `src/` with Darklua into `.sherpa/dist` and builds the target `.rbxl`/`.rbxm` file via `rojo build` if `output` is configured.
+* **Lune / Lute:** Compiles `[project].entry` into a standalone executable via `lune build` or `lute compile` when `output` is set.
+
+```bash
+sherpa build
+sherpa build --profile=staging
+sherpa build --dev
+```
+
+**Flags:**
+* `--profile=<name>` — Select `dev`, `prod`, or any custom `[build.profiles.<name>]`.
+* `--dev` — Alias for `--profile=dev`.
+
+---
+
+### `sherpa run [-- args...]`
+*(Lune and Lute only)* Executes `[project].entry` once via `lune run` or `lute run`. Arguments after `--` are forwarded verbatim to your script.
+
+```bash
+sherpa run -- --port 8080 --verbose
+```
+
+---
+
+### `sherpa task [<name>] [-- args...]`
+Lists all configured `[tasks]` and `[hooks]` when called without arguments, or executes a named task from the project root via the platform shell (`sh -c` on Unix, `cmd /c` on Windows).
+
+```bash
+sherpa task                         # List all tasks and bound hooks
+sherpa task gen -- --watch
+```
+
+---
+
+## Quality, Testing & CI
+
+### `sherpa check`
+Runs static quality gates after executing `[hooks].pre_check` (and updating `sourcemap.json` on Roblox if missing):
+1. `stylua --check` *(when `[check].format = true`)*
+2. `luau-lsp analyze` *(configured for your runtime, sourcemap, and global types)*
+3. `lute check` & `lute lint` *(on Lute runtime when `[check].lute = true`)*
+
+All checks run together; exits with code `1` if any gate fails.
+
+```bash
+sherpa check
+```
+
+---
+
+### `sherpa test [-- args...]`
+Runs `[hooks].pre_test` and invokes the test runner configured in `[test]` with inherited stdio, forwarding any trailing arguments after `--`.
+
+```bash
+sherpa test
+sherpa test -- --filter="combat"
+```
+
+* **`lune`:** Runs `lune run <entrypoint> [args...]`.
+* **`lute`:** Runs `lute <entrypoint> [args...]`.
+* **`rocale`:** Runs `rocale-cli run --script <entrypoint>` with `[tools.rocale]` options. Requires `ROBLOX_API_KEY` in the environment (or `--apiKey <key>` passed after `--`).
+
+---
+
+### `sherpa ci`
+Runs a strict, fail-fast pipeline suitable for continuous integration, exiting immediately on the first non-zero status code:
+
+1. `pesde install --locked` *(or `pesde install` if no lockfile exists)*
+2. `sherpa sync`
+3. `sherpa check`
+4. `sherpa test` *(if `[test]` is configured)*
+5. `sherpa build` *(using the `prod` profile)*
+
+```bash
+sherpa ci
+```
+
+---
+
+## Tooling, Diagnostics & Extensions
+
+### `sherpa add | install | upgrade [args...]`
+Passes dependency commands directly to `pesde` with full TTY support. On success, Sherpa automatically refreshes `.luaurc` package aliases, links `roblox_packages` / `roblox_server_packages` into `default.project.json`, and regenerates `sourcemap.json`.
+
+```bash
+sherpa add pesde/luau_signal
+sherpa install
+sherpa upgrade
+```
+
+---
+
+### `sherpa doctor [--fix]`
+Inspects your project and environment: checks `sherpa.toml` syntax, `git`, pinned Rokit tools, `pesde` on `PATH`, the Rojo Studio plugin *(Roblox)*, test runner configuration, `.luaurc`, typedefs, and `.sherpa/state.json` freshness.
+
+```bash
+sherpa doctor
+sherpa doctor --fix
+```
+
+**Flags:**
+* `--fix` — Runs `rokit install --no-trust-check` and `sherpa sync` before running diagnostics.
+
+---
+
+### `sherpa hooks install | uninstall`
+Safely adds or removes a `# >>> sherpa hook >>>` block inside `.git/hooks/pre-commit` that runs `sherpa check`, preserving any existing hook logic.
+
+```bash
+sherpa hooks install
+sherpa hooks uninstall
+```
+
+---
+
+### `sherpa metadata [--format-version=1]`
+Outputs the normalized project configuration (with defaults and profile inheritance resolved), raw `[plugins.<name>]` tables, and absolute project paths as deterministic JSON.
+
+```bash
+sherpa metadata --format-version=1
+```
+
+---
+
+### `sherpa <name> [args...]`
+Executes an external `sherpa-<name>` plugin binary found in `.sherpa/bin/` or `PATH`, injecting `SHERPA_*` project environment variables. See [Plugins & External Subcommands](PLUGINS.md) for the full extension contract.
+
+---
+
+## Managed Tool Versions
+
+Sherpa pins the required subset of tools per preset in `rokit.toml` (`pesde` is resolved from `PATH`):
+
+| Tool | Role | Pinned Version |
 | :--- | :--- | :--- |
-| **Lute** | Runtime sherpa runs on; `lute check`/`lute lint` gates, `lute setup` types, `lute compile` | `1.0.1-nightly.20261210` |
-| **Lune** | `lune run`, `lune setup` types, `lune build` | `0.10.5` |
+| **Lute** | Runtime, `lute check`/`lint`, `lute setup`, `lute compile` | `1.0.1-nightly.20261210` |
+| **Lune** | Runtime, `lune run`, `lune setup`, `lune build` | `0.10.5` |
 | **Rojo** | `rojo serve`, `rojo build`, `rojo sourcemap` | `7.7.1` |
-| **darklua** | require conversion, defines, constant folding, minification | `0.19.0` |
-| **StyLua** | formatting and the `stylua --check` gate | `2.6.0` |
-| **luau-lsp** | type analysis and Roblox global typedefs | `1.70.1` |
-| **pesde** | dependency management | `0.7.6` (PATH tool) |
-| **rokit** | toolchain pins and installation | `1.2.0` (PATH tool) |
-| **rocale-cli** | Open Cloud test runner for Roblox projects | `0.1.3` |
-| **Git** | `pre-commit` hook and initial commit | any |
-
-`sherpa init` / `sync` writes `rokit.toml` with only what the preset needs: `stylua` and `luau-lsp`
-everywhere; `rojo` + `darklua` for Roblox; `lune` for Lune; `lute` for Lute; plus the selected test
-runner (`lute`, `lune` or `rocale-cli`). `pesde` is never pinned.
+| **darklua** | Require conversion, constant folding, minification | `0.19.0` |
+| **StyLua** | Code formatting and `stylua --check` gate | `2.6.0` |
+| **luau-lsp** | Static type analysis and Roblox global typedefs | `1.70.1` |
+| **rocale-cli** | Roblox Open Cloud test runner | `0.1.3` |
+| **rokit** | Toolchain version manager | `1.2.0` *(PATH)* |
+| **pesde** | Package manager | `0.7.6` *(PATH)* |

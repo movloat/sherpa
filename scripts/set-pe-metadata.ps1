@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-Stamps the Windows executable metadata required by the SignPath signing policy.
+Stamps product, version and description metadata on the Windows release executable.
 
 .DESCRIPTION
 Lute appends its bytecode bundle after the PE image. rcedit rewrites the PE resource section and
@@ -23,7 +23,7 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 if ($Version -notmatch '^\d+\.\d+\.\d+$') {
-    throw "Version must have three numeric components (for example 0.1.4), got '$Version'."
+    throw "Version must have three numeric components (for example 1.0.0), got '$Version'."
 }
 
 $magic = [System.Text.Encoding]::ASCII.GetBytes("LUTEBYTE")

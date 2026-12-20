@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/img/logo.svg" alt="Sherpa Logo" width="120">
   <h1>Sherpa</h1>
-  <p><strong>Luau CLI orchestrator and toolchain manager</strong></p>
+  <p><strong>Project and pipeline orchestrator for the Luau programming language</strong></p>
 
 
   <p>
@@ -12,130 +12,151 @@
   </p>
 </div>
 
-*Think of it like **Vite** or **Cargo**, but for the **Luau** ecosystem.*
 
-<hr>
 
-▸ [Installation](#installation)<br>
-▸ [Quick start](#quick-start)<br>
-▸ [Concept and roadmap](docs/CONCEPT.md)<br>
-▸ [Commands](docs/COMMANDS.md)<br>
-▸ [Configuration](docs/CONFIG.md)<br>
-▸ [Contributing](CONTRIBUTING.md)<br>
-▸ [Code signing policy](docs/CODE_SIGNING_POLICY.md)
+Sherpa replaces manual glue scripts and fragmented tool configs with a single `sherpa.toml` and command line interface (CLI) across **Roblox**, **Lune**, and **Lute**.
+ > *Think of it as **Cargo** in ergonomics and **Vite** under the hood, tailored for **Luau**'s specifics.*
 
-<hr>
+* [Why Sherpa?](#why-sherpa)
+* [Quick Start](#quick-start)
+* [Configuration (`sherpa.toml`)](#configuration-sherpatoml)
+* [Installation](#installation)
+* [Documentation](#documentation)
+
+---
+
+## Why Sherpa?
+
+**Orchestrates your entire toolchain:**
+`Rojo` · `Darklua` · `StyLua` · `luau-lsp` · `pesde` · `Rokit` · `Lune` · `Lute` · `rocale-cli` · `Git` · `Editor`
+
+Existing tools solve isolated problems—installing binaries, fetching packages, or defining Luau aliases—leaving you to wire up configs, watchers, and IDE settings by hand. Sherpa connects the whole stack and adds workflow features you won't even find in Cargo:
+
+* **One config, zero boilerplate:** Edit `sherpa.toml` and Sherpa generates `.luaurc`, `stylua.toml`, `default.project.json`, Darklua rules, and `rokit.toml` pins automatically.
+* **Race-free dev pipeline (`sherpa dev`):** Runs steps in strict sequence (`file change` → watched tasks → `rojo sourcemap` → `darklua` → `rojo serve`) so your build never serves half-processed files.
+* **Built-in task runner & file watchers:** Define `[tasks]` with `watch` globs and lifecycle `[hooks]` (`pre_build`, `post_build`, `pre_check`, `pre_test`) right inside `sherpa.toml`—no external Makefiles or task runners needed.
+* **Composable build profiles:** Inherit and override build settings (`[build.profiles.staging]` with `inherits = "prod"`), injecting custom `define` constants and outputting per-profile artifacts.
+* **Automatic IDE & package wiring:** Installing a `pesde` package (`sherpa add`) automatically links `roblox_packages` into Rojo, updates `.luaurc` aliases, syncs runtime typedefs (`Lune`/`Lute`/`Roblox`), and nests generated clutter under `sherpa.toml` in VS Code.
+* **Language-agnostic plugin system:** Drop any executable named `sherpa-<name>` into `.sherpa/bin/` or `PATH` to extend the CLI with full `SHERPA_*` project context and deterministic `sherpa metadata` JSON.
+
+---
+
+## Quick Start
+
+```bash
+# 1. Create a project (presets: roblox-game, roblox-plugin, roblox-package, lune-app, lute-app, etc.)
+sherpa init my-game
+cd my-game
+
+# 2. Start dev mode (Rojo + Darklua watcher on Roblox; auto-rerun on Lune/Lute)
+sherpa dev
+
+# 3. Run formatting, type-checking, and tests
+sherpa check
+sherpa test
+
+# 4. Build a production artifact (.rbxl / .rbxm / standalone binary)
+sherpa build
+```
+
+---
+
+## Configuration (`sherpa.toml`)
+
+```toml
+[project]
+name = "my-game"
+runtime = "roblox"          # "roblox" | "lune" | "lute"
+target = "game"             # "game" | "plugin" | "package" | "general"
+
+[aliases]
+shared = "src/shared"
+server = "src/server"
+client = "src/client"
+
+[build.prod]
+minify = true
+inline_constants = true
+define = { DEV = false }
+output = "build/game.rbxl"
+
+[build.profiles.staging]
+inherits = "prod"
+output = "build/staging.rbxl"
+define = { DEV = true }
+
+[tasks]
+gen = { cmd = "lute run scripts/gen.luau", watch = ["data/**/*.json"] }
+
+[hooks]
+pre_build = ["gen"]
+
+[test]
+runner = "lute"             # "lune" | "lute" | "rocale"
+entrypoint = "tests/run.luau"
+
+[editor]
+type = "vscode"             # auto-configures extensions, tasks, and file nesting
+```
+
+---
 
 ## Installation
 
-### Recommended: Rokit
-
-Install sherpa globally through [Rokit](https://github.com/rojo-rbx/rokit):
-
+### Rokit (Recommended)
 ```bash
 rokit add --global movloat/sherpa
 ```
 
-Or pin it in a project's `rokit.toml`:
+### WinGet (Windows) — pending moderation
+The initial `movloat.sherpa` manifest is still awaiting moderation in
+[microsoft/winget-pkgs#509752](https://github.com/microsoft/winget-pkgs/pull/509752). Once that pull
+request is merged, install with:
 
-```toml
-[tools]
-sherpa = "movloat/sherpa@0.1.4"
+```powershell
+winget install movloat.sherpa
 ```
 
-and run `rokit install`. Rokit may ask you to trust `movloat/sherpa` on first install.
+### Homebrew (Linux)
+```bash
+brew install movloat/tap/sherpa
+```
 
-Windows binaries are currently unsigned; SignPath signing is deferred. See the
-[code signing policy](docs/CODE_SIGNING_POLICY.md).
-
-### Linux install script
-
+### Shell script (Linux)
 ```bash
 curl -fsSL https://raw.githubusercontent.com/movloat/sherpa/main/install.sh | sh
 ```
 
-The script installs `sherpa` into `$HOME/.local/bin` by default and verifies `SHA256SUMS` when the
-release publishes one. Use `--version <version>` or `--dir <directory>` to override the release or
-installation directory. See [install.sh](install.sh) for the script itself.
+<details>
+<summary>Manual binary download & PATH setup</summary>
 
-WinGet (`movloat.sherpa`) and Homebrew tap packages are being prepared but are not published yet; the
-manifests and update workflows are documented in [packaging/README.md](packaging/README.md).
+Download the archive for your OS from the [releases page](https://github.com/movloat/sherpa/releases) and place the binary on your `PATH`.
 
-### Manual download
-
-Download the binary for your platform from the
-[releases page](https://github.com/movloat/sherpa/releases) and put it on your `PATH`.
-
-### bash / zsh
-
+**bash / zsh:**
 ```bash
 mkdir -p ~/.local/bin
 cp sherpa-linux-x86_64 ~/.local/bin/sherpa
 chmod +x ~/.local/bin/sherpa
-export PATH="$HOME/.local/bin:$PATH"
-# persist it
-echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc   # or ~/.zshrc
+echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc
 ```
 
-### PowerShell
-
+**PowerShell:**
 ```powershell
 New-Item -ItemType Directory -Force "$HOME\bin" | Out-Null
 Copy-Item .\sherpa-windows-x86_64.exe "$HOME\bin\sherpa.exe"
-$env:PATH = "$HOME\bin;$env:PATH"
-# persist for the current user
-[Environment]::SetEnvironmentVariable(
-  "Path",
-  [Environment]::GetEnvironmentVariable("Path", "User") + ";$HOME\bin",
-  "User"
-)
+[Environment]::SetEnvironmentVariable("Path", [Environment]::GetEnvironmentVariable("Path", "User") + ";$HOME\bin", "User")
 ```
+</details>
 
-Verify the install:
+---
 
-```bash
-sherpa --version
-sherpa help
-```
+## Documentation
 
-## Quick start
-
-```bash
-sherpa init                     # preset wizard
-sherpa init demo --preset=lute-app
-sherpa init . --yes --preset=roblox-game --editor=none
-
-cd demo
-sherpa dev                      # roblox: rojo serve + watcher; lune/lute: rerun on change
-sherpa run -- --flag            # lune/lute only
-sherpa build                    # with the profile's output
-sherpa check                    # stylua + luau-lsp (+ lute check/lint on Lute)
-sherpa test                     # runner from [test]
-sherpa ci                       # pesde install -> sync -> check -> test -> build
-sherpa doctor --fix             # inspect and repair the environment
-```
-
-## Building from source
-
-Requires [rokit](https://github.com/rojo-rbx/rokit); the toolchain is pinned in
-[rokit.toml](rokit.toml):
-
-```bash
-rokit install
-lute setup
-lute check src tests
-lute lint src tests
-stylua --check src tests
-lute run tests/run.luau
-lute compile src/main.luau --output build/sherpa
-```
-
-## Vendored code
-
-`vendor/batteries/` is a snapshot of the `batteries` library from the Lute repository (MIT).
-Details and re-sync instructions: [vendor/NOTICE.md](vendor/NOTICE.md).
+* **[Commands Reference](docs/COMMANDS.md)** — Full list of CLI commands, flags, and CI workflows.
+* **[Configuration Reference](docs/CONFIG.md)** — Every `sherpa.toml` section, build profiles, tasks, hooks, and presets.
+* **[Plugins & Extensions](docs/PLUGINS.md)** — Writing custom `sherpa-<name>` subcommands and reading `SHERPA_*` context.
+* **[Contributing](CONTRIBUTING.md)** — Building Sherpa from source, architecture overview, and test gates.
 
 ## License
 
-[MIT](LICENSE). Vendored Lute code is covered by its own MIT license —
-see [vendor/LICENSE.lute](vendor/LICENSE.lute).
+[MIT](LICENSE). Vendored Lute batteries are covered by their own MIT license ([vendor/LICENSE.lute](vendor/LICENSE.lute)).

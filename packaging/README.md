@@ -1,8 +1,7 @@
 # Distribution packaging
 
 This directory contains the package-manager inputs for the releases produced by
-`.github/workflows/release.yml`. Binary signing (SignPath) is deferred; the Windows executable is
-currently unsigned.
+`.github/workflows/release.yml`. Release binaries are currently unsigned.
 
 ## Linux install script
 
@@ -27,6 +26,11 @@ under:
 packaging/winget/manifests/m/movloat/sherpa/0.1.4/
 ```
 
+The initial submission is pending moderation at
+<https://github.com/microsoft/winget-pkgs/pull/509752>. The `winget` job in the Release workflow is
+skipped while the repository variable `WINGET_ENABLED` is unset; neither that variable nor the
+`WINGET_TOKEN` secret is configured yet, so v1.0.0 and later tags publish without touching WinGet.
+
 The first version must be submitted manually once, because `winget-releaser` updates an existing
 package and does not create the first entry:
 
@@ -37,8 +41,8 @@ package and does not create the first entry:
 3. Validate the folder with `winget validate <folder>` on Windows if available, and open a pull
    request to `microsoft/winget-pkgs`.
 4. After the package is accepted, create a GitHub Actions secret `WINGET_TOKEN` with a **classic**
-   PAT that has `public_repo` and `workflow` scopes, and a repository variable
-   `WINGET_ENABLED=true`.
+   PAT that has `public_repo` and `workflow` scopes, and set the repository variable
+   `WINGET_ENABLED=true`. Future releases then update `movloat.sherpa` automatically.
 
 The `winget` job in the Release workflow then publishes future tags through
 `vedantmgoyal9/winget-releaser`. It uses `installers-regex: \.exe$` and keeps the five most recent
@@ -46,11 +50,12 @@ versions. The package manifest uses `InstallerType: portable` and installs the `
 
 ## Homebrew tap
 
-The tap is expected at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
+The tap lives at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
 The formula is Linux-only because the current prebuilt release targets Linux x86_64.
 
-The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the bootstrap formula for v0.1.4.
-To create the tap:
+The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the bootstrap formula from the
+initial v0.1.4 tap setup. The Release workflow updates the tap for every new `v*` tag while
+`HOMEBREW_TAP_ENABLED=true`. To recreate the tap from scratch:
 
 1. Create the public repository `movloat/homebrew-tap`.
 2. Copy `packaging/homebrew/Formula/sherpa.rb` to `Formula/sherpa.rb` in the tap and push it.

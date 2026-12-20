@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## v1.0.0 - project metadata, plugins and distribution
+
+Released 2026-12-20, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+A distribution and extensibility release: projects can inspect their normalized context through
+`sherpa metadata` and external subcommands, the documentation set was rebuilt around a landing-page
+README, and release automation ships Linux and Windows binaries with package-manager inputs.
+
 ### Added
 
 * **Project metadata and plugin context.** `sherpa metadata [--format-version=1]` prints normalized
@@ -11,27 +19,37 @@
 * **`[plugins.<name>]` configuration.** The section is reserved for plugin-owned tables; sherpa
   preserves its contents without validating the schema and exposes it through `sherpa metadata`
   and `SHERPA_PLUGIN_CONFIG`.
-* **Contributing and signing documentation.** Added `CONTRIBUTING.md`, the code signing policy,
-  the SignPath application pack, an artifact configuration and a guarded release-workflow signing
-  step. Signing is deferred and stays inactive until SignPath approval and explicit repository
-  configuration.
+* **Contributing and plugin documentation.** Added `CONTRIBUTING.md` and `docs/PLUGINS.md`,
+  rewrote `README.md`, `docs/COMMANDS.md` and `docs/CONFIG.md`, refreshed the logo, and removed the
+  old `docs/CONCEPT.md`.
 * **Windows PE metadata.** Release builds stamp `ProductName`, product/file version, company,
   copyright and original filename on the executable; the Lute bytecode payload is preserved.
 * **Linux install script.** `install.sh` installs `sherpa-linux-x86_64` from the latest or a pinned
   release into `$HOME/.local/bin`, with optional `SHA256SUMS` verification.
+* **Rokit-compatible zip archives.** The Release workflow publishes `sherpa-windows-x86_64.zip` and
+  `sherpa-linux-x86_64.zip` next to the raw binaries, and the README documents
+  `rokit add --global movloat/sherpa`.
 * **Distribution packaging.** Added initial WinGet manifests (`movloat.sherpa`), a Homebrew tap
   formula/template, release jobs for updating both, and `SHA256SUMS` generation in the Release
   workflow. WinGet and Homebrew automation is guarded by `WINGET_ENABLED` and
-  `HOMEBREW_TAP_ENABLED`.
+  `HOMEBREW_TAP_ENABLED`. The initial WinGet manifest pull request
+  (<https://github.com/microsoft/winget-pkgs/pull/509752>) is pending moderation, so the WinGet
+  variable and secret are intentionally unset and the job is skipped until the package is accepted.
 
 ### Changed
 
-* `docs/CONCEPT.md` now documents the three-layer extensibility model (toolchain, tasks, external
-  subcommands), the plugin metadata contract and the `[plugins.<name>]` section.
-* The roadmap is now organized by capability track (MVP, Tasks, External subcommands/plugins,
-  Workspaces, Plugin registry); `sherpa logs` and additional editor support moved to minor releases.
-* The Release workflow keeps unsigned artifacts on the existing path until SignPath signing is
-  explicitly enabled.
+* Documentation is organized around a landing-page `README.md` with installation and doc links;
+  `CONTRIBUTING.md` covers architecture and quality gates, and `docs/PLUGINS.md` documents the
+  external subcommand contract.
+* The Release workflow publishes `docs/release-notes/<tag>.md` as the release body, generates
+  `SHA256SUMS`, and keeps WinGet and Homebrew publishing opt-in.
+* `README.md` marks WinGet as pending moderation until `microsoft/winget-pkgs#509752` is merged.
+
+### Removed
+
+* Deferred Windows code-signing preparation documentation, artifact configuration and workflow
+  steps; release binaries remain unsigned.
+* `docs/CONCEPT.md`, replaced by `README.md`, `CONTRIBUTING.md` and `docs/PLUGINS.md`.
 
 ## v0.1.4 - modern Luau, split documentation, tool and preset audit
 
