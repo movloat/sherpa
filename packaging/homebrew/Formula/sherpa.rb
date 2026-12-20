@@ -1,10 +1,10 @@
 class Sherpa < Formula
   desc "CLI orchestrator and toolchain manager for Luau"
   homepage "https://github.com/movloat/sherpa"
-  url "https://github.com/movloat/sherpa/releases/download/v0.1.4/sherpa-linux-x86_64.zip"
-  sha256 "34413238c2e119aca8e2f1dac5b7bbc58b69c446a7dd79bccfe13fc13105c458"
+  url "https://github.com/movloat/sherpa/releases/download/v1.0.0/sherpa-linux-x86_64.zip"
+  sha256 "8af083c14a45877ae39dc8a2da15c878e524170ed85fa8badee6330275d76b8d"
   license "MIT"
-  version "0.1.4"
+  version "1.0.0"
 
   depends_on :linux
   depends_on arch: :x86_64

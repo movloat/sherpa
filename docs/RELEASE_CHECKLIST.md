@@ -54,20 +54,20 @@ commands are listed so the check can be repeated.
 | 4.2 | Release workflow builds binaries, generates `SHA256SUMS` and publishes assets | ✅ `.github/workflows/release.yml` |
 | 4.3 | Release workflow publishes the tag's release notes file as the release body | ✅ `docs/release-notes/<tag>.md` |
 | 4.4 | WinGet publisher is skipped without `WINGET_ENABLED` | ✅ job condition is gated by `vars.WINGET_ENABLED == 'true'`; variable and secret are unset while `microsoft/winget-pkgs#509752` is pending moderation |
-| 4.5 | Homebrew publisher is gated by `HOMEBREW_TAP_ENABLED` | ✅ repository variable `HOMEBREW_TAP_ENABLED=true` and `HOMEBREW_TAP_TOKEN` secret are configured |
-| 4.6 | CI run on `main` is green | ⏳ recorded after the v1.0.0 push |
-| 4.7 | Release workflow ran on the `v1.0.0` tag | ⏳ recorded after the v1.0.0 tag |
-| 4.8 | Released artifacts are valid | ⏳ recorded after the v1.0.0 tag |
+| 4.5 | Homebrew publisher is gated by `HOMEBREW_TAP_ENABLED` | ✅ repository variable `HOMEBREW_TAP_ENABLED=true` and `HOMEBREW_TAP_TOKEN` secret are configured; the v1.0.0 run updated `movloat/homebrew-tap` `Formula/sherpa.rb` to `1.0.0` |
+| 4.6 | CI run on `main` is green | ✅ run [50569939072](https://github.com/movloat/sherpa/actions/runs/50569939072), commit `5288085`: Ubuntu and Windows jobs green |
+| 4.7 | Release workflow ran on the `v1.0.0` tag | ✅ run [50569943366](https://github.com/movloat/sherpa/actions/runs/50569943366): linux + windows builds, smoke tests, `publish release` and Homebrew update succeeded; the WinGet job was skipped as expected |
+| 4.8 | Released artifacts are valid | ✅ Windows `sherpa-windows-x86_64.exe` (8 565 006 B, SHA-256 `e16d5de4…34719`) prints `sherpa 1.0.0` and carries PE metadata `ProductName=sherpa`, `ProductVersion=1.0.0`; Linux `sherpa-linux-x86_64` (10 419 454 B, SHA-256 `ff7c1c01…311e8`) passed the workflow smoke test; both zip assets and `SHA256SUMS` are attached |
 
 ## 5. Release mechanics
 
 | # | Check | Result |
 | :--- | :--- | :--- |
 | 5.1 | Version is `1.0.0` everywhere | ✅ `src/version.luau`, `CHANGELOG.md`, release notes |
-| 5.2 | Git tag matches the release | ⏳ recorded after tagging `v1.0.0` |
+| 5.2 | Git tag matches the release | ✅ annotated tag `v1.0.0` points at commit `5288085` |
 | 5.3 | Repository metadata (description, topics) | ✅ carried over from v0.1.4 |
 | 5.4 | Release notes | ✅ [docs/release-notes/v1.0.0.md](release-notes/v1.0.0.md), published as the release body |
-| 5.5 | Release URL | ⏳ recorded after the v1.0.0 release |
+| 5.5 | Release URL | ✅ <https://github.com/movloat/sherpa/releases/tag/v1.0.0> |
 
 ## 6. Known limitations (accepted for v1.0.0)
 

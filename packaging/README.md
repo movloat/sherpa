@@ -53,8 +53,8 @@ versions. The package manifest uses `InstallerType: portable` and installs the `
 The tap lives at <https://github.com/movloat/homebrew-tap> with a `Formula/sherpa.rb` file.
 The formula is Linux-only because the current prebuilt release targets Linux x86_64.
 
-The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the bootstrap formula from the
-initial v0.1.4 tap setup. The Release workflow updates the tap for every new `v*` tag while
+The checked-in [Formula/sherpa.rb](homebrew/Formula/sherpa.rb) is the rendered formula for the
+latest release. The Release workflow updates the tap for every new `v*` tag while
 `HOMEBREW_TAP_ENABLED=true`. To recreate the tap from scratch:
 
 1. Create the public repository `movloat/homebrew-tap`.
