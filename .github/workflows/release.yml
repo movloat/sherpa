@@ -72,6 +72,19 @@ jobs:
         shell: pwsh
         run: echo "$env:USERPROFILE\.rokit\bin" >> $env:GITHUB_PATH
 
+      - name: Authenticate rokit (unix)
+        if: runner.os != 'Windows'
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+        run: rokit authenticate github --token "$GITHUB_PAT"
+
+      - name: Authenticate rokit (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+        run: rokit authenticate github --token "$env:GITHUB_PAT"
+
       - name: Install toolchain
         run: rokit install --no-trust-check
 
