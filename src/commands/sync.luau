@@ -14,6 +14,7 @@ const luaurcGenerator = require("@generators/luaurc")
 const rojoGenerator = require("@generators/rojo")
 const pesdeGenerator = require("@generators/pesde")
 const rokitGenerator = require("@generators/rokit")
+const schemaGenerator = require("@core/schema")
 const state = require("@core/state")
 const styluaGenerator = require("@generators/stylua")
 const typedefs = require("@core/typedefs")
@@ -81,6 +82,7 @@ function Sync.run(ctx: types.ProjectContext, options: Options?): Summary
 
 	writeTracked(ctx, ".luaurc", luaurcGenerator.generate(ctx, runtimeAliases), summary)
 	writeTracked(ctx, "stylua.toml", styluaGenerator.generate(ctx), summary)
+	writeTracked(ctx, ".sherpa/sherpa.schema.json", schemaGenerator.generate(), summary)
 
 	for _, profileName in configModule.profileNames(ctx.config) do
 		const profile = configModule.buildProfile(ctx.config, profileName) :: types.BuildProfileConfig

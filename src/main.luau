@@ -6,6 +6,7 @@ const args = require("@utils/args")
 const build = require("@commands/build")
 const check = require("@commands/check")
 const ci = require("@commands/ci")
+const completionsCommand = require("@commands/completions")
 const config = require("@core/config")
 const context = require("@core/context")
 const create = require("@commands/create")
@@ -19,7 +20,9 @@ const metadataCommand = require("@commands/metadata")
 const pkg = require("@commands/pkg")
 const run = require("@commands/run")
 const runner = require("@tools/runner")
+const schemaCommand = require("@commands/schema")
 const sync = require("@commands/sync")
+const suggest = require("@utils/suggest")
 const task = require("@commands/task")
 const test = require("@commands/test")
 const types = require("@src/types")
@@ -157,6 +160,16 @@ const COMMANDS: { [string]: CommandDoc } = {
 		summary = "print normalized project metadata as JSON",
 		details = "Prints the resolved config, build profiles, raw `[plugins.<name>]` tables and absolute derived paths. `--format-version=1` is the current contract; external subcommands receive the same data through `SHERPA_*` environment variables.",
 	},
+	schema = {
+		usage = "schema",
+		summary = "print the JSON Schema for sherpa.toml",
+		details = "Prints the Draft-07 JSON Schema for `sherpa.toml` to stdout. `sherpa sync` writes the same schema to `.sherpa/sherpa.schema.json`; new projects reference it with a `#:schema` directive, and VS Code configures the Even Better TOML association during sync.",
+	},
+	completions = {
+		usage = "completions <bash|zsh|fish|powershell>",
+		summary = "print a shell completion script",
+		details = "Prints a completion script for bash, zsh, fish or PowerShell to stdout. The scripts complete built-in commands, their flags, dependency selectors, presets and runners, and query the project for `[tasks]` and `[build.profiles]` names.",
+	},
 	help = {
 		usage = "help [command]",
 		summary = "print help, or help for a single command",
@@ -182,6 +195,8 @@ const COMMAND_ORDER = {
 	"update",
 	"remove",
 	"metadata",
+	"schema",
+	"completions",
 	"help",
 }
 
@@ -287,6 +302,31 @@ const function renderTopic(name: string): string
 	return table.concat(lines, "\n")
 end
 
+--- Built-in commands plus discovered plugins, for typo suggestions.
+const function commandCandidates(): { string }
+	const candidates: { string } = {}
+	for _, name in COMMAND_ORDER do
+		table.insert(candidates, name)
+	end
+	for _, plugin in external.discover(externalDirs()) do
+		table.insert(candidates, plugin.name)
+	end
+	return candidates
+end
+
+const function reportUnknownCommand(command: string)
+	const suggestion = suggest.closest(command, commandCandidates())
+	ui.error(`unknown command "{command}"`)
+	if suggestion then
+		ui.newline()
+		print(`  Did you mean '{suggestion}'?`)
+		ui.newline()
+		print("Run 'sherpa help' for a list of available commands.")
+	else
+		print("Run 'sherpa help' to list commands.")
+	end
+end
+
 --- Print the general help, or help for a single command. Returns the exit code.
 function Main.help(topic: string?): number
 	if topic == nil or topic == "" then
@@ -295,7 +335,13 @@ function Main.help(topic: string?): number
 	end
 
 	if COMMANDS[topic] == nil then
-		ui.error(`help: unknown command "{topic}". Run 'sherpa help' to list commands.`)
+		ui.error(`help: unknown command "{topic}"`)
+		const suggestion = suggest.closest(topic, commandCandidates())
+		if suggestion then
+			ui.newline()
+			print(`  Did you mean '{suggestion}'?`)
+		end
+		print("Run 'sherpa help' to list commands.")
 		return 2
 	end
 
@@ -407,6 +453,14 @@ function Main.dispatch(parsed: args.ParsedArgs, rawArgv: { string }?): number?
 		return metadataCommand.run(parsed)
 	end
 
+	if command == "schema" then
+		return schemaCommand.run()
+	end
+
+	if command == "completions" then
+		return completionsCommand.run(parsed)
+	end
+
 	-- Not built in: the caller tries `sherpa-<command>` before reporting an error.
 	return nil
 end
@@ -505,7 +559,7 @@ function Main.run(argv: { string }): number
 			return externalCode :: number
 		end
 
-		ui.error(`unknown command "{parsed.command}". Run 'sherpa help' to list commands.`)
+		reportUnknownCommand(parsed.command :: string)
 		return 2
 	end
 

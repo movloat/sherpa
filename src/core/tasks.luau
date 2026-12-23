@@ -8,6 +8,7 @@
 const errors = require("@utils/errors")
 const glob = require("@utils/glob")
 const runner = require("@tools/runner")
+const suggest = require("@utils/suggest")
 const types = require("@src/types")
 const ui = require("@utils/ui")
 
@@ -55,12 +56,15 @@ function Tasks.get(config: types.SherpaConfig, name: string): types.TaskConfig
 	const task = config.tasks[name]
 	if task == nil then
 		const available = Tasks.names(config)
-		errors.usage(
-			`task: unknown task "{name}"`
-				.. if #available > 0
-					then ` (available: {table.concat(available, ", ")})`
-					else " (no [tasks] in sherpa.toml)"
-		)
+		const suggestion = suggest.closest(name, available)
+		local message = `task: unknown task "{name}"`
+			.. if #available > 0
+				then ` (available: {table.concat(available, ", ")})`
+				else " (no [tasks] in sherpa.toml)"
+		if suggestion then
+			message ..= `\n\n  Did you mean '{suggestion}'?`
+		end
+		errors.usage(message)
 	end
 	return task :: types.TaskConfig
 end

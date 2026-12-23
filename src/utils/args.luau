@@ -20,6 +20,7 @@ Args.valueFlags = {
 	test = true,
 	profile = true,
 	["format-version"] = true,
+	candidates = true,
 } :: { [string]: boolean }
 
 --- Whether a flag name expects a value.

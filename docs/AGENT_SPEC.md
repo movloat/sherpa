@@ -824,3 +824,56 @@ Authoritative where it disagrees with sections 4–14.
   update`).
 * After `pkg add/remove`, the resulting `pesde.toml` dependency sections are mirrored into
   `[packages]`. After `tool add/update`, the resulting `rokit.toml` pins are captured into `[tools]`.
+
+---
+
+## 16. v1.2.0 additions (developer experience and CLI polish)
+
+Authoritative where it disagrees with sections 4–15.
+
+### 16.1 JSON Schema and editor wiring
+
+* `src/core/schema.luau` generates a deterministic Draft-07 JSON Schema for every `sherpa.toml`
+  section: `[project]`, `[aliases]`, `[editor]`, `[build.*]` (including named profiles), `[check]`,
+  `[tasks]`, `[hooks]`, `[test]`, `[tools]`, `[tool_options.*]`, `[packages.*]` and `[plugins.*]`.
+  Descriptions and enums come from the documented configuration contract.
+* `sherpa schema` prints the schema to stdout. `sherpa sync` writes the same payload to
+  `.sherpa/sherpa.schema.json` and tracks it with `writeIfChanged`.
+* `sherpa init` prepends `#:schema ./.sherpa/sherpa.schema.json` to newly written manifests, so
+  Taplo and Even Better TOML work without editor-specific setup.
+* For VS Code, `sync` merges `"evenBetterToml.schema.associations"` with the entry
+  `".*sherpa\\.toml" = ".sherpa/sherpa.schema.json"` (existing associations are preserved) and adds
+  `tamasfe.even-better-toml` to `.vscode/extensions.json` recommendations.
+
+### 16.2 Typo suggestions
+
+* `src/utils/suggest.luau` provides a dependency-free, case-insensitive Levenshtein distance and a
+  closest-candidate lookup. Inputs of at least three characters accept an edit distance of up to 2;
+  two-character inputs accept 1; one-character inputs are not guessed.
+* Unknown root commands compare against every built-in command and discovered `sherpa-*` plugin
+  (`.sherpa/bin/` and `PATH`) and print `Did you mean '<name>'?` when a candidate is close.
+* Unknown `sherpa task <name>` names compare against `[tasks]` keys and include the hint in the usage
+  error. `sherpa help <unknown>` uses the same root-command candidates.
+* Suggestion output continues to use the existing `ui` output helpers, so `--no-color` and `NO_COLOR`
+  are respected.
+
+### 16.3 Shell completions
+
+* `sherpa completions <bash|zsh|fish|powershell>` prints a native completion script to stdout.
+  Scripts complete all built-in commands, their flags, `pkg`/`tool` selectors, presets, runtimes,
+  targets and test runners, and complete the `help`, `hooks` and `completions` positional values.
+* `sherpa completions --candidates=tasks` and `--candidates=profiles` form a lightweight internal
+  helper that prints sorted names from the active project (no project or malformed manifest prints
+  nothing and exits 0). The generated scripts use it for `sherpa task <Tab>` and
+  `sherpa build --profile=<Tab>`.
+* `sherpa help completions` and `docs/COMMANDS.md` document the command and installation examples.
+
+### 16.4 v1.2.0 acceptance criteria
+
+- [ ] `sherpa schema` and `sherpa sync` emit the same valid JSON Schema; `init` writes the `#:schema`
+      directive and VS Code integration merges associations/extensions without clobbering user data.
+- [ ] Mistyped commands, plugins and `[tasks]` names within edit distance 1–2 suggest the closest
+      match, honoring `--no-color` and `NO_COLOR`.
+- [ ] `sherpa completions` emits working scripts for all four shells, covers all commands/flags, and
+      dynamically completes `[tasks]` and `[build.profiles]` names.
+- [ ] All quality gates stay green, the binary compiles, and the release workflow publishes v1.2.0.

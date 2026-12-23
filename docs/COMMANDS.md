@@ -2,6 +2,8 @@
 
 Every command can be run from any subdirectory inside a project—Sherpa walks up until it finds `sherpa.toml`. Commands that rely on generated files automatically synchronize `.luaurc`, Rojo projects, IDE settings, and tool pins whenever `sherpa.toml` or installed packages change.
 
+Unknown commands and unknown `sherpa task` names include a `Did you mean ...?` hint based on a small edit-distance check over built-in commands, discovered `sherpa-*` plugins, and the project's `[tasks]`.
+
 ---
 
 ## Command Overview
@@ -21,6 +23,8 @@ Every command can be run from any subdirectory inside a project—Sherpa walks u
 | `sherpa hooks` | Install or uninstall the Git `pre-commit` hook (`sherpa check`). |
 | `sherpa add \| install \| update \| remove [pkg\|tool]` | Manage pesde packages or rokit tools and refresh derived configs. |
 | `sherpa metadata` | Print normalized project configuration and paths as deterministic JSON. |
+| `sherpa schema` | Print the JSON Schema for `sherpa.toml`. |
+| `sherpa completions <shell>` | Print a shell completion script (`bash`, `zsh`, `fish`, or `powershell`). |
 | `sherpa <name>` | Invoke an external `sherpa-<name>` plugin from `.sherpa/bin/` or `PATH`. |
 | `sherpa help [command]` | Show command overview or detailed usage for a specific command. |
 
@@ -34,7 +38,7 @@ Every command can be run from any subdirectory inside a project—Sherpa walks u
 ## Project Setup & Sync
 
 ### `sherpa init [dir]`
-Creates a new project directory (or initializes the current one) with `sherpa.toml`, source templates, `rokit.toml`, `pesde.toml`, IDE configs, and an initial Git repository if not already inside one. Unless `--no-install` is given, `init` resolves the latest tool versions with one `rokit update`, records them in `[tools]`, installs them with `rokit install --no-trust-check`, and falls back to the baseline versions with a warning if Rokit is unavailable or the update fails.
+Creates a new project directory (or initializes the current one) with `sherpa.toml`, source templates, `rokit.toml`, `pesde.toml`, IDE configs, and an initial Git repository if not already inside one. The generated `sherpa.toml` starts with `#:schema ./.sherpa/sherpa.schema.json`, and `sync` writes the schema file. Unless `--no-install` is given, `init` resolves the latest tool versions with one `rokit update`, records them in `[tools]`, installs them with `rokit install --no-trust-check`, and falls back to the baseline versions with a warning if Rokit is unavailable or the update fails.
 
 ```bash
 sherpa init                         # Interactive wizard
@@ -59,7 +63,7 @@ Roblox presets default to the `rocale` test runner.
 ---
 
 ### `sherpa sync`
-Synchronizes all derived files from `sherpa.toml`: updates `.luaurc` (aliases, runtime typedefs, strict mode), `stylua.toml`, Darklua profiles, Rojo project trees, `.gitignore`, `rokit.toml` pins, `pesde.toml`, Roblox `globalTypes.d.luau`, and `.vscode/*` settings.
+Synchronizes all derived files from `sherpa.toml`: updates `.luaurc` (aliases, runtime typedefs, strict mode), `stylua.toml`, `.sherpa/sherpa.schema.json`, Darklua profiles, Rojo project trees, `.gitignore`, `rokit.toml` pins, `pesde.toml`, Roblox `globalTypes.d.luau`, and `.vscode/*` settings. For VS Code it merges the Even Better TOML schema association (`.*sherpa\.toml` → `.sherpa/sherpa.schema.json`) into `.vscode/settings.json` without removing existing user associations and recommends `tamasfe.even-better-toml` in `.vscode/extensions.json`.
 
 ```bash
 sherpa sync
@@ -225,6 +229,36 @@ Outputs the normalized project configuration (with defaults and profile inherita
 ```bash
 sherpa metadata --format-version=1
 ```
+
+---
+
+### `sherpa schema`
+Prints the complete JSON Schema (Draft-07) for `sherpa.toml` to stdout: `[project]`, `[aliases]`, `[editor]`, `[build.*]` and named profiles, `[check]`, `[tasks]`, `[hooks]`, `[test]`, `[tools]`, `[tool_options.*]`, `[packages.*]` and `[plugins.*]`. The same schema is written to `.sherpa/sherpa.schema.json` by `sherpa sync`; new projects reference it with the `#:schema` directive, and Taplo / Even Better TOML use it for completion and validation.
+
+```bash
+sherpa schema > schemas/sherpa.toml.schema.json
+```
+
+---
+
+### `sherpa completions <shell>`
+Prints a ready-to-use completion script for `bash`, `zsh`, `fish`, or `powershell` to stdout. The scripts complete all built-in commands and flags, `pkg`/`tool` selectors for the dependency commands, presets, runtimes, targets and test runners, and query the current project for `[tasks]` names (`sherpa task <Tab>`) and build profile names (`sherpa build --profile=<Tab>`).
+
+```bash
+# Zsh
+sherpa completions zsh > ~/.zsh/completions/_sherpa
+
+# Bash
+sherpa completions bash > ~/.local/share/bash-completion/completions/sherpa
+
+# Fish
+sherpa completions fish > ~/.config/fish/completions/sherpa.fish
+
+# PowerShell
+sherpa completions powershell >> $PROFILE
+```
+
+The scripts use the lightweight `sherpa completions --candidates=tasks|profiles` helper for project-aware candidates, so completion stays in sync with the active `sherpa.toml`.
 
 ---
 

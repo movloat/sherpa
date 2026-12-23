@@ -14,6 +14,8 @@ const types = require("@src/types")
 const Vscode = {}
 
 const NESTING_PATTERN = "pesde.toml, pesde.lock, .luaurc, stylua.toml, default.project.json"
+const SCHEMA_ASSOCIATION = ".*sherpa\\.toml"
+const SCHEMA_PATH = ".sherpa/sherpa.schema.json"
 local extensionCache: { [string]: boolean }? = nil
 
 --- Whether the project looks like it is open in VS Code.
@@ -98,9 +100,35 @@ const function existingPatterns(existingText: string): { [string]: any }
 	return copy
 end
 
+const function existingAssociations(existingText: string): { [string]: any }
+	const parsed = jsonc.parse(existingText)
+	if typeof(parsed) ~= "table" then
+		return {}
+	end
+
+	const root = parsed :: { [string]: any }
+	const associations = root["evenBetterToml.schema.associations"]
+	if typeof(associations) ~= "table" then
+		return {}
+	end
+
+	const copy: { [string]: any } = {}
+	for key, value in associations :: { [string]: any } do
+		copy[key] = value
+	end
+	return copy
+end
+
+--- Merge the TOML schema association over existing user associations.
+function Vscode.schemaAssociations(existingText: string): { [string]: any }
+	const associations = existingAssociations(existingText)
+	associations[SCHEMA_ASSOCIATION] = SCHEMA_PATH
+	return associations
+end
+
 --- Extensions every project wants, plus the Roblox-only ones.
 function Vscode.recommendedExtensions(runtime: types.Runtime): { string }
-	const list: { string } = { "johnnymorganz.luau-lsp", "johnnymorganz.stylua" }
+	const list: { string } = { "johnnymorganz.luau-lsp", "johnnymorganz.stylua", "tamasfe.even-better-toml" }
 	if runtime == "roblox" then
 		table.insert(list, "evaera.vscode-rojo")
 	end
@@ -267,6 +295,8 @@ function Vscode.syncSettings(ctx: types.ProjectContext): boolean
 		updates["explorer.fileNesting.enabled"] = true
 		updates["explorer.fileNesting.patterns"] = patterns
 	end
+
+	updates["evenBetterToml.schema.associations"] = Vscode.schemaAssociations(existing)
 
 	if next(updates) == nil then
 		return false

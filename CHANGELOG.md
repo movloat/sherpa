@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.2.0 - JSON Schema, typo suggestions and shell completions
+
+Released 2026-12-23, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+This release adds the developer-experience pack: machine-readable configuration schema with IDE
+wiring, friendly typo hints for commands and tasks, and shell completion scripts for all common
+shells.
+
+### Added
+
+* **JSON Schema for `sherpa.toml`.** `sherpa schema` prints a Draft-07 schema covering every
+  documented section and tool option, and `sherpa sync` writes the same schema to
+  `.sherpa/sherpa.schema.json`. `sherpa init` prepends the `#:schema` directive to new manifests.
+* **VS Code Even Better TOML wiring.** `sherpa sync` merges
+  `evenBetterToml.schema.associations` into `.vscode/settings.json` without clobbering existing
+  user associations and recommends `tamasfe.even-better-toml`.
+* **Typo suggestions.** Unknown commands compare against built-in commands and discovered
+  `sherpa-*` plugins; unknown `sherpa task <name>` names compare against `[tasks]`. Close matches
+  print `Did you mean ...?` while respecting `--no-color` and `NO_COLOR`.
+* **Shell completions.** `sherpa completions <bash|zsh|fish|powershell>` prints a completion script
+  covering commands, flags, dependency selectors, presets and runners. The scripts dynamically
+  complete `[tasks]` names and `[build.profiles]` names through the lightweight
+  `sherpa completions --candidates=tasks|profiles` helper.
+
 ## v1.1.0 - declarative tools/packages and package/tool management
 
 Released 2026-12-20, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

@@ -401,7 +401,9 @@ function Init.run(options: Options?)
 
 	const generated =
 		configTable(name :: string, choice.runtime, choice.target, editorType :: string, choice.testRunner)
-	const configText = tomlWriter.encode(generated) .. if choice.testRunner == "rocale" then ROCALE_HINT else ""
+	const configText = "#:schema ./.sherpa/sherpa.schema.json\n"
+		.. tomlWriter.encode(generated)
+		.. if choice.testRunner == "rocale" then ROCALE_HINT else ""
 	fsExtra.writeFile(configPath, configText)
 
 	local ctx = context.create(root)

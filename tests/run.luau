@@ -16,5 +16,8 @@ require("./manifest.test")
 require("./setup.test")
 require("./glob.test")
 require("./workflow.test")
+require("./schema.test")
+require("./suggest.test")
+require("./completions.test")
 
 runner.runRegisteredTests()

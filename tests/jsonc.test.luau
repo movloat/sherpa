@@ -92,6 +92,28 @@ test.suite("jsonc.patchTopLevel", function(suite)
 		assert.eq(parsed.b, false)
 		assert.eq(parsed.a[2], 2)
 	end)
+
+	suite:case("keeps offsets valid when replacing a value and inserting new keys together", function(assert)
+		const source = [[{
+  // keep this comment
+  "a": 1,
+  "nested": {"old": "value"}
+}]]
+		const updates: { [string]: any } = {
+			nested = { old = "replaced", added = "value" },
+			b = true,
+			c = { nested = false },
+		}
+		const patched = jsonc.patchTopLevel(source, updates)
+		const parsed = asTable(jsonc.parse(patched))
+
+		assert.strContains(patched, "// keep this comment")
+		assert.eq(parsed.a, 1)
+		assert.eq(asTable(parsed.nested).old, "replaced")
+		assert.eq(asTable(parsed.nested).added, "value")
+		assert.eq(parsed.b, true)
+		assert.eq(asTable(parsed.c).nested, false)
+	end)
 end)
 
 return true

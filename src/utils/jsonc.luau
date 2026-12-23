@@ -276,11 +276,6 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 	end)
 
 	local result = text
-	for _, replacement in replacements do
-		result = string.sub(result, 1, replacement.from - 1)
-			.. replacement.with
-			.. string.sub(result, replacement.to + 1)
-	end
 
 	if #insertions > 0 then
 		local closing = 0
@@ -318,6 +313,14 @@ function Jsonc.patchTopLevel(text: string, updates: { [string]: any }): string
 		appended ..= "\n"
 
 		result = string.sub(result, 1, closing - 1) .. appended .. string.sub(result, closing)
+	end
+
+	-- Insertions are appended at the top-level closing brace (after every value), so the
+	-- original replacement offsets stay valid when replacements are applied right to left.
+	for _, replacement in replacements do
+		result = string.sub(result, 1, replacement.from - 1)
+			.. replacement.with
+			.. string.sub(result, replacement.to + 1)
 	end
 
 	return result
