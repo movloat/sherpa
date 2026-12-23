@@ -842,7 +842,7 @@ Authoritative where it disagrees with sections 4–15.
 * `sherpa init` prepends `#:schema ./.sherpa/sherpa.schema.json` to newly written manifests, so
   Taplo and Even Better TOML work without editor-specific setup.
 * For VS Code, `sync` merges `"evenBetterToml.schema.associations"` with the entry
-  `".*sherpa\\.toml" = ".sherpa/sherpa.schema.json"` (existing associations are preserved) and adds
+  `".*sherpa\\.toml": ".sherpa/sherpa.schema.json"` (existing associations are preserved) and adds
   `tamasfe.even-better-toml` to `.vscode/extensions.json` recommendations.
 
 ### 16.2 Typo suggestions
