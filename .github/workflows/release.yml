@@ -31,7 +31,7 @@ jobs:
             binary: build/sherpa.exe
             asset: sherpa-windows-x86_64.exe
             archive: sherpa-windows-x86_64.zip
-          - os: macos-15
+          - os: macos-14
             binary: build/sherpa
             asset: sherpa-macos-arm64
             archive: sherpa-macos-arm64.zip
