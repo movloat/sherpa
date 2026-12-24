@@ -20,15 +20,16 @@ version.
 ## WinGet
 
 The package identifier is `movloat.sherpa`. The checked-in manifests live under
-`packaging/winget/manifests/m/movloat/sherpa/` (`0.1.4`, `1.1.0` and the current release `1.2.0`).
+`packaging/winget/manifests/m/movloat/sherpa/` (`0.1.4`, `1.1.0`, `1.2.0` and the current release
+`1.3.0`).
 
 The initial submission is pending moderation at
 <https://github.com/microsoft/winget-pkgs/pull/509752>. The `winget` job in the Release workflow is
 skipped while the repository variable `WINGET_ENABLED` is unset; neither that variable nor the
-`WINGET_TOKEN` secret is configured yet, so v1.2.0 and later tags publish without touching WinGet.
+`WINGET_TOKEN` secret is configured yet, so v1.3.0 and later tags publish without touching WinGet.
 The current release manifests, including the `Rojo.Rokit >= 1.2.0` dependency, are checked in under
-`packaging/winget/manifests/m/movloat/sherpa/1.2.0/`. The pending pull request branch carries the
-same 1.2.0 manifests.
+`packaging/winget/manifests/m/movloat/sherpa/1.3.0/`. The pending pull request branch carries the
+same 1.3.0 manifests.
 
 The first version must be submitted manually once, because `winget-releaser` updates an existing
 package and does not create the first entry:
@@ -36,7 +37,7 @@ package and does not create the first entry:
 1. Fork <https://github.com/microsoft/winget-pkgs> under `movloat` (the action assumes the default
    fork owner).
 2. Copy the three manifest files into `manifests/m/movloat/sherpa/<version>/` in that fork (the
-   pending initial submission uses `1.2.0`).
+   pending initial submission uses `1.3.0`).
 3. Validate the folder with `winget validate <folder>` on Windows if available, and open a pull
    request to `microsoft/winget-pkgs`.
 4. After the package is accepted, create a GitHub Actions secret `WINGET_TOKEN` with a **classic**

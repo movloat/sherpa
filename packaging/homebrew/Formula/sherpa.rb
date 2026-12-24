@@ -2,19 +2,19 @@ class Sherpa < Formula
   desc "CLI orchestrator and toolchain manager for Luau"
   homepage "https://github.com/movloat/sherpa"
   license "MIT"
-  version "1.2.0"
+  version "1.3.0"
   depends_on "movloat/tap/rokit"
 
   on_macos do
     depends_on arch: :arm64
-    url "https://github.com/movloat/sherpa/releases/download/v1.2.0/sherpa-macos-arm64.zip"
-    sha256 "91e29d295befd5adf3ad42852d5f308e6e46ab9361af5b4162f2b0f852387b9c"
+    url "https://github.com/movloat/sherpa/releases/download/v1.3.0/sherpa-macos-arm64.zip"
+    sha256 "caa61a41ad75002d4cdfe2f91774ddebf233a51018e2994c57a57dc4d5618f35"
   end
 
   on_linux do
     depends_on arch: :x86_64
-    url "https://github.com/movloat/sherpa/releases/download/v1.2.0/sherpa-linux-x86_64.zip"
-    sha256 "18409a47f89cc0baad0b7de775d813cadd0014123c7a00e848de11b300531811"
+    url "https://github.com/movloat/sherpa/releases/download/v1.3.0/sherpa-linux-x86_64.zip"
+    sha256 "59e2db62460c2759af2536cb12ff71011e0ebeaf08fcf65a062d88ae181f1599"
   end
 
   def install
