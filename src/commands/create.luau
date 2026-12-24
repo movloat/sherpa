@@ -3,6 +3,7 @@
 const path = require("@std/path")
 const process = require("@lute/process")
 
+const completionsInstall = require("@core/completions_install")
 const context = require("@core/context")
 const errors = require("@utils/errors")
 const fsExtra = require("@utils/fs_extra")
@@ -399,6 +400,20 @@ function Init.run(options: Options?)
 		end
 	end
 
+	local completionShell: string? = nil
+	local installCompletions = false
+	if not opts.yes then
+		completionShell = completionsInstall.detect()
+		if completionShell then
+			const label = completionsInstall.label(completionShell :: string)
+			installCompletions = ui.confirm(`Install shell completions for {label} now?`, true)
+		else
+			ui.info(
+				"shell completions: could not detect the current shell; use 'sherpa completions <bash|zsh|fish|powershell>'"
+			)
+		end
+	end
+
 	const generated =
 		configTable(name :: string, choice.runtime, choice.target, editorType :: string, choice.testRunner)
 	const configText = "#:schema ./.sherpa/sherpa.schema.json\n"
@@ -433,7 +448,34 @@ function Init.run(options: Options?)
 
 	sync.run(ctx, { silent = false })
 
+	if installCompletions and completionShell then
+		const shell = completionShell :: string
+		const ok, resultOrError = pcall(function()
+			return completionsInstall.install(shell)
+		end)
+		if ok then
+			const result = resultOrError :: {
+				scriptPath: string,
+				profilePath: string?,
+			}
+			ui.ok(`installed {completionsInstall.label(shell)} completions: {result.scriptPath}`)
+			if result.profilePath then
+				ui.info(`added the completion loader to {result.profilePath}; restart your shell to activate it`)
+			else
+				ui.info("restart your shell to activate completions")
+			end
+		else
+			ui.warn(`could not install shell completions: {tostring(resultOrError)}`)
+		end
+	end
+
 	initGit(ctx)
+
+	if editorType == "vscode" then
+		ui.info(
+			"VS Code hides .vscode and .sherpa in the Explorer; rokit.toml, .gitignore and sourcemap.json are nested under sherpa.toml"
+		)
+	end
 
 	ui.newline()
 	ui.ok(

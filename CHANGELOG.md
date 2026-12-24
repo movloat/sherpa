@@ -1,5 +1,27 @@
 # Changelog
 
+## v1.3.0 - editor cleanup and automatic shell completions
+
+Released 2026-12-25, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+This QoL release tidies the VS Code Explorer and lets the `init` wizard configure shell completions
+for the shell that launched it.
+
+### Added
+
+* **Editor cleanup in VS Code.** With `editor.nesting = true` (the default), `sherpa sync` nests
+  `rokit.toml`, `.gitignore` and `sourcemap.json` under `sherpa.toml` alongside the existing
+  generated files, and hides `.vscode` and `.sherpa` through `files.exclude`. Existing user nesting
+  patterns and exclusions are preserved. These settings only change Explorer/search presentation;
+  files remain available to VS Code, extensions and tools by path.
+* **Automatic shell completions in `sherpa init`.** The interactive wizard detects the current shell
+  (parent process first, then `$SHELL`), offers to install `sherpa` completions, writes the script
+  to a user-level config directory, and adds one idempotent loader block to the shell profile.
+  Bash, zsh, fish and PowerShell are supported. `--yes` skips the prompt and leaves the shell
+  profile untouched.
+* `sherpa init` now prints which files VS Code hides and nests, and the command/config documentation
+  explains both the editor presentation settings and the automatic completion locations.
+
 ## v1.2.0 - JSON Schema, typo suggestions and shell completions
 
 Released 2026-12-23, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

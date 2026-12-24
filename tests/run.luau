@@ -19,5 +19,6 @@ require("./workflow.test")
 require("./schema.test")
 require("./suggest.test")
 require("./completions.test")
+require("./completions_install.test")
 
 runner.runRegisteredTests()

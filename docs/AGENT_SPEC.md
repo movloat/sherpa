@@ -877,3 +877,48 @@ Authoritative where it disagrees with sections 4–15.
 - [ ] `sherpa completions` emits working scripts for all four shells, covers all commands/flags, and
       dynamically completes `[tasks]` and `[build.profiles]` names.
 - [ ] All quality gates stay green, the binary compiles, and the release workflow publishes v1.2.0.
+
+---
+
+## 17. v1.3.0 additions (QoL: editor presentation and completion install)
+
+Authoritative where it disagrees with sections 4–16.
+
+### 17.1 VS Code file nesting and exclusions
+
+* When `editor.nesting = true` (the default), `src/editors/vscode.luau` merges the existing
+  `explorer.fileNesting.patterns` and sets:
+  * `explorer.fileNesting.enabled = true`;
+  * the `sherpa.toml` group to `pesde.toml`, `pesde.lock`, `rokit.toml`, `.luaurc`, `.gitignore`,
+    `stylua.toml`, `default.project.json` and `sourcemap.json`;
+  * `files.exclude` entries for `.vscode` and `.sherpa`.
+* Existing user nesting patterns and exclusions are preserved. The exclusions are visual only:
+  `.vscode` settings, extensions and tools still read `.sherpa` files by path.
+* `sherpa sync` help, `docs/COMMANDS.md`, `docs/CONFIG.md` and `init` output tell the user which
+  files are nested or hidden.
+
+### 17.2 Automatic shell completion installation
+
+* `src/core/completions_install.luau` detects the shell that launched sherpa by inspecting the parent
+  process first and falling back to `$SHELL`; an unsupported parent shell (`cmd`, `sh`, `dash`, ...)
+  blocks the inherited fallback so completions are not installed for the wrong shell.
+* The interactive `sherpa init` wizard asks whether to install completions for the detected shell.
+  `--yes` skips the prompt and leaves the shell profile untouched.
+* Scripts are written to `$XDG_CONFIG_HOME/sherpa/completions/` (or `~/.config/sherpa/completions/`)
+  for bash, zsh and PowerShell. Fish uses its auto-loaded `fish/completions/sherpa.fish`.
+* bash, zsh and PowerShell get one `# >>> sherpa completions >>>` block in their profile (`.bashrc`
+  or an existing bash startup file, `$ZDOTDIR/.zshrc`/`~/.zshrc`, and `$PROFILE`). Re-running
+  replaces the block instead of appending duplicates.
+* `docs/COMMANDS.md` documents both the automatic and manual installation paths.
+
+### 17.3 v1.3.0 acceptance criteria
+
+- [ ] Fresh `sherpa init --editor=vscode` nests `rokit.toml`, `.gitignore` and `sourcemap.json`
+      under `sherpa.toml` and hides `.vscode` and `.sherpa` through `files.exclude`; existing user
+      settings, nesting patterns and exclusions survive a second `sherpa sync`.
+- [ ] The interactive wizard detects bash, zsh, fish and PowerShell, offers completion installation
+      for the detected shell, writes an idempotent loader/profile, and `--yes` performs no profile
+      changes.
+- [ ] The init summary mentions what VS Code hides, and the user documentation describes the
+      editor presentation settings and both completion installation paths.
+- [ ] All quality gates stay green and the release workflow publishes v1.3.0.

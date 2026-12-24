@@ -36,8 +36,8 @@ Existing tools solve isolated problems—installing binaries, fetching packages,
 * **Race-free dev pipeline (`sherpa dev`):** Runs steps in strict sequence (`file change` → watched tasks → `rojo sourcemap` → `darklua` → `rojo serve`) so your build never serves half-processed files.
 * **Built-in task runner & file watchers:** Define `[tasks]` with `watch` globs and lifecycle `[hooks]` (`pre_build`, `post_build`, `pre_check`, `pre_test`) right inside `sherpa.toml`—no external Makefiles or task runners needed.
 * **Composable build profiles:** Inherit and override build settings (`[build.profiles.staging]` with `inherits = "prod"`), injecting custom `define` constants and outputting per-profile artifacts.
-* **Automatic IDE & package wiring:** Installing a `pesde` package (`sherpa add`) automatically links `roblox_packages` into Rojo, updates `.luaurc` aliases, syncs runtime typedefs (`Lune`/`Lute`/`Roblox`), and nests generated clutter under `sherpa.toml` in VS Code.
-* **Editor-grade config and shell completions:** `sherpa sync` generates `.sherpa/sherpa.schema.json` for `sherpa.toml`, wires it into VS Code's Even Better TOML settings and recommends the extension, while `sherpa init` writes the `#:schema` directive for Taplo-enabled editors. `sherpa completions <bash|zsh|fish|powershell>` adds dynamic completion for project tasks and build profiles; mistyped commands and tasks get a `Did you mean ...?` hint.
+* **Automatic IDE & package wiring:** Installing a `pesde` package (`sherpa add`) automatically links `roblox_packages` into Rojo, updates `.luaurc` aliases, syncs runtime typedefs (`Lune`/`Lute`/`Roblox`), and nests generated clutter under `sherpa.toml` in VS Code while hiding `.vscode` and `.sherpa` from the Explorer.
+* **Editor-grade config and shell completions:** `sherpa sync` generates `.sherpa/sherpa.schema.json` for `sherpa.toml`, wires it into VS Code's Even Better TOML settings and recommends the extension, while `sherpa init` writes the `#:schema` directive for Taplo-enabled editors. `sherpa completions <bash|zsh|fish|powershell>` adds dynamic completion for project tasks and build profiles, and the interactive `sherpa init` wizard can install it for the current shell; mistyped commands and tasks get a `Did you mean ...?` hint.
 * **Language-agnostic plugin system:** Drop any executable named `sherpa-<name>` into `.sherpa/bin/` or `PATH` to extend the CLI with full `SHERPA_*` project context and deterministic `sherpa metadata` JSON.
 
 ---
@@ -97,7 +97,7 @@ runner = "lute"             # "lune" | "lute" | "rocale"
 entrypoint = "tests/run.luau"
 
 [editor]
-type = "vscode"             # auto-configures extensions, tasks, and file nesting
+type = "vscode"             # auto-configures extensions, tasks, nesting, and hidden folders
 
 [tools]
 stylua = "JohnnyMorganz/stylua@2.6.0"

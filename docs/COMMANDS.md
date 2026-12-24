@@ -38,7 +38,7 @@ Unknown commands and unknown `sherpa task` names include a `Did you mean ...?` h
 ## Project Setup & Sync
 
 ### `sherpa init [dir]`
-Creates a new project directory (or initializes the current one) with `sherpa.toml`, source templates, `rokit.toml`, `pesde.toml`, IDE configs, and an initial Git repository if not already inside one. The generated `sherpa.toml` starts with `#:schema ./.sherpa/sherpa.schema.json`, and `sync` writes the schema file. Unless `--no-install` is given, `init` resolves the latest tool versions with one `rokit update`, records them in `[tools]`, installs them with `rokit install --no-trust-check`, and falls back to the baseline versions with a warning if Rokit is unavailable or the update fails.
+Creates a new project directory (or initializes the current one) with `sherpa.toml`, source templates, `rokit.toml`, `pesde.toml`, IDE configs, and an initial Git repository if not already inside one. The generated `sherpa.toml` starts with `#:schema ./.sherpa/sherpa.schema.json`, and `sync` writes the schema file. Unless `--no-install` is given, `init` resolves the latest tool versions with one `rokit update`, records them in `[tools]`, installs them with `rokit install --no-trust-check`, and falls back to the baseline versions with a warning if Rokit is unavailable or the update fails. In interactive mode the wizard also offers to install shell completions for the detected shell; `--yes` skips that prompt and leaves the shell profile untouched.
 
 ```bash
 sherpa init                         # Interactive wizard
@@ -56,14 +56,14 @@ Roblox presets default to the `rocale` test runner.
 * `--test=<runner>` — Set test runner (`lune`, `lute`, `rocale`, or `none`). Roblox presets default to `rocale`; selecting `rocale` adds a commented `[tool_options.rocale]` skeleton to `sherpa.toml`.
 * `--editor=<editor>` — Configure IDE integration (`vscode`, `zed`, `neovim`, `none`).
 * `--name=<name>` — Set `[project].name` explicitly.
-* `--yes` — Skip interactive prompts and use defaults.
+* `--yes` — Skip interactive prompts and use defaults (including the shell-completion prompt).
 * `--force` — Overwrite an existing `sherpa.toml`.
 * `--no-install` — Skip latest-version resolution and `rokit install --no-trust-check` after scaffolding.
 
 ---
 
 ### `sherpa sync`
-Synchronizes all derived files from `sherpa.toml`: updates `.luaurc` (aliases, runtime typedefs, strict mode), `stylua.toml`, `.sherpa/sherpa.schema.json`, Darklua profiles, Rojo project trees, `.gitignore`, `rokit.toml` pins, `pesde.toml`, Roblox `globalTypes.d.luau`, and `.vscode/*` settings. For VS Code it merges the Even Better TOML schema association (`.*sherpa\.toml` → `.sherpa/sherpa.schema.json`) into `.vscode/settings.json` without removing existing user associations and recommends `tamasfe.even-better-toml` in `.vscode/extensions.json`.
+Synchronizes all derived files from `sherpa.toml`: updates `.luaurc` (aliases, runtime typedefs, strict mode), `stylua.toml`, `.sherpa/sherpa.schema.json`, Darklua profiles, Rojo project trees, `.gitignore`, `rokit.toml` pins, `pesde.toml`, Roblox `globalTypes.d.luau`, and `.vscode/*` settings. For VS Code it merges the Even Better TOML schema association (`.*sherpa\.toml` → `.sherpa/sherpa.schema.json`) into `.vscode/settings.json` without removing existing user associations and recommends `tamasfe.even-better-toml` in `.vscode/extensions.json`. With `editor.nesting = true` (the default), VS Code nests `rokit.toml`, `.gitignore` and `sourcemap.json` under `sherpa.toml` and sets `files.exclude` for `.vscode` and `.sherpa`, so those folders are hidden from the Explorer and search while remaining readable by VS Code, extensions and tools.
 
 ```bash
 sherpa sync
@@ -243,6 +243,15 @@ sherpa schema > schemas/sherpa.toml.schema.json
 
 ### `sherpa completions <shell>`
 Prints a ready-to-use completion script for `bash`, `zsh`, `fish`, or `powershell` to stdout. The scripts complete all built-in commands and flags, `pkg`/`tool` selectors for the dependency commands, presets, runtimes, targets and test runners, and query the current project for `[tasks]` names (`sherpa task <Tab>`) and build profile names (`sherpa build --profile=<Tab>`).
+
+The interactive `sherpa init` wizard can install the completion script for the shell that launched it. It detects the parent shell first and falls back to `$SHELL`, writes the script under `$XDG_CONFIG_HOME/sherpa/completions/` (or `~/.config/sherpa/completions/`), and adds one marked loader block to the shell profile:
+
+* **bash:** `~/.config/sherpa/completions/sherpa.bash`, loaded by `~/.bashrc` (or an existing bash startup file).
+* **zsh:** `~/.config/sherpa/completions/sherpa.zsh`, loaded by `$ZDOTDIR/.zshrc` or `~/.zshrc`.
+* **fish:** `~/.config/fish/completions/sherpa.fish`, auto-loaded by fish with no profile edit.
+* **PowerShell:** `~/.config/sherpa/completions/sherpa.ps1`, loaded by `$PROFILE`.
+
+Re-running the installation updates the script in place and replaces the marked block instead of adding duplicates. The `--yes` flag skips the wizard prompt, so non-interactive runs never edit your shell profile. The manual installation commands remain available for custom setups:
 
 ```bash
 # Zsh

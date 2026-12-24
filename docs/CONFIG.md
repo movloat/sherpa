@@ -130,7 +130,7 @@ Controls IDE integration generated during `sherpa sync`.
 | Key | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
 | `type` | `"vscode"` \| `"zed"` \| `"neovim"` \| `"none"` | `"none"` | Target editor. VS Code is fully supported; Zed and Neovim are accepted with a warning until a future release. |
-| `nesting` | boolean | `true` | Merges `explorer.fileNesting` rules into `.vscode/settings.json` to collapse generated files under `sherpa.toml`. |
+| `nesting` | boolean | `true` | Merges `explorer.fileNesting` and `files.exclude` rules into `.vscode/settings.json`: collapses generated files under `sherpa.toml` and hides `.vscode` and `.sherpa` in the Explorer. |
 | `extensions` | boolean | `true` | Generates `.vscode/extensions.json` with recommended Luau/Roblox extensions and `tamasfe.even-better-toml`. |
 | `tasks` | boolean | `true` | Generates `.vscode/tasks.json` (`sherpa: dev`, `build`, `check`, and `test` when configured). |
 
@@ -145,6 +145,8 @@ When `editor.type = "vscode"`, `sherpa sync` also merges the Even Better TOML sc
 ```
 
 Taplo and Even Better TOML also honor the `#:schema ./.sherpa/sherpa.schema.json` directive that `sherpa init` writes at the top of new manifests, so schema autocomplete and validation work even when VS Code is not configured as the editor. `sherpa schema` prints the same JSON Schema to stdout.
+
+When `editor.nesting = true`, `sherpa sync` adds `pesde.toml`, `pesde.lock`, `rokit.toml`, `.luaurc`, `.gitignore`, `stylua.toml`, `default.project.json` and `sourcemap.json` to the `sherpa.toml` file-nesting group, and adds `files.exclude` entries for `.vscode` and `.sherpa`. Existing nesting patterns and exclusions are preserved. These settings affect the Explorer and search presentation only: they do not move or delete files, VS Code still loads `.vscode/settings.json`, and extensions and tools that open a file by path (such as `luau-lsp` reading `.sherpa/globalTypes.d.luau`) keep working. Set `nesting = false` to keep both folders visible and leave the related settings untouched.
 
 ---
 

@@ -83,12 +83,12 @@ const COMMANDS: { [string]: CommandDoc } = {
 	init = {
 		usage = "init [dir]",
 		summary = "create a project (presets or the interactive wizard)",
-		details = "Runs the wizard and writes `sherpa.toml`, the `src/` tree, the starter test, `rokit.toml`, configs and IDE settings, then installs the pinned toolchain with `rokit install`. Pass `--yes` to skip every prompt and use defaults, `--preset=<name>` to pick a ready-made layout, `--no-install` to leave installation to CI.",
+		details = "Runs the wizard and writes `sherpa.toml`, the `src/` tree, the starter test, `rokit.toml`, configs and IDE settings, then installs the pinned toolchain with `rokit install`. The interactive wizard can install shell completions for the detected shell; pass `--yes` to skip every prompt (including that one) and use defaults, `--preset=<name>` to pick a ready-made layout, `--no-install` to leave installation to CI.",
 	},
 	sync = {
 		usage = "sync",
 		summary = "generate configs and IDE settings",
-		details = "Regenerates `.luaurc` (with the runtime typedef aliases), `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries, `.vscode/settings.json`, `.vscode/extensions.json` and `.vscode/tasks.json` from `sherpa.toml`.",
+		details = "Regenerates `.luaurc` (with the runtime typedef aliases), `stylua.toml`, `default.project.json`, `.sherpa/` profiles, `rokit.toml`, `pesde.toml`, `.gitignore` entries, `.vscode/settings.json`, `.vscode/extensions.json` and `.vscode/tasks.json` from `sherpa.toml`. For VS Code, `editor.nesting` nests `rokit.toml`, `.gitignore` and `sourcemap.json` under `sherpa.toml` and hides `.vscode` and `.sherpa` in the Explorer.",
 	},
 	dev = {
 		usage = "dev [--profile=<name>]",

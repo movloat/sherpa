@@ -13,7 +13,9 @@ const types = require("@src/types")
 
 const Vscode = {}
 
-const NESTING_PATTERN = "pesde.toml, pesde.lock, .luaurc, stylua.toml, default.project.json"
+const NESTING_PATTERN =
+	"pesde.toml, pesde.lock, rokit.toml, .luaurc, .gitignore, stylua.toml, default.project.json, sourcemap.json"
+const HIDDEN_DIRECTORIES = { ".sherpa", ".vscode" }
 const SCHEMA_ASSOCIATION = ".*sherpa\\.toml"
 const SCHEMA_PATH = ".sherpa/sherpa.schema.json"
 local extensionCache: { [string]: boolean }? = nil
@@ -95,6 +97,25 @@ const function existingPatterns(existingText: string): { [string]: any }
 
 	const copy: { [string]: any } = {}
 	for key, value in patterns :: { [string]: any } do
+		copy[key] = value
+	end
+	return copy
+end
+
+const function existingExcludes(existingText: string): { [string]: any }
+	const parsed = jsonc.parse(existingText)
+	if typeof(parsed) ~= "table" then
+		return {}
+	end
+
+	const root = parsed :: { [string]: any }
+	const excludes = root["files.exclude"]
+	if typeof(excludes) ~= "table" then
+		return {}
+	end
+
+	const copy: { [string]: any } = {}
+	for key, value in excludes :: { [string]: any } do
 		copy[key] = value
 	end
 	return copy
@@ -292,8 +313,13 @@ function Vscode.syncSettings(ctx: types.ProjectContext): boolean
 	if ctx.config.editor.nesting then
 		const patterns = existingPatterns(existing)
 		patterns["sherpa.toml"] = NESTING_PATTERN
+		const excludes = existingExcludes(existing)
+		for _, directory in HIDDEN_DIRECTORIES do
+			excludes[directory] = true
+		end
 		updates["explorer.fileNesting.enabled"] = true
 		updates["explorer.fileNesting.patterns"] = patterns
+		updates["files.exclude"] = excludes
 	end
 
 	updates["evenBetterToml.schema.associations"] = Vscode.schemaAssociations(existing)

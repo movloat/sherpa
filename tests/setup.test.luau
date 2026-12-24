@@ -1,8 +1,12 @@
 -- Preset, toolchain, typedef and runtime-argv behaviour.
+const path = require("@std/path")
 const test = require("@std/test")
 
 const config = require("@core/config")
+const context = require("@core/context")
+const fsExtra = require("@utils/fs_extra")
 const helpers = require("@tests/helpers")
+const jsonc = require("@utils/jsonc")
 const lune = require("@tools/lune")
 const lute = require("@tools/lute")
 const presets = require("@core/presets")
@@ -375,6 +379,68 @@ entrypoint = "tests/run.luau"
 		end
 
 		assert.eq(found, true)
+	end)
+
+	suite:case("nests generated files and hides editor internals", function(assert)
+		const root = helpers.sandbox("vscode-sync")
+		fsExtra.writeFile(path.format(path.join(root, "sherpa.toml")), helpers.minimalConfig("lute", nil) .. [[
+
+[editor]
+type = "vscode"
+nesting = true
+]])
+		fsExtra.writeFile(
+			path.format(path.join(root, ".vscode", "settings.json")),
+			[[// keep this user comment
+{
+  "editor.tabSize": 2,
+  "files.exclude": {
+    "**/dist": true
+  },
+  "explorer.fileNesting.patterns": {
+    "package.json": "package-lock.json"
+  }
+}
+]]
+		)
+		const ctx = context.create(root)
+
+		assert.eq(vscode.syncSettings(ctx), true)
+		const text = fsExtra.readFile(path.format(path.join(root, ".vscode", "settings.json"))) or ""
+		const settings = jsonc.parse(text) :: { [string]: any }
+		const excludes = settings["files.exclude"] :: { [string]: any }
+		const patterns = settings["explorer.fileNesting.patterns"] :: { [string]: any }
+
+		assert.strContains(text, "keep this user comment")
+		assert.eq(settings["editor.tabSize"], 2)
+		assert.eq(excludes["**/dist"], true)
+		assert.eq(excludes[".vscode"], true)
+		assert.eq(excludes[".sherpa"], true)
+		assert.eq(patterns["package.json"], "package-lock.json")
+		for _, name in { "rokit.toml", ".gitignore", "sourcemap.json" } do
+			assert.strContains(patterns["sherpa.toml"], name)
+		end
+		assert.eq(vscode.syncSettings(ctx), false)
+		helpers.cleanup(root)
+	end)
+
+	suite:case("leaves files.exclude alone when nesting is disabled", function(assert)
+		const root = helpers.sandbox("vscode-sync-no-nesting")
+		fsExtra.writeFile(path.format(path.join(root, "sherpa.toml")), helpers.minimalConfig("lute", nil) .. [[
+
+[editor]
+type = "vscode"
+nesting = false
+]])
+		const ctx = context.create(root)
+
+		vscode.syncSettings(ctx)
+
+		const text = fsExtra.readFile(path.format(path.join(root, ".vscode", "settings.json"))) or ""
+		const settings = jsonc.parse(text) :: { [string]: any }
+		assert.eq(settings["files.exclude"], nil)
+		assert.eq(settings["explorer.fileNesting.patterns"], nil)
+		helpers.cleanup(root)
 	end)
 end)
 

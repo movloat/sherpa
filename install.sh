@@ -3,7 +3,7 @@
 #
 # Usage:
 #   curl -fsSL https://raw.githubusercontent.com/movloat/sherpa/main/install.sh | sh
-#   sh install.sh --version 1.2.0 --dir "$HOME/.local/bin"
+#   sh install.sh --version 1.3.0 --dir "$HOME/.local/bin"
 #
 # Environment:
 #   SHERPA_VERSION      Release version without the leading "v" (default: latest)

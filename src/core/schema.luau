@@ -139,7 +139,10 @@ function Schema.document(): { [string]: any }
 			enum = { "vscode", "zed", "neovim", "none" },
 			description = "Target editor (default none)",
 		},
-		nesting = { type = "boolean", description = "Merge explorer.fileNesting rules (default true)" },
+		nesting = {
+			type = "boolean",
+			description = "Merge explorer.fileNesting and files.exclude rules (default true)",
+		},
 		extensions = {
 			type = "boolean",
 			description = "Generate .vscode/extensions.json recommendations (default true)",
