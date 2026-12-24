@@ -122,6 +122,30 @@ test.suite("completions install", function(suite)
 		helpers.cleanup(home)
 	end)
 
+	suite:case("escapes single quotes for both POSIX and PowerShell loaders", function(assert)
+		const root = helpers.sandbox("completions-install-quoting")
+		const home = path.format(path.join(root, "user's-home"))
+		const bashProfile = path.format(path.join(home, ".bashrc"))
+		const powershellProfile = path.format(path.join(home, "profile.ps1"))
+
+		completionsInstall.install("bash", {
+			home = home,
+			env = { XDG_CONFIG_HOME = path.format(path.join(home, "config")) },
+			profilePath = bashProfile,
+		})
+		const bashText = fsExtra.readFile(bashProfile) or ""
+		assert.strContains(bashText, "user'\\''s-home")
+
+		completionsInstall.install("powershell", {
+			home = home,
+			env = {},
+			profilePath = powershellProfile,
+		})
+		const powershellText = fsExtra.readFile(powershellProfile) or ""
+		assert.strContains(powershellText, "user''s-home")
+		helpers.cleanup(root)
+	end)
+
 	suite:case("uses ZDOTDIR and existing bash startup files", function(assert)
 		const home = helpers.sandbox("completions-install-profiles")
 		const zdotdir = path.format(path.join(home, "zsh"))

@@ -264,9 +264,13 @@ const function singleQuote(value: string): string
 	return "'" .. (string.gsub(value, "'", "'\\''")) .. "'"
 end
 
+const function powerShellSingleQuote(value: string): string
+	return "'" .. (string.gsub(value, "'", "''")) .. "'"
+end
+
 const function loaderLine(shell: string, scriptPath: string): string
 	if shell == "powershell" then
-		return `. {singleQuote(scriptPath)}`
+		return `. {powerShellSingleQuote(scriptPath)}`
 	end
 	return `source {singleQuote(fsExtra.toPosixPath(scriptPath))}`
 end
