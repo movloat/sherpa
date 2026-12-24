@@ -109,62 +109,132 @@ const function firstNonEmptyLine(value: string): string?
 	return nil
 end
 
---- Name of the process that launched sherpa, when the platform can tell us.
-const function parentProcessName(): string?
+--- Find the interpreter for the short PowerShell process-tree probe.
+const function powerShellProbe(): string?
+	const found = runner.which("pwsh") or runner.which("powershell")
+	if found then
+		return found
+	end
+
+	const systemRoot = envValue(process.env, "SystemRoot") or envValue(process.env, "windir")
+	if systemRoot == nil then
+		return nil
+	end
+	const bundled =
+		path.format(path.join(systemRoot :: string, "System32", "WindowsPowerShell", "v1.0", "powershell.exe"))
+	return if fsExtra.isFile(bundled) then bundled else nil
+end
+
+--- Names of the processes that launched sherpa, nearest first.
+---
+--- Rokit installs a generic shim in `~/.rokit/bin` that starts the real tool as a child with the
+--- same executable name. Stopping at the immediate parent would therefore see `sherpa.exe`
+--- instead of the user's shell, so walk up the tree until a shell (or the probe limit).
+const function parentProcessNames(): { string }
+	const names: { string } = {}
 	const pid = process.pid()
 
 	if platform.win32 then
-		local program = runner.which("pwsh") or runner.which("powershell")
+		local program = powerShellProbe()
 		if program == nil then
-			return nil
+			return names
 		end
 
-		const script = "$p = Get-CimInstance Win32_Process -Filter 'ProcessId = "
+		const script = [==[$p = Get-CimInstance Win32_Process -Filter 'ProcessId = ]==]
 			.. tostring(pid)
-			.. "'; if ($p) { (Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $p.ParentProcessId)).Name }"
+			.. [==['
+for ($i = 0; $i -lt 8 -and $p; $i++) {
+    $parentId = $p.ParentProcessId
+    if (-not $parentId -or $parentId -eq $p.ProcessId) { break }
+    $p = Get-CimInstance Win32_Process -Filter ('ProcessId = ' + $parentId)
+    if (-not $p) { break }
+    $p.Name
+    $name = $p.Name.ToLowerInvariant() -replace '\.exe$', ''
+    if (@('pwsh', 'powershell', 'powershell_ise', 'bash', 'zsh', 'fish', 'cmd', 'sh', 'dash') -contains $name) {
+        break
+    }
+}
+]==]
 		const result = runner.run({ program, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", script })
 		if not result.ok then
-			return nil
+			return names
 		end
-		return firstNonEmptyLine(result.stdout)
+		for line in string.gmatch(result.stdout, "[^\r\n]+") do
+			const name = trim(line)
+			if name ~= "" then
+				table.insert(names, name)
+			end
+		end
+		return names
 	end
 
-	const ppidResult = runner.run({ "ps", "-o", "ppid=", "-p", tostring(pid) })
-	if not ppidResult.ok then
-		return nil
-	end
-	const parentPid = firstNonEmptyLine(ppidResult.stdout)
-	if parentPid == nil then
-		return nil
-	end
+	local current = tostring(pid)
+	for _ = 1, 8 do
+		const ppidResult = runner.run({ "ps", "-o", "ppid=", "-p", current })
+		if not ppidResult.ok then
+			break
+		end
+		const parentPid = firstNonEmptyLine(ppidResult.stdout)
+		if parentPid == nil or parentPid == "0" or parentPid == "1" or parentPid == current then
+			break
+		end
 
-	const nameResult = runner.run({ "ps", "-o", "comm=", "-p", parentPid :: string })
-	if not nameResult.ok then
-		return nil
+		const nameResult = runner.run({ "ps", "-o", "comm=", "-p", parentPid :: string })
+		if not nameResult.ok then
+			break
+		end
+		const name = firstNonEmptyLine(nameResult.stdout)
+		if name == nil then
+			break
+		end
+
+		table.insert(names, name)
+		if CompletionsInstall.shellFromName(name) ~= nil or unsupportedShell(name) then
+			break
+		end
+		current = parentPid :: string
 	end
-	return firstNonEmptyLine(nameResult.stdout)
+	return names
 end
 
---- Detect a shell from explicit parent/environment values. Parent wins: it is the actual shell
---- the user typed the command in, while `$SHELL` can be inherited from a different login shell.
-function CompletionsInstall.detectIn(env: Environment, parentName: string?): string?
-	const fromParent = CompletionsInstall.shellFromName(parentName)
-	if fromParent then
-		return fromParent
+--- First shell process in an ancestor chain, skipping launchers named like the tool itself.
+const function firstShellProcess(ancestors: { string }, selfName: string?): string?
+	const ownName = processName(selfName)
+	for _, ancestor in ancestors do
+		const name = processName(ancestor)
+		if ownName ~= nil and name == ownName then
+			continue
+		end
+		if CompletionsInstall.shellFromName(ancestor) ~= nil or unsupportedShell(ancestor) then
+			return ancestor
+		end
 	end
+	return nil
+end
 
-	-- `bash` started as `sh`, or `cmd` launched from Git Bash, must not inherit the login shell
-	-- from the environment and install completions for the wrong shell.
-	if unsupportedShell(parentName) then
-		return nil
+--- Detect a shell from an explicit ancestor chain and environment values. The parent chain wins:
+--- it is the actual shell the user typed the command in, while `$SHELL` can be inherited from a
+--- different login shell. A shell found in the chain blocks the fallback even when it is unsupported.
+function CompletionsInstall.detectFromAncestors(env: Environment, ancestors: { string }, selfName: string?): string?
+	const shellProcess = firstShellProcess(ancestors, selfName)
+	if shellProcess then
+		return CompletionsInstall.shellFromName(shellProcess)
 	end
-
 	return CompletionsInstall.shellFromName(envValue(env, "SHELL"))
+end
+
+--- Detect a shell from a single parent value (convenience for tests and one-level callers).
+function CompletionsInstall.detectIn(env: Environment, parentName: string?): string?
+	const ancestors: { string } = {}
+	if parentName then
+		table.insert(ancestors, parentName)
+	end
+	return CompletionsInstall.detectFromAncestors(env, ancestors, nil)
 end
 
 --- Detect the shell currently driving this process.
 function CompletionsInstall.detect(): string?
-	return CompletionsInstall.detectIn(process.env, parentProcessName())
+	return CompletionsInstall.detectFromAncestors(process.env, parentProcessNames(), process.execPath())
 end
 
 const function configHome(home: string, env: Environment): string
@@ -200,8 +270,10 @@ const function bashProfile(home: string): string
 		or path.format(path.join(home, ".bashrc"))
 end
 
-const function powerShellExecutable(parentName: string?, env: Environment): string?
-	const names = if processName(parentName) == "powershell" then { "powershell", "pwsh" } else { "pwsh", "powershell" }
+const function powerShellExecutable(shellProcess: string?, env: Environment): string?
+	const names = if processName(shellProcess) == "powershell"
+		then { "powershell", "pwsh" }
+		else { "pwsh", "powershell" }
 
 	for _, name in names do
 		const found = runner.which(name)
@@ -226,16 +298,17 @@ const function queryPowerShellProfile(program: string): string?
 end
 
 const function powerShellProfile(home: string, env: Environment): string
-	const parentName = parentProcessName()
-	const program = powerShellExecutable(parentName, env)
+	const ancestors = parentProcessNames()
+	const shellProcess = firstShellProcess(ancestors, process.execPath()) or envValue(env, "SHELL")
+	const program = powerShellExecutable(shellProcess, env)
 	if program then
 		const queried = queryPowerShellProfile(program)
-		if queried then
+		if queried and path.isAbsolute(queried) then
 			return queried
 		end
 	end
 
-	if processName(parentName) == "powershell" then
+	if processName(shellProcess) == "powershell" then
 		return path.format(path.join(home, "Documents", "WindowsPowerShell", "Microsoft.PowerShell_profile.ps1"))
 	end
 	if platform.win32 then

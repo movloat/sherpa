@@ -30,6 +30,31 @@ test.suite("completions install", function(suite)
 		assert.eq(completionsInstall.label("powershell"), "PowerShell")
 	end)
 
+	suite:case("walks through a Rokit-style shim to the real shell", function(assert)
+		const self = "C:\\Tools\\sherpa\\1.3.0\\sherpa.exe"
+
+		assert.eq(completionsInstall.detectFromAncestors({}, { "sherpa.exe", "pwsh.exe" }, self), "powershell")
+		assert.eq(
+			completionsInstall.detectFromAncestors(
+				{ SHELL = "/bin/zsh" },
+				{ "sherpa.exe", "bash.exe", "WindowsTerminal.exe" },
+				self
+			),
+			"bash"
+		)
+		-- An unsupported interactive shell in the chain must not fall back to the inherited shell.
+		assert.eq(
+			completionsInstall.detectFromAncestors(
+				{ SHELL = "/bin/zsh" },
+				{ "sherpa.exe", "cmd.exe", "pwsh.exe" },
+				self
+			),
+			nil
+		)
+		-- A lone shim still falls back to SHELL.
+		assert.eq(completionsInstall.detectFromAncestors({ SHELL = "/bin/zsh" }, { "sherpa.exe" }, self), "zsh")
+	end)
+
 	suite:case("installs bash completions and keeps the profile idempotent", function(assert)
 		const home = helpers.sandbox("completions-install-bash")
 		const profile = path.format(path.join(home, ".bashrc"))

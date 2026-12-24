@@ -56,7 +56,13 @@ function Runner.which(name: string): string?
 			const candidate = if directory == "" then name .. extension else directory .. "/" .. name .. extension
 			if fs.exists(candidate) then
 				const ok, kind = pcall(fs.type, candidate)
-				if ok and kind == "file" then
+				if ok then
+					if kind == "file" then
+						return candidate
+					end
+				elseif Runner.isWindows() and extension ~= "" then
+					-- Store-installed tools such as pwsh.exe are App Execution Aliases: reparse points
+					-- that @std/fs cannot stat, but Windows CreateProcess can execute.
 					return candidate
 				end
 			end
