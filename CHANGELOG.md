@@ -1,5 +1,26 @@
 # Changelog
 
+## v1.3.1 - shell detection through Rokit shims and Store pwsh
+
+Released 2026-12-25, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.
+
+Patch release fixing automatic shell completion detection for Rokit-installed sherpa and
+Microsoft Store installs of PowerShell 7.
+
+### Fixed
+
+* **Shell detection through Rokit shims.** Rokit's `~/.rokit/bin/sherpa.exe` is a generic launcher
+  that starts the real tool as a child process, so the immediate parent was another `sherpa.exe`
+  instead of `pwsh.exe`. Detection now walks the ancestor chain (up to eight levels), skips
+  launchers named like the running executable, and stops at the first real shell. An unsupported
+  interactive shell still blocks the inherited `$SHELL` fallback.
+* **Store-installed PowerShell 7 is found.** `runner.which` now recognizes Windows App Execution
+  Aliases, whose reparse points `@std/fs` cannot stat. This lets completion setup run
+  `pwsh.exe` from the Store install and resolve the PowerShell 7 `$PROFILE` instead of falling
+  back to Windows PowerShell.
+* **PowerShell profile lookup is safer.** Only absolute `$PROFILE` results are accepted, so a
+  relative profile path can no longer create files relative to the current directory.
+
 ## v1.3.0 - editor cleanup and automatic shell completions
 
 Released 2026-12-25, built against `docs/AGENT_SPEC.md` on Lute `1.0.1-nightly.20261210`.

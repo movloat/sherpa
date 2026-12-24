@@ -899,9 +899,16 @@ Authoritative where it disagrees with sections 4–16.
 
 ### 17.2 Automatic shell completion installation
 
-* `src/core/completions_install.luau` detects the shell that launched sherpa by inspecting the parent
-  process first and falling back to `$SHELL`; an unsupported parent shell (`cmd`, `sh`, `dash`, ...)
-  blocks the inherited fallback so completions are not installed for the wrong shell.
+* `src/core/completions_install.luau` detects the shell that launched sherpa by walking the ancestor
+  process chain (up to eight levels) and falling back to `$SHELL`. Launchers named like the running
+  executable are skipped: Rokit's generic `~/.rokit/bin/sherpa.exe` shim starts the real tool as a
+  child, so the immediate parent alone is not enough. The first real shell ends the walk; an
+  unsupported shell (`cmd`, `sh`, `dash`, ...) blocks the inherited fallback so completions are not
+  installed for the wrong shell.
+* `src/tools/runner.luau` accepts Windows App Execution Aliases as executables when `@std/fs`
+  cannot stat their reparse points, so Store-installed `pwsh.exe` is found by `runner.which`.
+  PowerShell profile resolution uses the detected shell's flavor and accepts only absolute
+  `$PROFILE` paths.
 * The interactive `sherpa init` wizard asks whether to install completions for the detected shell.
   `--yes` skips the prompt and leaves the shell profile untouched.
 * Scripts are written to `$XDG_CONFIG_HOME/sherpa/completions/` (or `~/.config/sherpa/completions/`)

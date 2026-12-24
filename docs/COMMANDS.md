@@ -244,7 +244,7 @@ sherpa schema > schemas/sherpa.toml.schema.json
 ### `sherpa completions <shell>`
 Prints a ready-to-use completion script for `bash`, `zsh`, `fish`, or `powershell` to stdout. The scripts complete all built-in commands and flags, `pkg`/`tool` selectors for the dependency commands, presets, runtimes, targets and test runners, and query the current project for `[tasks]` names (`sherpa task <Tab>`) and build profile names (`sherpa build --profile=<Tab>`).
 
-The interactive `sherpa init` wizard can install the completion script for the shell that launched it. It detects the parent shell first and falls back to `$SHELL`, writes the script under `$XDG_CONFIG_HOME/sherpa/completions/` (or `~/.config/sherpa/completions/`), and adds one marked loader block to the shell profile:
+The interactive `sherpa init` wizard can install the completion script for the shell that launched it. It walks the process tree to the actual shell (skipping launchers such as Rokit's generic shim), falls back to `$SHELL`, writes the script under `$XDG_CONFIG_HOME/sherpa/completions/` (or `~/.config/sherpa/completions/`), and adds one marked loader block to the shell profile:
 
 * **bash:** `~/.config/sherpa/completions/sherpa.bash`, loaded by `~/.bashrc` (or an existing bash startup file).
 * **zsh:** `~/.config/sherpa/completions/sherpa.zsh`, loaded by `$ZDOTDIR/.zshrc` or `~/.zshrc`.

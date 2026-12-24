@@ -2,7 +2,7 @@
 
 const Version = {
 	name = "sherpa",
-	version = "1.3.0",
+	version = "1.3.1",
 }
 
 return table.freeze(Version)
